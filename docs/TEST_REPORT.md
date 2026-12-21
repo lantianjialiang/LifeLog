@@ -15,3 +15,7 @@
 ## T02
 
 同日同环境。vite.config.ts、index.html、public/icon-*.png、src/app、tests/e2e/offline.spec.ts、README。lint、typecheck、build、secrets 通过，test 5/5，test:e2e 6/6。两引擎断网重载、缓存白名单通过。实际升级切换及真机安装待人工验证。
+
+## T03
+
+同日同环境。src/domain/schema.ts、src/domain/graph.ts、tests/unit/graph.test.ts、README。修正格式后 lint、typecheck、build、secrets 通过，test 10/10，test:e2e 6/6。合成修订验证多头、合并、墓碑、乱序及错误路径。仅校验结构，无加密能力。T04 按要求排除，T05–T24 直接或间接依赖它，未验收。

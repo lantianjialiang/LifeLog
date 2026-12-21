@@ -42,7 +42,7 @@
 ## Phase B — 加密库和本地记录（安全核心）
 
 ### T03 — 数据 schema、修订图（依赖 T00；R02/R07/N04）
-- [ ] 本任务已完成并通过验收
+- [x] 本任务已完成并通过验收
 - 定义并验证 Revision、EntryBody、AttachmentBody、DerivativeBody、ReviewBody、VaultHeader、Envelope、SourceRef 与 typed errors。
 - 构建 DAG、头计算、有效日期视图、墓碑、父依赖拓扑排序、非法边/循环/重复 ID 检测。
 - 验收：同日多个条目、同 entity 多头、墓碑+新增、多头合并、乱序导入、非法父引用的单位测试。
