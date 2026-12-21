@@ -21,7 +21,7 @@
 ## Phase A — 工程骨架（演示环境）
 
 ### T00 — 项目初始化与约束（无依赖；R10）
-- [ ] 本任务已完成并通过验收
+- [x] 本任务已完成并通过验收
 - 创建 React + Vite + TypeScript strict、Tailwind、ESLint/Prettier、Vitest、Playwright、Dexie、Zod、Router、PWA 插件。
 - 依照 ARCHITECTURE 目录搭骨架；锁定实际依赖、Node LTS 要求，建立 .gitignore、README、docs/THREAT_MODEL.md、docs/TEST_REPORT.md。
 - npm scripts: dev/build/preview/lint/typecheck/test/test:e2e；CI 仅用合成 fixtures，检查密钥泄漏。
@@ -242,4 +242,4 @@
 - Web Crypto: https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API
 - OpenAI API Key 安全: https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety
 
-本清单尚未执行；未勾选表示待开发或待验证。
+执行中；未勾选表示待开发或待验证。

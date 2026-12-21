@@ -1,0 +1,42 @@
+{
+  "name": "lifelog",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13 <23"
+  },
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "build": "tsc && vite build",
+    "lint": "eslint . --max-warnings 0 && prettier --check .",
+    "typecheck": "tsc",
+    "test": "vitest run tests/unit tests/integration",
+    "test:e2e": "playwright test",
+    "secrets": "node scripts/scan.mjs"
+  },
+  "dependencies": {
+    "react": "19",
+    "react-dom": "19",
+    "react-router-dom": "7",
+    "dexie": "4",
+    "zod": "4"
+  },
+  "devDependencies": {
+    "vite": "7",
+    "@vitejs/plugin-react": "5",
+    "vite-plugin-pwa": "1",
+    "tailwindcss": "4",
+    "@tailwindcss/vite": "4",
+    "eslint": "9",
+    "@eslint/js": "9",
+    "typescript-eslint": "8",
+    "prettier": "3",
+    "vitest": "4",
+    "@playwright/test": "1",
+    "typescript": "5",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "@types/node": "22"
+  }
+}

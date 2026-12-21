@@ -1,0 +1,9 @@
+# 验证记录
+
+仅合成输入。AC01–AC12 均未验收。真机、真实 GitHub 配置、AI 网关部署、连通性及用户密钥均待人工验证。自动化 WebKit 不代表 iPhone。
+
+后续逐项记录日期、设备与版本、合成输入、操作、预期与实际、状态、缺陷编号。
+
+## T00
+
+2026-12-21 Windows，Node 22.24.0，npm 10，Playwright 1.66.1，Chrome 与 WebKit 27.2。干净目录 npm ci 成功，dev HTTP 200，lint、typecheck、test 3/3、build、secrets、test:e2e 2/2（preview）通过。修复 Windows 换行、URL 导入和 WebKit 缺失后复测。合成令牌可拦截且不回显。npm audit --audit-level=high 通过，Workbox 构建链 4 项中危，自动修复无效。CI 未远程运行。文件清单用 git show --name-only 对应任务提交查看。
