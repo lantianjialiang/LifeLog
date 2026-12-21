@@ -7,3 +7,7 @@
 ## T00
 
 2026-12-21 Windows，Node 22.24.0，npm 10，Playwright 1.66.1，Chrome 与 WebKit 27.2。干净目录 npm ci 成功，dev HTTP 200，lint、typecheck、test 3/3、build、secrets、test:e2e 2/2（preview）通过。修复 Windows 换行、URL 导入和 WebKit 缺失后复测。合成令牌可拦截且不回显。npm audit --audit-level=high 通过，Workbox 构建链 4 项中危，自动修复无效。CI 未远程运行。文件清单用 git show --name-only 对应任务提交查看。
+
+## T01
+
+同日同环境。src/app、src/domain/dates.ts、tests/unit/dates.test.ts、tests/e2e/app.spec.ts、README。lint、typecheck、build、secrets 通过，test 5/5，test:e2e 4/4。320 与 1440 宽度键盘导航无溢出。覆盖午夜、时区、闰年和非法日期。锁页仅为路由。

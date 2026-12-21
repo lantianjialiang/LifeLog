@@ -32,3 +32,4 @@ lint 包含 Prettier。端到端测试自动在 4173 端口启动生产预览，
 
 详见[威胁模型](docs/THREAT_MODEL.md)和[测试报告](docs/TEST_REPORT.md)。
 在已安装 Chrome 的 Windows 上，可设置环境变量 LIFELOG_CHROME=1 使用独立的 Playwright 临时配置运行 Chromium 项目，此时只需另装 WebKit。
+使用 #/vault 进入演示，设置页可隐藏页面。#/locked 仅演示界面。归属日按所选时区记录，周一为每周第一天。

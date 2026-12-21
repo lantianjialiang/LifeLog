@@ -1,1 +1,141 @@
 @import "tailwindcss";
+:root {
+  font-family: system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  --paper: #fbfaf6;
+  --ink: #262e29;
+  --muted: #59655f;
+  --accent: #24634e;
+  --wash: #e5eee6;
+  --line: #79867a40;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #18211e;
+    --ink: #f2f4ed;
+    --muted: #b3c2bb;
+    --accent: #a0dabe;
+    --wash: #253a31;
+  }
+}
+.layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 100dvh;
+}
+.intro {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+}
+main {
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding: clamp(32px, 10vh, 100px) 6%;
+}
+.intro main {
+  max-width: 630px;
+}
+small,
+strong {
+  font-size: 17px;
+  color: var(--accent);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+h1 {
+  font-size: clamp(30px, 5vw, 46px);
+  font-weight: 650;
+  margin: 20px 0 8px;
+  outline: none;
+}
+h2 {
+  font-size: 21px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+p {
+  color: var(--muted);
+  line-height: 1.9;
+}
+section {
+  border-block: 1px solid var(--line);
+  padding: 48px 0;
+  margin-top: 32px;
+}
+aside {
+  border-right: 1px solid var(--line);
+  padding: 48px 24px;
+}
+strong {
+  display: block;
+  margin: 0 16px 52px;
+  font-size: 24px;
+}
+a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  min-height: 48px;
+}
+a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+nav a:hover,
+nav .active {
+  background: var(--wash);
+  color: var(--accent);
+}
+.active {
+  font-weight: 650;
+}
+main a {
+  margin-top: 32px;
+  width: fit-content;
+  color: var(--paper);
+  background: var(--accent);
+  padding-inline: 26px;
+}
+svg {
+  width: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+@media (max-width: 700px) {
+  .layout {
+    display: block;
+  }
+  main {
+    padding: calc(42px + env(safe-area-inset-top))
+      max(6%, env(safe-area-inset-left), env(safe-area-inset-right))
+      calc(100px + env(safe-area-inset-bottom));
+  }
+  strong {
+    display: none;
+  }
+  aside {
+    position: fixed;
+    inset: auto 0 0;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    padding: 6px env(safe-area-inset-right)
+      calc(6px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  }
+  nav {
+    display: flex;
+  }
+  nav a {
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    padding: 8px 0;
+  }
+}
