@@ -11,3 +11,7 @@
 ## T01
 
 同日同环境。src/app、src/domain/dates.ts、tests/unit/dates.test.ts、tests/e2e/app.spec.ts、README。lint、typecheck、build、secrets 通过，test 5/5，test:e2e 4/4。320 与 1440 宽度键盘导航无溢出。覆盖午夜、时区、闰年和非法日期。锁页仅为路由。
+
+## T02
+
+同日同环境。vite.config.ts、index.html、public/icon-*.png、src/app、tests/e2e/offline.spec.ts、README。lint、typecheck、build、secrets 通过，test 5/5，test:e2e 6/6。两引擎断网重载、缓存白名单通过。实际升级切换及真机安装待人工验证。

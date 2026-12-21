@@ -1,3 +1,4 @@
+import { Status } from "./Status";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -78,6 +79,7 @@ function App() {
         </aside>
       )}
       <main>
+        <Status />
         <small>{current ? "LifeLog  /  开发演示" : "LifeLog"}</small>
         <h1 tabIndex={-1} ref={title}>
           {label}

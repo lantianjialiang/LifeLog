@@ -34,7 +34,7 @@
 - 验收：320px 与 1440px 视口均无横向溢出；四入口可键盘导航；日期测试通过。示例数据仅测试模式。
 
 ### T02 — PWA 安装与缓存壳（依赖 T01；R10/N03）
-- [ ] 本任务已完成并通过验收
+- [x] 本任务已完成并通过验收
 - 正确 manifest、icon、scope/base/standalone；Workbox 只缓存静态 shell；对 API/图片/导出禁缓存。
 - 离线页/更新提示/版本确认流程；后续接入草稿 flush 检查；写安装说明。
 - 验收：联网首开后断网重载壳可运行；检查 Cache Storage 无 API 数据；Playwright Chromium/WebKit；真实 iPhone 留 T23。
