@@ -22,11 +22,8 @@ for (const width of [390, 1280])
     await page.goto("/");
     const selected = page.locator(".seven [aria-pressed=true]");
     await expect(selected).toHaveCSS("background-color", "rgb(47, 85, 151)");
-    await page.getByText("平静", { exact: true }).click();
-    await page.getByText("今天的小确幸").click();
-    await expect(page.getByLabel("日记原文")).toHaveValue(
-      "心情：平静\n今天的小确幸：",
-    );
+    await expect(page.locator(".composer h2, .moods, .topics")).toHaveCount(0);
+    await expect(page.getByLabel("日记原文")).toHaveValue("");
     await page.getByRole("link", { name: "日历" }).click();
     await expect(page.locator(".dates [aria-pressed=true]")).toHaveCSS(
       "background-color",
@@ -36,3 +33,88 @@ for (const width of [390, 1280])
     await page.locator(".dates button").first().click();
     await expect(page.locator(".calDetail h2")).toContainText("月1日");
   });
+
+test.describe("mobile tab activation", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 402, height: 874 },
+  });
+  test("compact short entry and stable input viewport", async ({ page }) => {
+    await page.goto("/");
+    const diary = page.getByLabel("日记原文");
+    await diary.fill("简短的日记");
+    expect(await diary.evaluate((el) => el.clientHeight)).toBeLessThan(240);
+    await diary.fill("比较长的日记内容。".repeat(80));
+    expect(await diary.evaluate((el) => el.clientHeight)).toBeGreaterThan(320);
+    await page.getByRole("link", { name: "设置" }).tap();
+    for (const label of ["模型名称", "API Base URL", "API Key", "系统提示词"]) {
+      const field = page.getByLabel(label);
+      await field.tap();
+      await expect(field).toHaveCSS("font-size", "16px");
+      await field.blur();
+      expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+      expect(
+        await page
+          .locator("main")
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    }
+  });
+  test("one navigation per tap even when no click follows", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByLabel("日记原文").fill("测试草稿");
+    await page.evaluate(() => {
+      document.querySelector("nav")!.addEventListener(
+        "click",
+        (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        },
+        true,
+      );
+    });
+    const initial = await page.evaluate(() => history.length);
+    for (const [id, name] of [
+      ["calendar", "日历"],
+      ["review", "回顾"],
+      ["settings", "设置"],
+      ["today", "今日"],
+    ] as const) {
+      await page.getByRole("link", { name, exact: true }).tap();
+      await expect(page.locator("main." + id)).toBeVisible();
+      await expect(page).toHaveURL(new RegExp("#/" + id + "$"));
+    }
+    expect(await page.evaluate(() => history.length)).toBe(initial + 4);
+    await expect(page.getByLabel("日记原文")).toHaveValue("测试草稿");
+  });
+  test("read and edit a saved summary without cancelling the original", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const diary = page.getByLabel("日记原文");
+    await diary.fill("原文");
+    await page.getByText("保存日记").tap();
+    const summary = page.getByLabel("AI 总结");
+    const content = "日记总结内容。".repeat(80);
+    await summary.fill(content);
+    await page.getByText("保存总结").tap();
+    await expect(page.getByText(/历史版本/)).toBeVisible();
+    await page.reload();
+    await expect(summary).toHaveValue(content);
+    await expect(summary).toBeEditable();
+    expect(
+      await summary.evaluate((el) => el.clientHeight),
+    ).toBeGreaterThanOrEqual(340);
+    await summary.fill("修改后的总结");
+    await page.getByText("保存总结").tap();
+    await expect(page.getByText("本地已保存")).toBeVisible();
+    await page.reload();
+    await expect(summary).toHaveValue("修改后的总结");
+    await expect(diary).toHaveValue("原文");
+    await diary.fill("尚未保存的修改");
+    await expect(summary).toBeDisabled();
+  });
+});

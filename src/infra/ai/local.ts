@@ -19,34 +19,35 @@ export const defaultPrompt = `你是我的私人日记编辑助手。请将我�
 - 标签
 
 没有相关内容的栏目直接省略，不需要额外解释。`;
-export const loopback = "http://127.0.0.1:11434/v1";
-export function endpoint(base: string, remote = false) {
+export function endpoint(base: string) {
   let url;
   try {
     url = new URL(base);
   } catch {
     throw Error("请填写完整的 API Base URL。");
   }
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const host = url.hostname.replace(/\.$/, "");
+  const local =
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    /^127\./.test(host) ||
+    host === "[::1]" ||
+    host === "0.0.0.0";
   if (
     url.username ||
     url.password ||
     url.search ||
     url.hash ||
-    !["http:", "https:"].includes(url.protocol) ||
-    (!local && (!remote || url.protocol !== "https:")) ||
-    (!remote && url.pathname.replace(/\/$/, "") !== "/v1")
+    local ||
+    url.protocol !== "https:"
   )
-    throw Error(
-      "本机请填写回环地址及 /v1，外部接口需启用 HTTPS。地址不得包含凭据、查询或片段。",
-    );
+    throw Error("请填写云端服务的 HTTPS 地址。地址不得包含凭据、查询或片段。");
   return url.origin + url.pathname.replace(/\/+$/, "") + "/chat/completions";
 }
 export type Config = {
   base: string;
   model: string;
   prompt: string;
-  remote: boolean;
   key: string;
 };
 export async function request(
@@ -54,10 +55,10 @@ export async function request(
   signal: AbortSignal,
   input?: { day: string; entries: string[] },
 ) {
-  const { base, model, prompt, remote, key } = config;
+  const { base, model, prompt, key } = config;
   if (!model.trim() || !prompt.trim() || (input && !input.entries.length))
     throw Error("请填写模型、提示词并保存原文。");
-  const reply = await fetch(endpoint(base, remote), {
+  const reply = await fetch(endpoint(base), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

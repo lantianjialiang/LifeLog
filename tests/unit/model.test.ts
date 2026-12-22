@@ -3,9 +3,13 @@ import { request, endpoint } from "../../src/infra/ai/local";
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-it("blocks remote servers, credentials and arbitrary paths", () => {
+it("blocks local servers, credentials and queries", () => {
   for (const url of [
-    "https://example.org/v1",
+    "https://localhost/v1",
+    "https://127.0.0.1/v1",
+    "https://[::1]/v1",
+    "https://user@example.org/v1",
+    "https://example.org/v1?q=x",
     "http://localhost.example/v1",
     "http://user@localhost/v1",
     "http://localhost/v1?q=x",
@@ -25,18 +29,17 @@ it("accepts only valid replies and sends no cookies", async () => {
   const call = () =>
     request(
       {
-        base: "http://localhost:11434/v1",
+        base: "https://example.org/v1",
         model: "test",
         prompt: "test",
         key: "",
-        remote: false,
       },
       new AbortController().signal,
       { day: "2024-02-29", entries: ["合成输入"] },
     );
   expect(await call()).toBe("合成总结");
   expect(mock).toHaveBeenCalledWith(
-    "http://localhost:11434/v1/chat/completions",
+    "https://example.org/v1/chat/completions",
     expect.objectContaining({
       redirect: "error",
       credentials: "omit",
@@ -46,9 +49,9 @@ it("accepts only valid replies and sends no cookies", async () => {
   await expect(call()).rejects.toThrow();
   await expect(call()).rejects.toThrow("429");
 });
-it("requires opt-in HTTPS for external endpoints", () => {
-  expect(endpoint("https://example.org/v1", true)).toBe(
+it("requires HTTPS for external endpoints", () => {
+  expect(endpoint("https://example.org/v1")).toBe(
     "https://example.org/v1/chat/completions",
   );
-  expect(() => endpoint("http://example.org/v1", true)).toThrow();
+  expect(() => endpoint("http://example.org/v1")).toThrow();
 });

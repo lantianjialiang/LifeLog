@@ -124,7 +124,7 @@ function MonthlyAI({ days, month }: { days: Page[]; month: string }) {
           " 共 " +
           n +
           " 天的全部原文发往 " +
-          endpoint(config.base, config.remote) +
+          endpoint(config.base) +
           " 生成本月总结？结果仅在此页预览。",
       )
     )

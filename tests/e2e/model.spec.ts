@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 test("connection, consent, prompt and key lifetime", async ({ page }) => {
   const calls: string[] = [];
-  await page.route("http://127.0.0.1:11434/**", async (route) => {
+  await page.route("https://api.example.com/**", async (route) => {
     calls.push(route.request().postData() ?? "");
     await route.fulfill({
       headers: { "access-control-allow-origin": "*" },
@@ -10,7 +10,7 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
   });
   await page.goto("/#/settings");
   await page.getByLabel("模型名称").fill("synthetic");
-  await page.getByText(/高级设置/).click();
+  await page.getByLabel("API Base URL").fill("https://api.example.com/v1");
   await page.getByLabel("API Key").fill("synthetic-only");
 
   const prompt = page.getByLabel("系统提示词");
@@ -30,14 +30,14 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
   expect(calls[1]).toContain("合成原文");
   await page.goto("/#/settings");
   await page.reload();
-  await expect(page.getByLabel("API Key")).toHaveValue("");
+  await expect(page.getByLabel("API Key")).toHaveValue("synthetic-only");
   await expect(page.getByLabel("模型名称")).toHaveValue("synthetic");
 });
 test("monthly review requires three days and approval, excludes adjacent months", async ({
   page,
 }) => {
   const calls: string[] = [];
-  await page.route("http://127.0.0.1:11434/**", async (route) => {
+  await page.route("https://api.example.com/**", async (route) => {
     calls.push(route.request().postData() ?? "");
     await route.fulfill({
       headers: { "access-control-allow-origin": "*" },
@@ -46,7 +46,7 @@ test("monthly review requires three days and approval, excludes adjacent months"
   });
   await page.goto("/#/settings");
   await page.getByLabel("模型名称").fill("synthetic");
-  await page.getByText(/高级设置/).click();
+  await page.getByLabel("API Base URL").fill("https://api.example.com/v1");
   await page.getByText("保存配置", { exact: true }).click();
   for (const day of ["2025-02-28", "2025-03-01", "2025-03-02", "2025-03-03"]) {
     await page.goto("/#/today?day=" + day);
@@ -71,4 +71,65 @@ test("monthly review requires three days and approval, excludes adjacent months"
   expect(calls[0]).not.toContain("2025-02-28");
   for (const d of ["01", "02", "03"])
     expect(calls[0]).toContain("合成2025-03-" + d);
+});
+
+test.describe("mobile cloud configuration", () => {
+  test.use({
+    serviceWorkers: "block", // Keep requests visible to the mocked API after reopening.
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 402, height: 874 },
+    colorScheme: "dark",
+  });
+  test("touch navigation, reopen, authenticated summary and clear", async ({
+    page,
+    context,
+  }) => {
+    const auth: string[] = [];
+    await context.route("https://api.example.com/**", async (route) => {
+      auth.push(route.request().headers().authorization ?? "");
+      await route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        json: { choices: [{ message: { content: "测试成功" } }] },
+      });
+    });
+    await page.goto("/");
+    await page.getByLabel("日记原文").fill("用来测试的日记");
+    await page.getByText("保存日记").tap();
+    await expect(page.getByText("本地已保存")).toBeVisible();
+    await page.getByLabel("日记原文").tap();
+    for (const name of ["日历", "回顾", "今日", "设置"]) {
+      const link = page.getByRole("link", { name, exact: true });
+      await link.tap({ position: { x: 6, y: 20 } });
+      await expect(link).toHaveAttribute("aria-current", "page");
+    }
+    await expect(page.getByText("本机模型")).toHaveCount(0);
+    await page.getByLabel("模型名称").fill("synthetic");
+    await page.getByLabel("API Base URL").fill("https://api.example.com/v1");
+    await page.getByLabel("API Key").fill("synthetic-only");
+    await page.getByText("测试连接并保存").tap();
+    await expect(page.locator(".connection")).toContainText("连接成功");
+    expect(
+      await page.evaluate(() => localStorage.getItem("lifelog-ai-settings")),
+    ).not.toContain("synthetic-only");
+    await page.getByRole("link", { name: "今日" }).tap();
+    await page.close();
+    const reopened = await context.newPage();
+    await reopened.goto("/");
+    await expect(reopened.getByLabel("AI 总结")).toBeEditable();
+    await reopened.getByText("生成每日摘要").scrollIntoViewIfNeeded();
+    await reopened.getByText("生成每日摘要").tap();
+    await expect.poll(() => auth.length).toBe(2);
+    await expect(reopened.getByLabel("AI 总结")).toHaveValue("测试成功");
+    expect(auth).toEqual(["Bearer synthetic-only", "Bearer synthetic-only"]);
+    await reopened.getByRole("link", { name: "设置" }).tap();
+    await reopened
+      .getByLabel("API Base URL")
+      .fill("https://different.example.com/v1");
+    await expect(reopened.getByLabel("API Key")).toHaveValue("");
+    await reopened.getByText("保存配置", { exact: true }).tap();
+    await expect(reopened.locator(".connection")).toContainText("已保存");
+    await reopened.reload();
+    await expect(reopened.getByLabel("API Key")).toHaveValue("");
+  });
 });

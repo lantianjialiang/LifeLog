@@ -1,8 +1,14 @@
 import { createRoot } from "react-dom/client";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
-import { HashRouter, NavLink, Navigate, useLocation } from "react-router-dom";
+import {
+  HashRouter,
+  NavLink,
+  Navigate,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Model } from "./Model";
+import { Model, restoreKey } from "./Model";
 import { Backup, useBackup } from "./Backup";
 import { Status } from "./Status";
 import { pages } from "./pages";
@@ -14,6 +20,8 @@ import { Month } from "./Month";
 import "./style.css";
 function App() {
   const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const tap = useRef<React.Touch | null>(null);
   const page = pages.find(([id]) => pathname === "/" + id);
   const title = useRef<HTMLHeadingElement>(null);
   const [today, setToday] = useState(() => stamp(new Date()).day);
@@ -27,7 +35,8 @@ function App() {
     };
   }, []);
   useLayoutEffect(() => {
-    title.current?.focus();
+    title.current?.focus({ preventScroll: true });
+    title.current?.parentElement?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   }, [pathname]);
   const data = useLiveQuery(async () => {
@@ -46,7 +55,36 @@ function App() {
         <strong>LifeLog</strong>
         <nav aria-label="主导航">
           {pages.map(([key, name, path]) => (
-            <NavLink key={key} to={"/" + key}>
+            <NavLink
+              key={key}
+              to={"/" + key}
+              onTouchStart={(event) => {
+                tap.current =
+                  event.touches.length === 1 ? event.touches[0]! : null;
+              }}
+              onTouchCancel={() => {
+                tap.current = null;
+              }}
+              onTouchEnd={(event) => {
+                const start = tap.current;
+                tap.current = null;
+                const end = event.changedTouches[0];
+                if (
+                  !start ||
+                  !end ||
+                  start.identifier !== end.identifier ||
+                  Math.hypot(
+                    start.clientX - end.clientX,
+                    start.clientY - end.clientY,
+                  ) > 10 ||
+                  !event.cancelable
+                )
+                  return;
+                // Handle the tap before keyboard dismissal can swallow the synthetic click.
+                event.preventDefault();
+                if (key !== id || search) void navigate("/" + key);
+              }}
+            >
               <svg aria-hidden viewBox="0 0 24 24">
                 <path d={path} />
               </svg>
@@ -93,8 +131,10 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  <HashRouter>
-    <App />
-  </HashRouter>,
+void restoreKey().then(() =>
+  createRoot(document.getElementById("root")!).render(
+    <HashRouter useTransitions={false}>
+      <App />
+    </HashRouter>,
+  ),
 );
