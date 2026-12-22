@@ -51,9 +51,12 @@ function Form({
 }) {
   const [base, setBase] = useState(page);
   const data = base ?? blank(day);
-  const [text, setText] = useState(saved?.text ?? "");
-  const [index, edit] = useState(saved?.index ?? -1);
-  const [info, msg] = useState(saved ? "已恢复草稿" : "");
+  const entry = saved ? undefined : page?.entries[0];
+  const [text, setText] = useState(saved?.text ?? entry?.text ?? "");
+  const [index, edit] = useState(saved?.index ?? (entry ? 0 : -1));
+  const [info, msg] = useState(
+    saved ? "已恢复草稿" : entry ? "已载入当天日记" : "",
+  );
   const [busy, lock] = useState(false);
   const token = useRef(saved?.token);
   const queue = useRef(Promise.resolve());

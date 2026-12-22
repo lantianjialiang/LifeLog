@@ -40,3 +40,14 @@ test("switch weeks and show tags from real saved summaries", async ({
   await expect(page.locator(".stats h2")).toContainText("1 天有记录");
   await expect(page.getByText("#阅读")).toBeVisible();
 });
+test("calendar continue editing loads saved text", async ({ page }) => {
+  await page.goto("/#/today?day=2024-02-29");
+  await page.getByLabel("日记原文").fill("日历回带内容");
+  await page.getByText("保存日记").click();
+  await expect(page.getByText("本地已保存")).toBeVisible();
+  await page.getByRole("link", { name: "日历", exact: true }).click();
+  await page.getByLabel("月份").fill("2024-02");
+  await page.getByRole("button", { name: "2024-02-29" }).click();
+  await page.getByRole("link", { name: "继续编辑" }).click();
+  await expect(page.getByLabel("日记原文")).toHaveValue("日历回带内容");
+});

@@ -1,5 +1,7 @@
 # LifeLog
 
+MIT License · Copyright (c) 2026 @lantianjiliang
+
 单机日记。浏览器和导出文件均为明文，请保管好设备和备份。详见 [本地版需求](PRD.md)、[架构](ARCHITECTURE.md)、[进度](TASKS.md)。
 
 ## 日常使用

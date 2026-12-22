@@ -38,7 +38,7 @@ test("download offline, restore in clean browser and reject duplicate", async ({
     await expect(other.locator(".prose")).toHaveText("测试原文 ☀\n第二行");
     await expect(other.getByLabel("AI 总结")).toHaveValue("合成总结");
     await other.getByLabel("日记原文").fill("新增");
-    await other.getByText("保存日记").click();
+    await other.getByText("保存修改").click();
     await expect(other.getByText("新增", { exact: true })).toBeVisible();
     await expect(other.locator(".entry")).toHaveCount(1);
     await other.goto("/#/settings");

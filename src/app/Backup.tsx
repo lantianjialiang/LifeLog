@@ -269,6 +269,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
           </button>
         </div>
       )}
+      <p>© 2026 @lantianjiliang · MIT</p>
     </section>
   );
 }

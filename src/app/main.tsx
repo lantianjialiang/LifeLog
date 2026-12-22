@@ -54,7 +54,10 @@ function App() {
             </NavLink>
           ))}
         </nav>
-        <footer>{id === "today" && backup.button}日记只保存在此浏览器</footer>
+        <footer>
+          {id === "today" && backup.button}
+          日记只保存在此浏览器 · © 2026 @lantianjiliang · MIT
+        </footer>
       </aside>
       <main className={id}>
         <Status>{backup.notice}</Status>
