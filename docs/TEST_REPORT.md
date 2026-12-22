@@ -39,3 +39,7 @@ Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build�
 ## 单机 T30 2026-12-22
 
 Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 16/16，test:e2e 10/10。跨月、多条、旧归档和新浏览器恢复通过。
+
+## 单机 T31 2026-12-22
+
+Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 17/17，test:e2e 12/12。修复导航名称歧义后，模拟接口验证连接、取消、提示词和密钥刷新清除。真实接口待人工验证。

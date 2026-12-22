@@ -1,3 +1,4 @@
+import { Model } from "./Model";
 import { Backup } from "./Backup";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState } from "react";
@@ -167,6 +168,7 @@ function App() {
           />
         ) : id === "settings" ? (
           <>
+            <Model />
             <Backup pages={data} />
             <h2>本地存储</h2>
             <p>
