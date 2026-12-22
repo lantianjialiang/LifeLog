@@ -1,18 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { Page } from "../infra/db/local";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db, monthPages, type Page } from "../infra/db/local";
 import { range } from "../domain/dates";
 import { MonthPicker } from "./Calendar";
 import { dateName } from "./DayHeader";
 import { config } from "./Model";
 import { endpoint, request, failure } from "../infra/ai/local";
-export function Month({ pages, today }: { pages: Page[]; today: string }) {
+export function Month({ today }: { today: string }) {
   const [month, set] = useState(today.slice(0, 7));
-  const days = pages.filter((p) => p.entries.length);
-  const selected = days.filter((p) => p.day.startsWith(month)).reverse();
-  const past = days.filter(
-    (p) => p.day < today && p.day.slice(5) === today.slice(5),
+  const records = useLiveQuery(
+    async () => ({ month, pages: await monthPages(month) }),
+    [month],
   );
+  const selected =
+    records?.month === month
+      ? records.pages.filter((p) => p.entries.length)
+      : [];
+  const past =
+    useLiveQuery(async () => {
+      const ids = await db.pages
+        .where("day")
+        .below(today)
+        .reverse()
+        .primaryKeys();
+      const pages = await db.pages.bulkGet(
+        ids.filter((day) => day.slice(5) === today.slice(5)),
+      );
+      return pages.filter((p): p is Page => !!p?.entries.length);
+    }, [today]) ?? [];
   const tags = new Set<string>();
   let streak = 0,
     longest = 0,
@@ -34,6 +50,7 @@ export function Month({ pages, today }: { pages: Page[]; today: string }) {
     for (const match of p.summary.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu))
       tags.add(match[1]!);
   }
+  const digits = String(count).length + String(summaryCount).length;
   const n = selected.length,
     last = Number(range(month + "-01", "month").to.slice(-2));
   return (
@@ -47,9 +64,16 @@ export function Month({ pages, today }: { pages: Page[]; today: string }) {
                 <b>{n}</b> 天有记录
               </h2>
             </section>
-            <section>
-              <b>{count}</b>本月原文
-              <small>AI 总结 {summaryCount} 字</small>
+            <section className="wordStats">
+              <b
+                style={{
+                  fontSize: `clamp(14px, ${150 / (digits + 2)}cqi, var(--stat-size))`,
+                }}
+              >
+                <span>{count}</span>
+                <span>+ {summaryCount}</span>
+              </b>
+              原文 + AI 字数
             </section>
             <section>
               <b>{longest}</b>天连续<span className="desktop">记录</span>

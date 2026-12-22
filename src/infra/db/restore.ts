@@ -1,5 +1,7 @@
 import {
   db,
+  bodyOf,
+  nextPage,
   oneEntry,
   snapshot,
   trimHistory,
@@ -82,13 +84,13 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
       changes.some((c, i) => drafts[i] || (old[i]?.version ?? 0) !== c.version)
     )
       throw Error("数据已变化，请重新选择文件");
-    await db.history.bulkAdd(old.filter((p): p is Page => !!p));
+    await db.history.bulkAdd(
+      old.filter(
+        (p, i): p is Page => !!p && bodyOf(p) !== bodyOf(changes[i]!.data),
+      ),
+    );
     await db.pages.bulkPut(
-      changes.map(({ data, version }) => ({
-        ...data,
-        version: version + 1,
-        updated: new Date().toISOString(),
-      })),
+      changes.map(({ data }, i) => nextPage(data, old[i])),
     );
     for (const day of ids) await trimHistory(day);
     return changes.length;

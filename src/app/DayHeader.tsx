@@ -1,5 +1,6 @@
 import { range } from "../domain/dates";
-import type { Page } from "../infra/db/local";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "../infra/db/local";
 export function dateName(day: string) {
   return Number(day.slice(5, 7)) + "月" + Number(day.slice(-2)) + "日";
 }
@@ -15,16 +16,20 @@ export function DayHeader({
   day,
   set,
   today,
-  pages,
 }: {
   day: string;
   set: (day: string) => void;
   today: string;
-  pages: Page[];
 }) {
-  const start = range(day, "week").from;
-  const recorded = new Set(
-    pages.filter((p) => p.entries.length).map((p) => p.day),
+  const { from: start, to } = range(day, "week");
+  const recorded = useLiveQuery(
+    async () =>
+      new Set(
+        (await db.pages.where("day").between(start, to, true, true).toArray())
+          .filter((p) => p.entries.length)
+          .map((p) => p.day),
+      ),
+    [start, to],
   );
   return (
     <>
@@ -72,7 +77,7 @@ export function DayHeader({
                 aria-label={d}
                 aria-pressed={day === d}
                 className={
-                  (recorded.has(d) ? "has " : "") + (d > today ? "future" : "")
+                  (recorded?.has(d) ? "has " : "") + (d > today ? "future" : "")
                 }
                 key={w}
                 onClick={() => set(d)}

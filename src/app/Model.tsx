@@ -48,16 +48,51 @@ function subscribe(fn: () => void) {
     listeners.delete(fn);
   };
 }
+export function useConfig() {
+  return useSyncExternalStore(subscribe, () => config);
+}
+export function restoreCloud(cloud: Omit<Config, "key">) {
+  endpoint(cloud.base);
+  const current = JSON.parse(localStorage.getItem(storage) ?? "{}");
+  const same = current.base === cloud.base && config.base === cloud.base;
+  const { base, model, prompt } = cloud;
+  localStorage.setItem(
+    storage,
+    JSON.stringify({
+      base,
+      model,
+      prompt,
+      remote: true,
+      secret: same ? current.secret : undefined,
+    }),
+  );
+  config = { base, model, prompt, key: same ? config.key : "" };
+  setConnection("");
+}
 export function useConnection() {
   return useSyncExternalStore(subscribe, connection);
 }
 export function Model() {
+  const ownConfig = useRef(config);
   const [models, list] = useState<string[]>([]);
   const [form, set] = useState(config);
-  const [info, msg] = useState(config.model ? connection() : "");
+  const [info, msg] = useState("");
+  const status = useConnection();
   const [busy, lock] = useState(false);
   const ctrl = useRef<AbortController | null>(null);
   useEffect(() => () => ctrl.current?.abort(), []);
+  useEffect(
+    () =>
+      subscribe(() => {
+        if (ownConfig.current === config) return;
+        ctrl.current?.abort();
+        ownConfig.current = config;
+        set(config);
+        list([]);
+        msg("");
+      }),
+    [],
+  );
   function update(part: Partial<Config>) {
     set({ ...form, ...part });
     msg("修改尚未保存");
@@ -76,7 +111,9 @@ export function Model() {
       if (validateOnly) return next;
       const { base, model, prompt } = next;
       lock(true);
+      const currentConfig = config;
       const secret = next.key ? await seal(base, next.key) : undefined;
+      if (currentConfig !== config) return;
       localStorage.setItem(
         storage,
         JSON.stringify({ base, model, prompt, remote: true, secret }),
@@ -87,6 +124,7 @@ export function Model() {
         next.key !== config.key
       )
         tested = "";
+      ownConfig.current = next;
       config = next;
       setConnection(tested);
       set(next);
@@ -234,9 +272,9 @@ export function Model() {
         </button>
       </fieldset>
       {busy && <button onClick={() => ctrl.current?.abort()}>取消测试</button>}
-      {info && (
+      {(info || config.model) && (
         <p className="connection" role="status">
-          {info}
+          {info || status}
         </p>
       )}
     </section>

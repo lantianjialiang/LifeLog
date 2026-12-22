@@ -10,10 +10,10 @@ import {
 import { useLiveQuery } from "dexie-react-hooks";
 import { Model, restoreKey } from "./Model";
 import { Backup, useBackup } from "./Backup";
-import { Status, useUpdates, Version } from "./Status";
+import { Status, useUpdates, About } from "./Status";
 import { pages } from "./pages";
 import { stamp } from "../domain/dates";
-import { db } from "../infra/db/local";
+import { backupDates } from "../infra/db/local";
 import { Editor } from "./Editor";
 import { Calendar } from "./Calendar";
 import { Month } from "./Month";
@@ -42,12 +42,12 @@ function App() {
   }, [pathname]);
   const data = useLiveQuery(async () => {
     try {
-      return await db.pages.reverse().toArray();
+      return await backupDates();
     } catch {
       return null;
     }
   });
-  const backup = useBackup(data ?? []);
+  const backup = useBackup(data);
   if (!page) return <Navigate to="/today" replace />;
   const [id, label] = page;
   return (
@@ -95,7 +95,7 @@ function App() {
         </nav>
         <footer>
           {id === "today" && backup.button}
-          日记只保存在此浏览器 · © 2026 @lantianjiliang · MIT
+          日记只保存在此浏览器
         </footer>
       </aside>
       <main className={id}>
@@ -116,20 +116,22 @@ function App() {
             key={search}
             initial={new URLSearchParams(search).get("day")}
             today={today}
-            pages={data}
+            focus={new URLSearchParams(search).has("day")}
           />
         ) : id === "settings" ? (
           <>
-            <Version updates={updates} />
             <div className="settingsGrid">
               <Model />
-              <Backup backup={backup} />
+              <div className="stack">
+                <Backup backup={backup} />
+                <About updates={updates} />
+              </div>
             </div>
           </>
         ) : id === "calendar" ? (
-          <Calendar pages={data} today={today} />
+          <Calendar today={today} />
         ) : (
-          <Month pages={data} today={today} />
+          <Month today={today} />
         )}
       </main>
     </div>

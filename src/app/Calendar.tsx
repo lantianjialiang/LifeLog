@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { range } from "../domain/dates";
-import type { Page } from "../infra/db/local";
+import { SearchResults } from "./SearchResults";
+import { useLiveQuery } from "dexie-react-hooks";
+import { bodyOf, monthPages } from "../infra/db/local";
 import { dateName, weekday } from "./DayHeader";
 import { AICard } from "./Summary";
 import { config } from "./Model";
@@ -43,24 +45,18 @@ export function MonthPicker({
     </div>
   );
 }
-export function Calendar({ pages, today }: { pages: Page[]; today: string }) {
+export function Calendar({ today }: { today: string }) {
   const [q, search] = useState(""),
     [day, set] = useState(today);
-  const [limit, more] = useState(30);
+  const query = q.trim();
   const month = day.slice(0, 7),
     first = month + "-01";
+  const pages = useLiveQuery(() => monthPages(month), [month]) ?? [];
   const records = new Map(
     pages.filter((p) => p.entries.length || p.summary).map((p) => [p.day, p]),
   );
   const selected = records.get(day);
-  const raw = selected?.entries.map((e) => e.text).join("\n\n") ?? "";
-  const result = q
-    ? [...records.values()].filter((p) =>
-        [p.day, p.summary, ...p.entries.map((e) => e.text)].some((t) =>
-          t.normalize().toLowerCase().includes(q.normalize().toLowerCase()),
-        ),
-      )
-    : [];
+  const raw = selected ? bodyOf(selected) : "";
   const link = "/today?day=" + day;
   return (
     <>
@@ -72,18 +68,8 @@ export function Calendar({ pages, today }: { pages: Page[]; today: string }) {
         value={q}
         onChange={(e) => search(e.target.value)}
       />
-      {q ? (
-        <section>
-          {!result.length && <p>没有找到日记。</p>}
-          {result.slice(0, limit).map((p) => (
-            <Link className="row" key={p.day} to={"/today?day=" + p.day}>
-              <b>{p.day}</b> {(p.entries[0]?.text || p.summary).slice(0, 100)}
-            </Link>
-          ))}
-          {limit < result.length && (
-            <button onClick={() => more(limit + 30)}>更多记录</button>
-          )}
-        </section>
+      {query ? (
+        <SearchResults key={query} query={query} />
       ) : (
         <div className="calendarGrid">
           <section className="calendarPanel">
@@ -146,11 +132,7 @@ export function Calendar({ pages, today }: { pages: Page[]; today: string }) {
                   <div className="prose desktop">{raw}</div>
                   <p>
                     <span className="mobile">{raw.slice(0, 50)} · </span>
-                    {selected?.entries.reduce(
-                      (n, e) => n + Array.from(e.text).length,
-                      0,
-                    )}{" "}
-                    字
+                    {Array.from(raw).length} 字
                   </p>
                 </>
               ) : (

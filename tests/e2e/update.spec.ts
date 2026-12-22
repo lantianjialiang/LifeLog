@@ -34,7 +34,7 @@ test("resume detects a new worker and reloads only after approval", async ({
       await navigator.serviceWorker.ready;
     });
     await page.reload();
-    await expect(page.getByText("LifeLog v" + metadata.version)).toBeVisible();
+    await expect(page.getByText("版本 " + metadata.version)).toBeVisible();
     await page.getByRole("button", { name: "检查更新" }).click();
     await expect(page.getByText("已是最新版本")).toBeVisible();
     await page.getByLabel("模型名称").fill("尚未保存的输入");

@@ -22,7 +22,12 @@ for (const width of [390, 1280])
     await page.goto("/");
     const selected = page.locator(".seven [aria-pressed=true]");
     await expect(selected).toHaveCSS("background-color", "rgb(47, 85, 151)");
-    await expect(page.locator(".composer h2, .moods, .topics")).toHaveCount(0);
+    await expect(page.locator(".composer h2")).toHaveText("今天过得怎么样？");
+    await expect(page.locator(".topics")).toHaveCount(0);
+    await page.getByText("开心", { exact: true }).click();
+    await page.getByText("平静", { exact: true }).click();
+    await expect(page.getByLabel("日记原文")).toHaveValue("心情：平静\n");
+    await page.getByText("平静", { exact: true }).click();
     await expect(page.getByLabel("日记原文")).toHaveValue("");
     await page.getByRole("link", { name: "日历" }).click();
     await expect(page.locator(".dates [aria-pressed=true]")).toHaveCSS(
@@ -109,7 +114,7 @@ test.describe("mobile tab activation", () => {
     const content = "日记总结内容。".repeat(80);
     await summary.fill(content);
     await page.getByText("保存总结").tap();
-    await expect(page.getByText(/历史版本/)).toBeVisible();
+    await expect(page.getByText(/AI 总结已保存/)).toBeVisible();
     await page.reload();
     await expect(summary).toHaveValue(content);
     await expect(summary).toBeEditable();
@@ -122,11 +127,25 @@ test.describe("mobile tab activation", () => {
     await summary.fill("修改后的总结");
     expect(await summary.evaluate((el) => el.clientHeight)).toBeLessThan(340);
     await page.getByText("保存总结").tap();
-    await expect(page.getByText("本地已保存")).toBeVisible();
+    await expect(page.getByText(/AI 总结已保存/)).toBeVisible();
     await page.reload();
     await expect(summary).toHaveValue("修改后的总结");
     await expect(diary).toHaveValue("原文");
     await diary.fill("尚未保存的修改");
     await expect(summary).toBeDisabled();
   });
+});
+test("persistence request and offline license", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "storage", {
+      value: {
+        persisted: () => Promise.resolve(false),
+        persist: () => Promise.resolve(true),
+      },
+    });
+  });
+  await page.goto("/#/settings");
+  await expect(page.getByText(/已启用持久化存储/)).toBeVisible();
+  await page.getByText("开源许可").click();
+  await expect(page.locator(".about details p")).toContainText("MIT License");
 });

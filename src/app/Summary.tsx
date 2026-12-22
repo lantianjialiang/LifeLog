@@ -7,15 +7,20 @@ import type { Content } from "../infra/db/local";
 export function Summary({
   data,
   disabled,
+  saveFailed,
+  onEdit,
   commit,
 }: {
   data: Content;
   disabled: boolean;
+  saveFailed: boolean;
+  onEdit?: () => void;
   commit: (p: Content) => Promise<void>;
 }) {
   const status = useConnection();
   const [text, set] = useState(data.summary);
   const input = useGrowingTextarea(text);
+  const saved = !!text && text === data.summary && !data.stale;
   const [info, msg] = useState("");
   const [busy, lock] = useState(false);
   const controller = useRef<AbortController | null>(null);
@@ -74,16 +79,31 @@ export function Summary({
             placeholder="在这里预览、编辑或粘贴 Markdown 总结"
             disabled={busy || disabled}
             value={text}
-            onChange={(e) => set(e.target.value)}
+            onChange={(e) => {
+              set(e.target.value);
+              msg("");
+              onEdit?.();
+            }}
           />
           <button
-            disabled={disabled || busy || !text.trim()}
+            disabled={disabled || busy || saved || !text.trim()}
             onClick={() =>
               void commit({ ...data, summary: text, stale: false })
             }
           >
             保存总结
           </button>
+          {saved ? (
+            <p role="status" className="summarySaved">
+              ✓ AI 总结已保存
+            </p>
+          ) : saveFailed ? (
+            <p role="alert">
+              总结保存失败，内容仍在输入框中。请检查存储空间或其他页面的修改。
+            </p>
+          ) : text !== data.summary ? (
+            <p role="status">AI 总结尚未保存</p>
+          ) : null}
         </>
       )}
     </section>

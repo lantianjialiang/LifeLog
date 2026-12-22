@@ -7,28 +7,47 @@ import {
 } from "@zip.js/zip.js";
 import { z } from "zod";
 import { content, type Content } from "../db/local";
+import { endpoint } from "../ai/local";
+const cloudSettings = z.strictObject({
+  base: z
+    .string()
+    .trim()
+    .refine((base) => {
+      try {
+        endpoint(base);
+        return true;
+      } catch {
+        return false;
+      }
+    }),
+  model: z.string().trim().min(1),
+  prompt: z.string().refine((text) => !!text.trim()),
+});
+export type CloudSettings = z.infer<typeof cloudSettings>;
 const limit = 64 * 1024 * 1024;
 const separator = "\n\n---\n\n";
-const index = z.strictObject({
-  format: z.enum(["LifeLog-local-1", "LifeLog-local-2"]),
-  days: z
-    .array(
-      z.strictObject({
-        day: z.iso.date(),
-        entries: z.array(
-          z.strictObject({
-            at: z.iso.datetime(),
-            length: z.int().positive(),
-            offset: z.int().min(-840).max(840).optional(),
-          }),
-        ),
-        summary: z.boolean(),
-        stale: z.boolean(),
-      }),
-    )
-    .min(1)
-    .max(20000),
-});
+const index = z
+  .strictObject({
+    format: z.enum(["LifeLog-local-1", "LifeLog-local-2"]),
+    cloud: cloudSettings.optional(),
+    days: z
+      .array(
+        z.strictObject({
+          day: z.iso.date(),
+          entries: z.array(
+            z.strictObject({
+              at: z.iso.datetime(),
+              length: z.int().positive(),
+              offset: z.int().min(-840).max(840).optional(),
+            }),
+          ),
+          summary: z.boolean(),
+          stale: z.boolean(),
+        }),
+      )
+      .max(20000),
+  })
+  .refine((data) => data.days.length > 0 || !!data.cloud);
 function path(day: string) {
   return day.slice(0, 7) + "/" + day + "-";
 }
@@ -52,7 +71,7 @@ function heading(at: string, offset: number) {
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error("归档格式或大小无效");
 }
-export async function pack(records: Content[]) {
+export async function pack(records: Content[], cloud?: CloudSettings) {
   const writer = new ZipWriter(new BlobWriter("application/zip"), {
     useWebWorkers: false,
   });
@@ -88,7 +107,17 @@ export async function pack(records: Content[]) {
   }
   await add(
     "index.json",
-    JSON.stringify(index.parse({ format: "LifeLog-local-2", days })),
+    JSON.stringify(
+      index.parse({
+        format: "LifeLog-local-2",
+        days,
+        cloud: cloud && {
+          base: cloud.base,
+          model: cloud.model,
+          prompt: cloud.prompt,
+        },
+      }),
+    ),
   );
   const result = await writer.close();
   check(result.size <= limit);
@@ -168,5 +197,5 @@ export async function unpack(blob: Blob) {
     return content.parse({ day, entries: items, summary: value, stale });
   });
   check(!files.size);
-  return result;
+  return { records: result, cloud: manifest.cloud };
 }

@@ -225,7 +225,6 @@ main > div[role="status"]:empty {
   display: none;
 }
 section,
-.entry,
 .records > details,
 .notice {
   background: white;
@@ -448,7 +447,6 @@ time {
   line-height: 1.8;
   font-size: 16px;
 }
-.entry .prose,
 details article {
   margin-top: 12px;
 }
@@ -528,7 +526,8 @@ details article {
 }
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr);
+  --stat-size: 34px;
   gap: 12px;
 }
 .stats section,
@@ -669,11 +668,15 @@ summary {
     flex-direction: column;
     gap: 12px;
     flex: 1;
+    justify-content: flex-start;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
     padding: 20px
       max(16px, env(safe-area-inset-left), env(safe-area-inset-right)) 20px;
+  }
+  .today {
+    padding-top: 10px;
   }
   main > * {
     flex-shrink: 0;
@@ -764,6 +767,7 @@ summary {
     font-size: 16px;
   }
   .stats {
+    --stat-size: 28px;
     gap: 8px;
   }
   .stats section {
@@ -828,12 +832,29 @@ summary {
 .model details[open] summary::after {
   transform: rotate(90deg);
 }
-.stats small {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
+.wordStats {
+  container-type: inline-size;
 }
-.version,
+.stats .wordStats b {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 0.2em;
+  font-variant-numeric: tabular-nums;
+  min-height: calc(var(--stat-size) * 1.34);
+}
+.wordStats b span {
+  white-space: nowrap;
+}
+.wordStats b span + span {
+  color: var(--blue);
+}
+@media (max-width: 380px) {
+  .stats section {
+    padding-inline: 6px;
+  }
+}
+
 .updateNotice {
   display: flex;
   align-items: center;
@@ -842,9 +863,56 @@ summary {
   color: var(--muted);
   font-size: 13px;
 }
-.version span:first-child {
-  margin-right: auto;
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
+.identity img {
+  border-radius: 12px;
+}
+.identity button {
+  margin-left: auto;
+}
+.about summary {
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  padding: 14px 0 0;
+  min-height: 36px;
+  font-weight: 400;
+  font-size: 14px;
+  justify-content: space-between;
+}
+.about summary span {
+  color: var(--muted);
+}
+.about details p {
+  margin-top: 12px;
+  white-space: pre-line;
+}
+.copyright {
+  text-align: center;
+}
+.searchResults {
+  gap: 0;
+}
+.searchResults .row + .row {
+  border-top: 1px solid var(--line);
+}
+.searchResults mark {
+  background: #ffebc5;
+  color: var(--ink);
+  border-radius: 3px;
+}
+.searchResults p {
+  font-size: 15px;
+  color: var(--ink);
+}
+.searchResults small {
+  margin-left: 10px;
+}
+
 .updateNotice {
   position: fixed;
   z-index: 10;
@@ -861,4 +929,58 @@ summary {
 .updateNotice p {
   width: 100%;
   color: var(--ink);
+}
+.restoreCloud {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+}
+.restoreCloud input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  accent-color: var(--blue);
+}
+.records article,
+.records details[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.records article {
+  margin-top: 0;
+}
+.records details[open] > button {
+  align-self: flex-start;
+}
+.checkIn,
+.moods {
+  display: flex;
+  align-items: center;
+}
+.checkIn {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.checkIn h2 {
+  font-size: 15px;
+}
+.moods {
+  gap: 5px;
+}
+.moods button {
+  min-height: 32px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 400;
+  border-radius: 18px;
+  color: var(--blue);
+}
+.moods button[aria-pressed="true"] {
+  background: var(--pale);
+  color: var(--blue);
+}
+.composer textarea::placeholder {
+  font-size: 14px;
 }

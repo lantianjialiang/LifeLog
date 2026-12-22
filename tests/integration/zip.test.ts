@@ -41,7 +41,7 @@ it("exports readable UTF8 and restores precise boundaries and stale flag", async
   if (summary.directory) throw Error();
   expect(await summary.getData(new TextWriter())).toBe("总结\n");
   await zip.close();
-  expect(await unpack(file)).toEqual(pages);
+  expect((await unpack(file)).records).toEqual(pages);
   expect((await inspectImport(pages)).fresh.length).toBe(2);
   expect(await db.pages.count()).toBe(0);
   await restore(await inspectImport(pages), {});
@@ -78,7 +78,7 @@ it("imports the previous daily layout", async () => {
       }),
     ),
   );
-  expect((await unpack(await zip.close()))[0]?.entries).toEqual([
+  expect((await unpack(await zip.close())).records[0]?.entries).toEqual([
     { at, text: "旧文" },
   ]);
 });
@@ -115,4 +115,17 @@ it("never writes over a new draft or partially imports a stale preview", async (
   await expect(restore(plan, {})).rejects.toThrow();
   expect(await db.pages.get(a.day)).toBeUndefined();
   expect((await inspectImport([a, b])).drafts).toEqual([b.day]);
+});
+it("exports only portable settings and rejects invalid endpoints", async () => {
+  const cloud = {
+    base: "https://api.example.org/v1",
+    model: "example",
+    prompt: "自定义提示词",
+  };
+  const settings = { ...cloud, key: "synthetic-only" };
+  const file = await pack([], settings);
+  expect(await unpack(file)).toEqual({ records: [], cloud });
+  await expect(
+    pack([], { ...cloud, base: "http://external.example.org" }),
+  ).rejects.toThrow();
 });

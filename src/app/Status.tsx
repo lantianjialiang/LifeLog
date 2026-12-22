@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import license from "../../LICENSE?raw";
 import { version } from "../../package.json";
 
 export function useUpdates() {
@@ -105,28 +106,43 @@ export function useUpdates() {
 
 type Props = { updates: ReturnType<typeof useUpdates> };
 
-export function Version({ updates }: Props) {
+export function About({ updates }: Props) {
   return (
-    <div className="version">
-      <span>LifeLog v{version}</span>
-      {import.meta.env.PROD && "serviceWorker" in navigator && (
-        <>
-          <span role="status">
-            {updates.offline
-              ? "当前离线"
-              : updates.waiting
-                ? ""
-                : updates.message}
-          </span>
+    <>
+      <section className="about">
+        <h2>关于</h2>
+        <div className="identity">
+          <img src="./icon-192.png" alt="" width="46" height="46" />
+          <div>
+            <h3>LifeLog</h3>
+            <p>版本 {version}</p>
+          </div>
           <button
-            disabled={updates.offline || updates.checking || updates.applying}
+            className="soft"
+            disabled={
+              !import.meta.env.PROD ||
+              !("serviceWorker" in navigator) ||
+              updates.offline ||
+              updates.checking ||
+              updates.applying
+            }
             onClick={updates.check}
           >
             {updates.checking ? "正在检查…" : "检查更新"}
           </button>
-        </>
-      )}
-    </div>
+        </div>
+        {!updates.waiting && updates.message && (
+          <p role="status">{updates.message}</p>
+        )}
+        <details>
+          <summary>
+            开源许可<span>MIT ›</span>
+          </summary>
+          <p lang="en">{license}</p>
+        </details>
+      </section>
+      <p className="copyright">© 2026 @lantianjiliang</p>
+    </>
   );
 }
 
