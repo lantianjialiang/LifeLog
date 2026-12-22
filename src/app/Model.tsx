@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   type Config,
   endpoint,
@@ -19,6 +19,20 @@ export let config: Config = {
 let tested = "";
 export function connection() {
   return !config.model ? "尚未配置模型" : tested || "尚未测试连接";
+}
+const listeners = new Set<() => void>();
+export function setConnection(value: string) {
+  tested = value;
+  listeners.forEach((fn) => fn());
+}
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+export function useConnection() {
+  return useSyncExternalStore(subscribe, connection);
 }
 export function Model() {
   const [form, set] = useState(config);
@@ -53,6 +67,7 @@ export function Model() {
       )
         tested = "";
       config = next;
+      setConnection(tested);
       set(next);
       msg("已保存 · " + connection());
       return next;
@@ -67,6 +82,7 @@ export function Model() {
     ctrl.current = c;
     lock(true);
     msg("正在连接…");
+    setConnection("正在连接…");
     const timer = setTimeout(() => c.abort("timeout"), 30000);
     try {
       await request(next, c.signal);
@@ -75,6 +91,7 @@ export function Model() {
       tested = failure(e, c.signal);
     } finally {
       clearTimeout(timer);
+      if (config === next) setConnection(tested);
       msg(tested);
       lock(false);
     }

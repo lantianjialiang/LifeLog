@@ -1,3 +1,4 @@
+import { DayHeader } from "./DayHeader";
 import { Summary } from "./Summary";
 import { useState, useEffect, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -14,9 +15,11 @@ import {
 export function Editor({
   initial,
   today,
+  pages,
 }: {
   initial: string | null;
   today: string;
+  pages: Page[];
 }) {
   const [day, set] = useState(z.iso.date().safeParse(initial).data ?? today);
   const data = useLiveQuery(
@@ -30,18 +33,7 @@ export function Editor({
   );
   return (
     <>
-      <div className="bar">
-        <input
-          aria-label="日记日期"
-          type="date"
-          value={day}
-          onChange={(e) => {
-            if (z.iso.date().safeParse(e.target.value).success)
-              set(e.target.value);
-          }}
-        />
-        {day !== today && <button onClick={() => set(today)}>回到今天</button>}
-      </div>
+      <DayHeader day={day} today={today} set={set} pages={pages} />
       {data?.day === day ? <Form key={day} {...data} /> : <p>加载中…</p>}
     </>
   );
@@ -130,30 +122,38 @@ function Form({
   const inactive = busy || !!text || index >= 0;
   return (
     <>
-      <textarea
-        aria-label="日记原文"
-        placeholder="此刻，想记下什么？"
-        value={text}
-        disabled={busy}
-        onChange={(e) => change(e.target.value)}
-      />
-      <div className="bar">
-        <button
-          className="primary"
-          disabled={busy || !text.trim()}
-          onClick={update}
-        >
-          {index < 0 ? "保存日记" : "保存修改"}
-        </button>
-        {index >= 0 && (
-          <button disabled={busy} onClick={() => change("", -1)}>
-            取消修改
+      <div className="composer">
+        <textarea
+          aria-label="日记原文"
+          placeholder="记录今天的生活、感受和想法…"
+          value={text}
+          disabled={busy}
+          onChange={(e) => change(e.target.value)}
+        />
+        <div className="bar">
+          <span className="count">{Array.from(text).length} 字</span>
+          <button
+            className="primary"
+            disabled={busy || !text.trim()}
+            onClick={update}
+          >
+            {index < 0 ? "保存日记" : "保存修改"}
           </button>
-        )}
-        <p role="status">{info}</p>
+          {index >= 0 && (
+            <button disabled={busy} onClick={() => change("", -1)}>
+              取消修改
+            </button>
+          )}
+          <p role="status">{info}</p>
+        </div>
       </div>
+      {data.entries.length > 0 && (
+        <h2 className="timeline">
+          当天记录 <span>{data.entries.length}</span>
+        </h2>
+      )}
       {data.entries.map((item, i) => (
-        <article key={i}>
+        <article className="entry" key={i}>
           <div className="bar">
             <time>
               {new Date(item.at).toLocaleTimeString("zh-CN", {

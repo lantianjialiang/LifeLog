@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { config, connection } from "./Model";
+import { config, useConnection, setConnection } from "./Model";
 import { endpoint, request, failure } from "../infra/ai/local";
 import type { Content } from "../infra/db/local";
 export function Summary({
@@ -12,6 +12,7 @@ export function Summary({
   disabled: boolean;
   commit: (p: Content) => Promise<void>;
 }) {
+  const status = useConnection();
   const [text, set] = useState(data.summary);
   const [info, msg] = useState("");
   const [busy, lock] = useState(false);
@@ -43,9 +44,12 @@ export function Summary({
         day: data.day,
         entries: data.entries.map((e) => e.text),
       });
+      setConnection("连接成功 · " + new Date().toLocaleTimeString("zh-CN"));
       set(result);
       msg("请核对预览，确认后保存总结。");
     } catch (error) {
+      if (!c.signal.aborted || c.signal.reason === "timeout")
+        setConnection("请检查连接");
       msg(failure(error, c.signal));
     } finally {
       clearTimeout(timer);
@@ -57,7 +61,7 @@ export function Summary({
       <h2>每日摘要</h2>
       <div className="bar">
         <p>
-          {config.model} {connection()}
+          {config.model} {status}
         </p>
         <Link className="inline" to="/settings">
           配置模型

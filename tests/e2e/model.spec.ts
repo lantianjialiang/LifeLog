@@ -17,6 +17,7 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
   await prompt.fill("测试提示");
   await page.getByText("保存并测试连接").click();
   await expect(page.getByText(/连接成功/)).toBeVisible();
+  await expect(page.locator(".connection")).toContainText("已连接");
   expect(calls[0]).not.toContain("测试提示");
   await page.getByRole("link", { name: "今日" }).click();
   await page.getByLabel("日记原文").fill("合成原文");

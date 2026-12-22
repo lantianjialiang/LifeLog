@@ -90,56 +90,58 @@ export function Backup({ pages }: { pages: Page[] }) {
           导出 ZIP
         </button>
       </section>
-      <h2>导入日记</h2>
-      <p>选择本应用导出的完整 ZIP。已有日记或草稿的日期会跳过。</p>
-      <input
-        aria-label="选择 ZIP"
-        type="file"
-        accept=".zip,application/zip"
-        disabled={busy}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file)
-            void run(
-              () => read(file),
-              "无法导入，请检查 ZIP 格式、索引和完整性，文件及解压内容各限 64 MiB。",
-            );
-        }}
-      />
-      <p role="status">{info}</p>
-      {plan && (
-        <article>
-          <p>
-            可新增 {plan.fresh.length} 天，重复 {plan.identical} 天，冲突{" "}
-            {plan.conflicts.length} 天。
-          </p>
-          {plan.conflicts.length > 0 && (
-            <p>跳过日期 {plan.conflicts.join("、")}</p>
-          )}
-          <button
-            className="primary"
-            disabled={busy || !plan.fresh.length}
-            onClick={() =>
+      <section>
+        <h2>导入日记</h2>
+        <p>选择本应用导出的完整 ZIP。已有日记或草稿的日期会跳过。</p>
+        <input
+          aria-label="选择 ZIP"
+          type="file"
+          accept=".zip,application/zip"
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file)
               void run(
-                () => apply(plan),
-                "写入失败，未导入。请检查浏览器剩余空间。",
-              )
-            }
-          >
-            确认导入
-          </button>
-          <button
-            disabled={busy}
-            onClick={() => {
-              preview(undefined);
-              msg("已取消");
-            }}
-          >
-            取消
-          </button>
-        </article>
-      )}
+                () => read(file),
+                "无法导入，请检查 ZIP 格式、索引和完整性，文件及解压内容各限 64 MiB。",
+              );
+          }}
+        />
+        <p role="status">{info}</p>
+        {plan && (
+          <article>
+            <p>
+              可新增 {plan.fresh.length} 天，重复 {plan.identical} 天，冲突{" "}
+              {plan.conflicts.length} 天。
+            </p>
+            {plan.conflicts.length > 0 && (
+              <p>跳过日期 {plan.conflicts.join("、")}</p>
+            )}
+            <button
+              className="primary"
+              disabled={busy || !plan.fresh.length}
+              onClick={() =>
+                void run(
+                  () => apply(plan),
+                  "写入失败，未导入。请检查浏览器剩余空间。",
+                )
+              }
+            >
+              确认导入
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => {
+                preview(undefined);
+                msg("已取消");
+              }}
+            >
+              取消
+            </button>
+          </article>
+        )}
+      </section>
     </>
   );
 }

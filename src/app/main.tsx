@@ -1,3 +1,5 @@
+import { Month } from "./Month";
+import { useConnection } from "./Model";
 import { Model } from "./Model";
 import { Backup } from "./Backup";
 import { createRoot } from "react-dom/client";
@@ -42,7 +44,10 @@ function Browse({
   return (
     <>
       {review ? (
-        <h2>历史上的今天 · {today.slice(5)}</h2>
+        <>
+          <Month days={days} today={today} />
+          <h2>历史上的今天 · {today.slice(5)}</h2>
+        </>
       ) : (
         <>
           <input
@@ -59,7 +64,7 @@ function Browse({
                 aria-label="月份"
                 value={month}
                 onChange={(e) => {
-                  if (/^\d{4}-\d\d$/.test(e.target.value))
+                  if (/^\d{4}-(0[1-9]|1[012])$/.test(e.target.value))
                     setMonth(e.target.value);
                 }}
               />
@@ -83,6 +88,7 @@ function Browse({
                                   new Date(first).getUTCDay() || 7,
                               }
                         }
+                        aria-current={day === today ? "date" : undefined}
                         className={
                           days.some((d) => d.day === day) ? "marked" : ""
                         }
@@ -117,6 +123,8 @@ function Browse({
   );
 }
 function App() {
+  const status = useConnection();
+  const connected = status.startsWith("连接成功");
   const { pathname, search } = useLocation();
   const page = pages.find(([id]) => pathname === "/" + id);
   const title = useRef<HTMLHeadingElement>(null);
@@ -138,7 +146,14 @@ function App() {
   return (
     <div className="layout">
       <aside>
-        <strong>LifeLog</strong>
+        <strong>
+          <svg viewBox="0 0 36 36" aria-hidden>
+            <rect width="36" height="36" rx="11" fill="currentColor" />
+            <path d="M9 9q5-1 9 2 4-3 9-2v17q-5-1-9 2-4-3-9-2z" fill="white" />
+            <path d="M18 10v18" stroke="currentColor" strokeWidth="2" />
+          </svg>
+          LifeLog
+        </strong>
         <nav aria-label="主导航">
           {pages.map(([key, name, path]) => (
             <NavLink key={key} to={"/" + key}>
@@ -149,13 +164,23 @@ function App() {
             </NavLink>
           ))}
         </nav>
+        <div className="foot">
+          <i />
+          数据保存在此浏览器
+        </div>
       </aside>
-      <main>
+      <main className={id}>
         <Status />
-        <small>LifeLog / 本地日记</small>
-        <h1 tabIndex={-1} ref={title}>
-          {label}
-        </h1>
+        <header>
+          <h1 tabIndex={-1} ref={title}>
+            {label}
+          </h1>
+          <Link className="connection" data-ready={connected} to="/settings">
+            <i />
+            AI ·{" "}
+            {connected ? "已连接" : status.length > 10 ? "请检查连接" : status}
+          </Link>
+        </header>
         {data === undefined ? (
           <p>正在打开本地日记…</p>
         ) : !data ? (
@@ -165,15 +190,18 @@ function App() {
             key={search}
             initial={new URLSearchParams(search).get("day")}
             today={today}
+            pages={data}
           />
         ) : id === "settings" ? (
           <>
             <Model />
             <Backup pages={data} />
-            <h2>本地存储</h2>
-            <p>
-              日记仅保存在此浏览器中，任何能访问本机配置的人都可阅读。清理站点数据会丢失记录，请定期备份。
-            </p>
+            <section>
+              <h2>本地存储</h2>
+              <p>
+                日记仅保存在此浏览器中，任何能访问本机配置的人都可阅读。清理站点数据会丢失记录，请定期备份。
+              </p>
+            </section>
           </>
         ) : (
           <Browse records={data} today={today} review={id === "review"} />

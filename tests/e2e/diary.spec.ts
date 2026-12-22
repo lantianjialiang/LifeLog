@@ -22,3 +22,21 @@ test("draft, edit, history, offline and search", async ({ page, context }) => {
   await page.getByRole("searchbox").fill("🌱");
   await expect(page.locator(".row")).toHaveCount(1);
 });
+test("switch weeks and show tags from real saved summaries", async ({
+  page,
+}) => {
+  await page.goto("/#/today?day=2024-02-29");
+  await page.getByLabel("下一周").click();
+  await expect(page.getByLabel("日记日期")).toHaveValue("2024-03-07");
+  await page.getByLabel("上一周").click();
+  await expect(page.getByLabel("日记日期")).toHaveValue("2024-02-29");
+  await page.getByLabel("日记原文").fill("测试文字");
+  await page.getByText("保存日记").click();
+  await page.getByLabel("AI 总结").fill("## 标签\n阅读、散步");
+  await page.getByText("保存总结").click();
+  await expect(page.getByText(/历史版本/)).toBeVisible();
+  await page.getByRole("link", { name: "回顾" }).click();
+  await page.getByLabel("回顾月份").fill("2024-02");
+  await expect(page.locator(".month h2")).toContainText("1 天有记录");
+  await expect(page.getByText("#阅读")).toBeVisible();
+});

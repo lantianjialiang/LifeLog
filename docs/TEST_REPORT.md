@@ -43,3 +43,7 @@ Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build�
 ## 单机 T31 2026-12-22
 
 Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 17/17，test:e2e 12/12。修复导航名称歧义后，模拟接口验证连接、取消、提示词和密钥刷新清除。真实接口待人工验证。
+
+## 单机 T32 2026-12-22
+
+Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 17/17，test:e2e 14/14。320 和 1440 宽度导航回归，跨周选择、记录天数、标签、连接状态通过。另检查 390 和 1240 宽截图。
