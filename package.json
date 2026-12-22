@@ -13,7 +13,8 @@
     "typecheck": "tsc",
     "test": "vitest run tests/unit tests/integration",
     "test:e2e": "playwright test",
-    "secrets": "node scripts/scan.mjs"
+    "secrets": "node scripts/scan.mjs",
+    "start": "vite preview --host 127.0.0.1 --port 4181 --strictPort"
   },
   "dependencies": {
     "@zip.js/zip.js": "2.28.0",
