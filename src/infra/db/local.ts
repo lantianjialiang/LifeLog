@@ -30,6 +30,15 @@ db.version(1).stores({
   history: "[day+version],day",
   drafts: "day",
 });
+db.version(2).upgrade(async (tx) => {
+  const collapse = (p: Page) => {
+    const next = oneEntry(p);
+    p.entries = next.entries;
+    p.stale = next.stale;
+  };
+  await tx.table("pages").toCollection().modify(collapse);
+  await tx.table("history").toCollection().modify(collapse);
+});
 export const blank = (day: string): Content => ({
   day,
   entries: [],
@@ -38,6 +47,24 @@ export const blank = (day: string): Content => ({
 });
 export function snapshot(p: Content): Content {
   return { day: p.day, entries: p.entries, summary: p.summary, stale: p.stale };
+}
+export function oneEntry(p: Content): Content {
+  if (p.entries.length <= 1) return p;
+  return {
+    ...p,
+    entries: [
+      {
+        at: p.entries[0]!.at,
+        text: p.entries.map((e) => e.text).join("\n\n"),
+      },
+    ],
+    stale: !!p.summary,
+  };
+}
+export async function trimHistory(day: string) {
+  const rows = await db.history.where("day").equals(day).reverse().toArray();
+  if (rows.length > 3)
+    await db.history.bulkDelete(rows.slice(3).map((p) => [p.day, p.version]));
 }
 async function guard(day: string, base: number, token?: string) {
   const old = await db.pages.get(day);
@@ -57,9 +84,10 @@ export function draft(d: Draft, previous?: string) {
 }
 export function save(data: Content, base: number, token?: string) {
   return db.transaction("rw", db.pages, db.drafts, db.history, async () => {
-    const p = content.parse(snapshot(data));
+    const p = oneEntry(content.parse(snapshot(data)));
     const old = await guard(p.day, base, token);
     if (old) await db.history.add(old);
+    await trimHistory(p.day);
     const page = { ...p, version: base + 1, updated: new Date().toISOString() };
     await db.pages.put(page);
     await db.drafts.delete(p.day);

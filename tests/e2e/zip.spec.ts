@@ -40,6 +40,7 @@ test("download offline, restore in clean browser and reject duplicate", async ({
     await other.getByLabel("日记原文").fill("新增");
     await other.getByText("保存日记").click();
     await expect(other.getByText("新增", { exact: true })).toBeVisible();
+    await expect(other.locator(".entry")).toHaveCount(1);
     await other.goto("/#/settings");
     await other.getByLabel("选择 ZIP").setInputFiles(path);
     await expect(other.getByText("确认导入")).toBeDisabled();
@@ -47,9 +48,7 @@ test("download offline, restore in clean browser and reject duplicate", async ({
     await other.getByText("确认导入").click();
     await expect(other.getByText(/已导入 1 天/)).toBeVisible();
     await other.goto("/#/today?day=2024-02-29");
-    await expect(
-      other.getByText("新增", { exact: true }).first(),
-    ).toBeVisible();
+    await expect(other.locator(".prose").first()).toContainText("新增");
   } finally {
     await other.close();
   }

@@ -3,6 +3,7 @@ import { Summary } from "./Summary";
 import { useState, useEffect, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { z } from "zod";
+import { parseDay } from "../domain/dates";
 import {
   db,
   blank,
@@ -12,6 +13,30 @@ import {
   type Content,
   type Draft,
 } from "../infra/db/local";
+const templates = [
+  {
+    id: "weekday",
+    label: "周内",
+    body: "今天完成：\n遇到的问题：\n明天计划：",
+  },
+  {
+    id: "sunday",
+    label: "周日",
+    body: "本周回顾：\n休息与放松：\n下周计划：",
+  },
+  {
+    id: "holiday",
+    label: "假期",
+    body: "去了哪里：\n做了什么：\n最开心的一刻：",
+  },
+] as const;
+type TemplateId = (typeof templates)[number]["id"];
+function defaultTemplate(day: string): TemplateId {
+  const weekday = parseDay(day).getUTCDay();
+  if (weekday === 0) return "sunday";
+  if (weekday === 6) return "holiday";
+  return "weekday";
+}
 export function Editor({
   initial,
   today,
@@ -55,6 +80,9 @@ function Form({
   const [index, edit] = useState(saved?.index ?? -1);
   const [info, msg] = useState(saved ? "已恢复草稿" : "");
   const [busy, lock] = useState(false);
+  const [template, setTemplate] = useState<TemplateId>(() =>
+    defaultTemplate(day),
+  );
   const token = useRef(saved?.token);
   const queue = useRef(Promise.resolve());
   const pending = useRef<(() => void) | undefined>(undefined);
@@ -63,6 +91,20 @@ function Form({
   function selectMood(value: string) {
     const body = mood ? text.slice(6) : text;
     change(mood === value ? body : "心情：" + value + "\n" + body);
+    input.current?.focus();
+  }
+  function applyTemplate(id: TemplateId) {
+    const body = templates.find((t) => t.id === id)!.body;
+    const prefix = mood ? "心情：" + mood + "\n" : "";
+    const previous = templates.find((t) => t.id === template)!.body;
+    if (
+      text &&
+      text !== prefix + previous &&
+      !confirm("切换模板会替换当前输入，确定吗？")
+    )
+      return;
+    setTemplate(id);
+    change(prefix + body);
     input.current?.focus();
   }
   const version = base?.version ?? 0;
@@ -122,8 +164,8 @@ function Form({
       return;
     }
     const entries = data.entries.slice();
-    if (index < 0) entries.push({ text, at: new Date().toISOString() });
-    else entries[index] = { text, at: entries[index]!.at };
+    if (entries.length) entries[0] = { text, at: entries[0]!.at };
+    else entries.push({ text, at: new Date().toISOString() });
     void commit({ ...data, entries, stale: !!data.summary });
   }
   const inactive = busy || !!text || index >= 0;
@@ -143,10 +185,23 @@ function Form({
             </button>
           ))}
         </div>
+        <div className="templates" aria-label="日记模板">
+          <span>模板</span>
+          {templates.map((t) => (
+            <button
+              key={t.id}
+              disabled={busy}
+              aria-pressed={template === t.id}
+              onClick={() => applyTemplate(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
         <textarea
           ref={input}
           aria-label="日记原文"
-          placeholder="写点什么都可以，一句话也算。"
+          placeholder={templates.find((t) => t.id === template)!.body}
           value={text}
           disabled={busy}
           onChange={(e) => change(e.target.value)}
@@ -233,7 +288,7 @@ function Form({
         ))}
         {history.length > 0 && (
           <details>
-            <summary>历史版本 · {history.length}</summary>
+            <summary>历史版本 · {history.length}（最多 3 份）</summary>
             {history.map((p) => (
               <article key={p.version}>
                 <time>{new Date(p.updated).toLocaleString()}</time>

@@ -1,4 +1,11 @@
-import { db, snapshot, type Content, type Page } from "./local";
+import {
+  db,
+  oneEntry,
+  snapshot,
+  trimHistory,
+  type Content,
+  type Page,
+} from "./local";
 export type Choice = "local" | "incoming" | "both";
 export type Conflict = { local: Page; incoming: Content };
 export type Preview = {
@@ -8,8 +15,9 @@ export type Preview = {
   identical: number;
 };
 export async function inspectImport(records: Content[]): Promise<Preview> {
+  const items = records.map(oneEntry);
   return db.transaction("r", db.pages, db.drafts, async () => {
-    const ids = records.map((p) => p.day);
+    const ids = items.map((p) => p.day);
     if (new Set(ids).size !== ids.length) throw Error("日期重复");
     const existing = await db.pages.bulkGet(ids),
       drafts = await db.drafts.bulkGet(ids);
@@ -19,7 +27,7 @@ export async function inspectImport(records: Content[]): Promise<Preview> {
       identical: 0,
       drafts: [],
     };
-    records.forEach((incoming, i) => {
+    items.forEach((incoming, i) => {
       const local = existing[i];
       if (local && JSON.stringify(snapshot(local)) === JSON.stringify(incoming))
         result.identical++;
@@ -56,14 +64,14 @@ export function combine(local: Content, incoming: Content): Content {
 }
 export function restore(plan: Preview, choices: Record<string, Choice>) {
   return db.transaction("rw", db.pages, db.drafts, db.history, async () => {
-    const changes = plan.fresh.map((p) => ({ data: p, version: 0 }));
+    const changes = plan.fresh.map((p) => ({ data: oneEntry(p), version: 0 }));
     for (const { local, incoming } of plan.conflicts) {
       const choice = choices[local.day];
       if (choice === "local") continue;
       if (choice !== "both" && choice !== "incoming")
         throw Error("请先处理冲突");
       changes.push({
-        data: choice === "both" ? combine(local, incoming) : incoming,
+        data: oneEntry(choice === "both" ? combine(local, incoming) : incoming),
         version: local.version,
       });
     }
@@ -82,6 +90,7 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
         updated: new Date().toISOString(),
       })),
     );
+    for (const day of ids) await trimHistory(day);
     return changes.length;
   });
 }

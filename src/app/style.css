@@ -309,6 +309,7 @@ section,
 .bar,
 .topics,
 .moods,
+.templates,
 .actions,
 .monthPick,
 .tools,
@@ -380,15 +381,21 @@ section,
   font-size: 20px;
 }
 .moods button,
-.topics button {
+.topics button,
+.templates button {
   color: var(--blue);
   font-weight: 400;
 }
 .moods button {
   border-radius: 30px;
 }
-.topics button {
+.topics button,
+.templates button {
   background: var(--bg);
+}
+.templates span {
+  color: var(--muted);
+  font-size: 13px;
 }
 .composer textarea {
   flex: 1;
@@ -808,11 +815,13 @@ summary {
 @media (max-width: 360px) {
   .moods button,
   .topics button,
+  .templates button,
   .actions > * {
     padding: 0 10px;
   }
   .moods,
-  .topics {
+  .topics,
+  .templates {
     gap: 5px;
   }
   .seven {
@@ -840,7 +849,8 @@ summary {
 }
 @media (min-width: 375px) {
   .moods button,
-  .topics button {
+  .topics button,
+  .templates button {
     padding-inline: 16px;
     font-size: 13px;
   }
