@@ -19,3 +19,7 @@
 ## T03
 
 同日同环境。src/domain/schema.ts、src/domain/graph.ts、tests/unit/graph.test.ts、README。修正格式后 lint、typecheck、build、secrets 通过，test 10/10，test:e2e 6/6。合成修订验证多头、合并、墓碑、乱序及错误路径。仅校验结构，无加密能力。T04 按要求排除，T05–T24 直接或间接依赖它，未验收。
+
+## 单机 T05 2026-12-22
+
+Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 10/10，test:e2e 6/6。重开草稿、并发拒绝、历史和事务回滚通过。删除已取消的密文结构与对应测试。

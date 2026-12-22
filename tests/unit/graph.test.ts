@@ -3,9 +3,7 @@ import { buildGraph, GraphError } from "../../src/domain/graph";
 import {
   AttachmentBody,
   DerivativeBody,
-  Envelope,
   ReviewBody,
-  VaultHeader,
 } from "../../src/domain/schema";
 const id = () => crypto.randomUUID();
 const vaultId = id(),
@@ -118,29 +116,4 @@ it("binds citations and validates attachment sizes", () => {
   expect(AttachmentBody.safeParse({ ...file, byteLength: 2 }).success).toBe(
     false,
   );
-});
-it("validates format only with synthetic byte strings", () => {
-  const metadata = { format: 1, vaultId },
-    wrappedDek = { ivB64: "A".repeat(16), cipherB64: "A".repeat(64) };
-  const header = {
-    ...metadata,
-    keyEpoch: 1,
-    kdf: {
-      name: "PBKDF2",
-      hash: "SHA-256",
-      saltB64: "A".repeat(24),
-      iterations: 600000,
-    },
-    wrappedDek,
-  };
-  expect(VaultHeader.safeParse(header).success).toBe(true);
-  expect(VaultHeader.safeParse({ ...header, format: 2 }).success).toBe(false);
-  const envelope = {
-    ...metadata,
-    ...wrappedDek,
-    kind: "revision",
-    objectId: id(),
-  };
-  expect(Envelope.safeParse(envelope).success).toBe(true);
-  expect(Envelope.safeParse({ ...envelope, ivB64: "!" }).success).toBe(false);
 });

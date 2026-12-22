@@ -102,39 +102,10 @@ export const Revision = z
   .refine(
     (r) => new TextEncoder().encode(JSON.stringify(r)).length <= 400 * 1024,
   );
-const binary = z.base64().refine((s) => btoa(atob(s)) === s, {
-  when: (ctx) => z.base64().safeParse(ctx.value).success,
-});
-const ivB64 = binary.refine((s) => atob(s).length === 12, {
-  when: (ctx) => binary.safeParse(ctx.value).success,
-});
-const header = { format: z.literal(1), vaultId: id };
-export const VaultHeader = z.strictObject({
-  ...header,
-  keyEpoch: z.int().nonnegative(),
-  kdf: z.strictObject({
-    name: z.literal("PBKDF2"),
-    hash: z.literal("SHA-256"),
-    saltB64: binary.pipe(text.refine((s) => atob(s).length >= 16)),
-    iterations: z.int().min(100000).max(2000000),
-  }),
-  wrappedDek: z.strictObject({
-    ivB64,
-    cipherB64: binary.pipe(text.length(64)),
-  }),
-});
-export const Envelope = z.strictObject({
-  ...header,
-  objectId: id,
-  kind: z.enum(["revision", "chunk"]),
-  ivB64,
-  cipherB64: binary.pipe(text.min(24).refine((s) => atob(s).length >= 16)),
-});
 export type Revision = z.infer<typeof Revision>;
 export type EntryBody = z.infer<typeof EntryBody>;
 export type AttachmentBody = z.infer<typeof AttachmentBody>;
 export type DerivativeBody = z.infer<typeof DerivativeBody>;
 export type ReviewBody = z.infer<typeof ReviewBody>;
-export type VaultHeader = z.infer<typeof VaultHeader>;
-export type Envelope = z.infer<typeof Envelope>;
+
 export type SourceRef = z.infer<typeof SourceRef>;
