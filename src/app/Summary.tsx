@@ -56,45 +56,75 @@ export function Summary({
       lock(false);
     }
   }
+
+  return (
+    <section className="summaryCard">
+      <AIHead
+        description={config.model ? config.model + " · " + status : undefined}
+      />
+      {!config.model ? (
+        <Link className="btn soft" to="/settings">
+          连接 AI 模型
+        </Link>
+      ) : busy ? (
+        <button onClick={() => controller.current?.abort()}>取消生成</button>
+      ) : (
+        <button
+          className="soft"
+          disabled={disabled || !data.entries.length}
+          onClick={() => void generate()}
+        >
+          生成每日摘要
+        </button>
+      )}
+      {info && <p role="status">{info}</p>}
+      {(data.entries.length > 0 || data.summary) && (
+        <>
+          {data.stale && <p>原文已变化，请核对旧总结。</p>}
+          <textarea
+            aria-label="AI 总结"
+            placeholder="在这里预览、编辑或粘贴 Markdown 总结"
+            disabled={busy || disabled}
+            value={text}
+            onChange={(e) => set(e.target.value)}
+          />
+          <button
+            disabled={disabled || busy || !text.trim()}
+            onClick={() =>
+              void commit({ ...data, summary: text, stale: false })
+            }
+          >
+            保存总结
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+function AIHead({ description }: { description?: string }) {
+  return (
+    <div className="aiHead">
+      <i />
+      <div>
+        <h3>AI 今日总结</h3>
+        <p>{description || "连接模型后，一键提炼要点和心情"}</p>
+      </div>
+    </div>
+  );
+}
+export function AICard({
+  to,
+  description,
+}: {
+  to: string;
+  description?: string;
+}) {
   return (
     <section>
-      <h2>每日摘要</h2>
-      <div className="bar">
-        <p>
-          {config.model} {status}
-        </p>
-        <Link className="inline" to="/settings">
-          配置模型
-        </Link>
-      </div>
-      {data.stale && <p>原文已变化，请核对旧总结。</p>}
-      <textarea
-        aria-label="AI 总结"
-        placeholder="在这里预览、编辑或粘贴 Markdown 总结"
-        disabled={busy || disabled}
-        value={text}
-        onChange={(e) => set(e.target.value)}
-      />
-      <div className="bar">
-        {busy ? (
-          <button onClick={() => controller.current?.abort()}>取消生成</button>
-        ) : (
-          <button
-            className="primary"
-            disabled={disabled || !config.model || !data.entries.length}
-            onClick={() => void generate()}
-          >
-            生成每日摘要
-          </button>
-        )}
-        <button
-          disabled={disabled || busy || !text.trim()}
-          onClick={() => void commit({ ...data, summary: text, stale: false })}
-        >
-          保存总结
-        </button>
-      </div>
-      <p role="status">{info}</p>
+      <AIHead description={description} />
+      <Link className="btn soft" to={config.model ? to : "/settings"}>
+        {config.model ? "查看日记" : "连接 AI 模型"}
+      </Link>
     </section>
   );
 }

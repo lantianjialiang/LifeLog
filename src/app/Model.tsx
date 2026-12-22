@@ -35,8 +35,9 @@ export function useConnection() {
   return useSyncExternalStore(subscribe, connection);
 }
 export function Model() {
+  const [models, list] = useState<string[]>([]);
   const [form, set] = useState(config);
-  const [info, msg] = useState(connection);
+  const [info, msg] = useState(config.model ? connection() : "");
   const [busy, lock] = useState(false);
   const ctrl = useRef<AbortController | null>(null);
   useEffect(() => () => ctrl.current?.abort(), []);
@@ -44,7 +45,7 @@ export function Model() {
     set({ ...form, ...part });
     msg("修改尚未保存");
   }
-  function save() {
+  function save(validateOnly = false) {
     try {
       const next = {
         ...form,
@@ -55,6 +56,7 @@ export function Model() {
       endpoint(next.base, next.remote);
       if (!next.model || !next.prompt.trim())
         throw Error("请填写模型名称和提示词。");
+      if (validateOnly) return next;
       const { base, model, prompt, remote } = next;
       localStorage.setItem(
         storage,
@@ -76,101 +78,154 @@ export function Model() {
     }
   }
   async function test() {
-    const next = save();
+    if (!form.model.trim()) {
+      const c = new AbortController();
+      ctrl.current = c;
+      lock(true);
+      msg("正在读取模型列表…");
+      const timer = setTimeout(() => c.abort("timeout"), 30000);
+      try {
+        const url = endpoint(form.base, form.remote).replace(
+          /chat\/completions$/,
+          "models",
+        );
+        const res = await fetch(url, {
+          headers: form.key ? { Authorization: "Bearer " + form.key } : {},
+          credentials: "omit",
+          cache: "no-store",
+          referrerPolicy: "no-referrer",
+          redirect: "error",
+          signal: c.signal,
+        });
+        if (!res.ok) throw Error();
+        const body = await res.json();
+        const names = body.data
+          .map((x: { id: string }) => x.id)
+          .filter((name: unknown) => typeof name === "string");
+        if (!names.length) throw Error();
+        list(names);
+        msg("请选择模型，再测试连接并保存。");
+      } catch {
+        msg("无法读取模型列表，请检查服务地址或手动输入模型名称。");
+      } finally {
+        clearTimeout(timer);
+        lock(false);
+      }
+      return;
+    }
+    const next = save(true);
     if (!next) return;
     const c = new AbortController();
     ctrl.current = c;
     lock(true);
     msg("正在连接…");
-    setConnection("正在连接…");
+
     const timer = setTimeout(() => c.abort("timeout"), 30000);
     try {
       await request(next, c.signal);
-      tested = "连接成功 · " + new Date().toLocaleTimeString("zh-CN");
+      if (!c.signal.aborted && save()) {
+        const label = "连接成功 · " + new Date().toLocaleTimeString("zh-CN");
+        setConnection(label);
+        msg(label);
+      }
     } catch (e) {
-      tested = failure(e, c.signal);
+      msg(failure(e, c.signal));
     } finally {
       clearTimeout(timer);
-      if (config === next) setConnection(tested);
-      msg(tested);
       lock(false);
     }
+  }
+
+  function mode(remote: boolean) {
+    if (form.remote === remote) return;
+    list([]);
+    update({ remote, base: remote ? "" : loopback, key: "", model: "" });
   }
   return (
     <section className="model">
       <h2>AI 模型</h2>
       <fieldset disabled={busy}>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={form.remote}
-            onChange={(e) =>
-              update({
-                remote: e.target.checked,
-                base: e.target.checked ? "" : loopback,
-                key: "",
-                model: "",
-              })
-            }
-          />
-          允许使用外部 HTTPS 接口
-        </label>
-        {form.remote && (
-          <p>
-            生成时，所选日记会发送给外部服务。请使用受信任的地址与受限临时密钥。
-          </p>
-        )}
+        <div className="switch">
+          {["本机模型", "云端服务"].map((name, i) => (
+            <button
+              key={name}
+              aria-pressed={form.remote === !!i}
+              onClick={() => mode(!!i)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <p>
+          {form.remote
+            ? "日记会发送给所选服务，请使用可信的 HTTPS 地址和受限密钥。"
+            : "使用本机的 Ollama，日记内容不会发到外部服务器。"}
+        </p>
         <label>
-          API Base URL
+          模型
           <input
-            type="url"
-            value={form.base}
-            onChange={(e) => update({ base: e.target.value, key: "" })}
-            placeholder={form.remote ? "https://api.example.com/v1" : loopback}
-          />
-        </label>
-        <label>
-          API Key
-          <input
-            autoComplete="off"
-            type="password"
-            value={form.key}
-            onChange={(e) => update({ key: e.target.value })}
-            placeholder="可选，刷新后清除"
-          />
-        </label>
-        <label>
-          模型名称
-          <input
+            aria-label="模型名称"
+            list="models"
             value={form.model}
             onChange={(e) => update({ model: e.target.value })}
-            placeholder="输入服务提供的模型 ID"
+            placeholder="连接后从列表中选择"
           />
         </label>
-        <details>
-          <summary>每日摘要 · 系统提示词</summary>
-          <textarea
-            aria-label="系统提示词"
-            value={form.prompt}
-            onChange={(e) => update({ prompt: e.target.value })}
-          />
+        <datalist id="models">
+          {models.map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
+        <details open={form.remote || undefined}>
+          <summary>高级设置：接口地址、总结提示词 ›</summary>
+          <label>
+            API Base URL
+            <input
+              type="url"
+              value={form.base}
+              onChange={(e) => {
+                list([]);
+                update({ base: e.target.value, key: "" });
+              }}
+              placeholder={
+                form.remote ? "https://api.example.com/v1" : loopback
+              }
+            />
+          </label>
+          <label>
+            API Key
+            <input
+              autoComplete="off"
+              type="password"
+              value={form.key}
+              onChange={(e) => update({ key: e.target.value })}
+              placeholder="可选，刷新后清除"
+            />
+          </label>
+          <label>
+            每日摘要 · 系统提示词
+            <textarea
+              aria-label="系统提示词"
+              value={form.prompt}
+              onChange={(e) => update({ prompt: e.target.value })}
+            />
+          </label>
           <button onClick={() => update({ prompt: defaultPrompt })}>
             恢复默认提示词
           </button>
+          <p>测试只发「请只回复 OK」，可能产生少量费用。密钥仅本次页面有效。</p>
+          <button onClick={() => save()}>保存配置</button>
         </details>
-        <div className="bar">
-          <button className="primary" onClick={save}>
-            保存配置
-          </button>
-          <button onClick={() => void test()}>保存并测试连接</button>
-        </div>
+        <button className="primary" onClick={() => void test()}>
+          测试连接并保存
+        </button>
       </fieldset>
       {busy && <button onClick={() => ctrl.current?.abort()}>取消测试</button>}
-      <p role="status">{info}</p>
-      <p>
-        测试只发「请只回复
-        OK」，可能产生少量费用。密钥仅本次页面有效，修改地址会清空密钥。
-      </p>
+      {info && (
+        <p className="connection" role="status">
+          {info}
+        </p>
+      )}
     </section>
   );
 }

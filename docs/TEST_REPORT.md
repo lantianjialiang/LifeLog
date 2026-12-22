@@ -51,3 +51,7 @@ Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build�
 ## 单机 T33 2026-12-22
 
 Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 19/19，test:e2e 16/16。核验逾期与推迟、逐日决策、合并、历史、重复导入、并发与草稿保护。
+
+## 单机 T34 2026-12-22
+
+Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 19/19，test:e2e 22/22。修复周历选中底色和 WebKit 离线搜索焦点竞态后全量通过。390×844 和 1280×800 画板截图见 docs/screens。月度总结使用合成响应核验三天门槛、取消及限定月份。真实模型及真机待人工验证。

@@ -196,7 +196,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
         <p>最近确认备份 · {new Date(backup.last).toLocaleString()}</p>
       )}
       {backup.button}
-      <label className="file">
+      <label className="file btn">
         导入备份
         <input
           aria-label="选择 ZIP"

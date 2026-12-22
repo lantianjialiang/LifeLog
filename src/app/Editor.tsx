@@ -58,6 +58,13 @@ function Form({
   const token = useRef(saved?.token);
   const queue = useRef(Promise.resolve());
   const pending = useRef<(() => void) | undefined>(undefined);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const mood = text.match(/^心情：(开心|平静|疲惫|烦躁)\n/)?.[1];
+  function selectMood(value: string) {
+    const body = mood ? text.slice(6) : text;
+    change(mood === value ? body : "心情：" + value + "\n" + body);
+    input.current?.focus();
+  }
   const version = base?.version ?? 0;
   function change(value: string, i = index) {
     setText(value);
@@ -122,17 +129,54 @@ function Form({
   const inactive = busy || !!text || index >= 0;
   return (
     <>
-      <div className="composer">
+      <section className="composer">
+        <h2>今天过得怎么样？</h2>
+        <div className="moods">
+          {["开心", "平静", "疲惫", "烦躁"].map((value) => (
+            <button
+              key={value}
+              disabled={busy}
+              aria-pressed={mood === value}
+              onClick={() => selectMood(value)}
+            >
+              {value}
+            </button>
+          ))}
+        </div>
         <textarea
+          ref={input}
           aria-label="日记原文"
-          placeholder="记录今天的生活、感受和想法…"
+          placeholder="写点什么都可以，一句话也算。"
           value={text}
           disabled={busy}
           onChange={(e) => change(e.target.value)}
         />
+        <div className="topics">
+          {["今天的小确幸", "让我在意的事"].map((topic) => (
+            <button
+              disabled={busy}
+              key={topic}
+              onClick={() => {
+                change(
+                  text +
+                    (text && !text.endsWith("\n") ? "\n" : "") +
+                    topic +
+                    "：",
+                );
+                input.current?.focus();
+              }}
+            >
+              {topic}
+            </button>
+          ))}
+        </div>
         <div className="bar">
-          <span className="count">{Array.from(text).length} 字</span>
+          <span className="count">
+            <span role="status">{info || "内容会自动保存"}</span> ·{" "}
+            {Array.from(text).length} 字
+          </span>
           <button
+            hidden={!text}
             className="primary"
             disabled={busy || !text.trim()}
             onClick={update}
@@ -144,74 +188,74 @@ function Form({
               取消修改
             </button>
           )}
-          <p role="status">{info}</p>
         </div>
-      </div>
-      {data.entries.length > 0 && (
-        <h2 className="timeline">
-          当天记录 <span>{data.entries.length}</span>
-        </h2>
-      )}
-      {data.entries.map((item, i) => (
-        <article className="entry" key={i}>
-          <div className="bar">
-            <time>
-              {new Date(item.at).toLocaleTimeString("zh-CN", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </time>
-            <button disabled={inactive} onClick={() => change(item.text, i)}>
-              编辑
-            </button>
-            <button
-              disabled={inactive}
-              onClick={() => {
-                if (confirm("移至历史记录？可以恢复。"))
-                  void commit({
-                    ...data,
-                    entries: data.entries.filter((_, j) => j !== i),
-                    stale: !!data.summary,
-                  });
-              }}
-            >
-              移除
-            </button>
-          </div>
-          <div className="prose">{item.text}</div>
-        </article>
-      ))}
-      {(data.entries.length > 0 || data.summary) && (
-        <Summary
-          key={version}
-          data={data}
-          disabled={inactive}
-          commit={commit}
-        />
-      )}
-      {history.length > 0 && (
-        <details>
-          <summary>历史版本 · {history.length}</summary>
-          {history.map((p) => (
-            <article key={p.version}>
-              <time>{new Date(p.updated).toLocaleString()}</time>
-              <div className="prose">
-                {p.entries.map((e) => e.text).join("\n\n")}
-              </div>
-              <p>{p.summary}</p>
+      </section>
+      <div className="records">
+        {data.entries.length > 0 && (
+          <h2 className="timeline">
+            当天记录 <span>{data.entries.length}</span>
+          </h2>
+        )}
+        {data.entries.map((item, i) => (
+          <article className="entry" key={i}>
+            <div className="bar">
+              <time>
+                {new Date(item.at).toLocaleTimeString("zh-CN", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </time>
               <button
                 disabled={inactive}
                 onClick={() => {
-                  if (confirm("恢复当天原文和总结？当前版本会保留在历史中。"))
-                    void commit(p);
+                  change(item.text, i);
+                  input.current?.focus();
                 }}
               >
-                恢复此版本
+                编辑
               </button>
-            </article>
-          ))}
-        </details>
-      )}
+              <button
+                disabled={inactive}
+                onClick={() => {
+                  if (confirm("移至历史记录？可以恢复。"))
+                    void commit({
+                      ...data,
+                      entries: data.entries.filter((_, j) => j !== i),
+                      stale: !!data.summary,
+                    });
+                }}
+              >
+                移除
+              </button>
+            </div>
+            <div className="prose">{item.text}</div>
+          </article>
+        ))}
+        {history.length > 0 && (
+          <details>
+            <summary>历史版本 · {history.length}</summary>
+            {history.map((p) => (
+              <article key={p.version}>
+                <time>{new Date(p.updated).toLocaleString()}</time>
+                <div className="prose">
+                  {p.entries.map((e) => e.text).join("\n\n")}
+                </div>
+                <p>{p.summary}</p>
+                <button
+                  disabled={inactive}
+                  onClick={() => {
+                    if (confirm("恢复当天原文和总结？当前版本会保留在历史中。"))
+                      void commit(p);
+                  }}
+                >
+                  恢复此版本
+                </button>
+              </article>
+            ))}
+          </details>
+        )}
+      </div>
+      <Summary key={version} data={data} disabled={inactive} commit={commit} />
     </>
   );
 }

@@ -1,7 +1,7 @@
 /// <reference types="vite-plugin-pwa/client" />
 import { useEffect, useState } from "react";
 import { registerSW } from "virtual:pwa-register";
-export function Status() {
+export function Status({ children }: { children: React.ReactNode }) {
   const [offline, setOffline] = useState(!navigator.onLine);
   const [error, setError] = useState(false);
   const [apply, setApply] = useState<() => Promise<void>>();
@@ -27,6 +27,7 @@ export function Status() {
   }, []);
   return (
     <div role="status">
+      {children}
       {offline && <p>当前离线，可继续记录。</p>}
       {error && <p>离线支持或更新失败，请联网后刷新。</p>}
       {apply && (

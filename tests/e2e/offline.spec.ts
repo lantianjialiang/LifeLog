@@ -11,6 +11,8 @@ test("offline reboot and static cache only", async ({ page, context }) => {
   });
   await context.setOffline(true);
   await page.reload();
+  await expect(page.getByLabel("日记原文")).toBeVisible();
+  await page.getByLabel("日记原文").fill("离线测试");
   await expect(page.getByText("保存日记")).toBeVisible();
   await expect(page.getByText(/当前离线/)).toBeVisible();
   const urls = await page.evaluate(async () => {

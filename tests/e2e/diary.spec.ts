@@ -37,6 +37,6 @@ test("switch weeks and show tags from real saved summaries", async ({
   await expect(page.getByText(/历史版本/)).toBeVisible();
   await page.getByRole("link", { name: "回顾" }).click();
   await page.getByLabel("回顾月份").fill("2024-02");
-  await expect(page.locator(".month h2")).toContainText("1 天有记录");
+  await expect(page.locator(".stats h2")).toContainText("1 天有记录");
   await expect(page.getByText("#阅读")).toBeVisible();
 });
