@@ -1,0 +1,128 @@
+import {
+  ZipWriter,
+  ZipReader,
+  BlobReader,
+  BlobWriter,
+  Uint8ArrayReader,
+} from "@zip.js/zip.js";
+import { z } from "zod";
+import { content, type Content } from "../db/local";
+const limit = 64 * 1024 * 1024;
+const separator = "\n\n---\n\n";
+const index = z.strictObject({
+  format: z.literal("LifeLog-local-1"),
+  days: z
+    .array(
+      z.strictObject({
+        day: z.iso.date(),
+        entries: z.array(
+          z.strictObject({ at: z.iso.datetime(), length: z.int().positive() }),
+        ),
+        summary: z.boolean(),
+        stale: z.boolean(),
+      }),
+    )
+    .min(1)
+    .max(20000),
+});
+function check(ok: unknown): asserts ok {
+  if (!ok) throw Error("归档格式或大小无效");
+}
+export async function pack(records: Content[]) {
+  const writer = new ZipWriter(new BlobWriter("application/zip"), {
+    useWebWorkers: false,
+  });
+  const days: z.infer<typeof index>["days"] = [];
+  let total = 0;
+  async function add(path: string, text: string) {
+    const bytes = new TextEncoder().encode(text);
+    total += bytes.length;
+    check(total <= limit);
+    await writer.add(path, new Uint8ArrayReader(bytes));
+  }
+  for (const record of records) {
+    const { day, entries, summary, stale } = content.parse(record);
+    if (!entries.length && !summary) continue;
+    days.push({
+      day,
+      entries: entries.map((e) => ({ at: e.at, length: e.text.length })),
+      summary: !!summary,
+      stale,
+    });
+    await add(day + "/原始日记.md", entries.map((e) => e.text).join(separator));
+    if (summary) await add(day + "/AI总结.md", summary);
+  }
+  await add(
+    "index.json",
+    JSON.stringify(index.parse({ format: "LifeLog-local-1", days })),
+  );
+  const result = await writer.close();
+  check(result.size <= limit);
+  return result;
+}
+export async function unpack(blob: Blob) {
+  check(blob.size <= limit);
+  const reader = new ZipReader(new BlobReader(blob), { useWebWorkers: false });
+  const files = new Map<string, string>();
+  let total = 0;
+  try {
+    for await (const item of reader.getEntriesGenerator()) {
+      const name = item.filename;
+      check(
+        !item.directory &&
+          !item.encrypted &&
+          files.size < 40001 &&
+          !files.has(name) &&
+          /^(index\.json|\d{4}-\d\d-\d\d\/(原始日记|AI总结)\.md)$/.test(name),
+      );
+      total += item.uncompressedSize;
+      check(total <= limit);
+      const bytes = new Uint8Array(item.uncompressedSize);
+      let offset = 0;
+      await item.getData(
+        new WritableStream<Uint8Array>({
+          write(part) {
+            bytes.set(part, offset);
+            offset += part.length;
+          },
+        }),
+        { checkSignature: true, checkOverlappingEntry: true },
+      );
+      check(offset === bytes.length);
+      files.set(
+        name,
+        new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+          bytes,
+        ),
+      );
+    }
+  } finally {
+    await reader.close();
+  }
+  function take(path: string) {
+    const data = files.get(path);
+    check(data !== undefined);
+    files.delete(path);
+    return data;
+  }
+  const manifest = index.parse(JSON.parse(take("index.json")));
+  const result = manifest.days.map(({ day, entries, summary, stale }) => {
+    const raw = take(day + "/原始日记.md");
+    let pos = 0;
+    const items = entries.map(({ at, length }, i) => {
+      if (i) {
+        check(raw.startsWith(separator, pos));
+        pos += separator.length;
+      }
+      const text = raw.slice(pos, pos + length);
+      pos += length;
+      return { at, text };
+    });
+    check(pos === raw.length && (items.length || summary));
+    const value = summary ? take(day + "/AI总结.md") : "";
+    check(!summary || value.trim());
+    return content.parse({ day, entries: items, summary: value, stale });
+  });
+  check(!files.size);
+  return result;
+}

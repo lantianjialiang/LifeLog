@@ -1,3 +1,4 @@
+import { Backup } from "./Backup";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -166,6 +167,7 @@ function App() {
           />
         ) : id === "settings" ? (
           <>
+            <Backup pages={data} />
             <h2>本地存储</h2>
             <p>
               日记仅保存在此浏览器中，任何能访问本机配置的人都可阅读。清理站点数据会丢失记录，请定期备份。

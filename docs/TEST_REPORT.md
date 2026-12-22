@@ -31,3 +31,7 @@ Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build�
 ## 单机 T13 2026-12-22
 
 Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 12/12，test:e2e 8/8。模拟成功、无效响应和 429，验证外部地址拒绝。实际本机服务待人工验证。
+
+## 单机 T11 2026-12-22
+
+Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 15/15，test:e2e 10/10。修正 ZIP 依赖清空字段导致的扫描误报，保留全包扫描。双引擎离线下载及新配置恢复、重复导入、异常归档测试通过。
