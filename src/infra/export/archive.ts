@@ -10,13 +10,17 @@ import { content, type Content } from "../db/local";
 const limit = 64 * 1024 * 1024;
 const separator = "\n\n---\n\n";
 const index = z.strictObject({
-  format: z.literal("LifeLog-local-1"),
+  format: z.enum(["LifeLog-local-1", "LifeLog-local-2"]),
   days: z
     .array(
       z.strictObject({
         day: z.iso.date(),
         entries: z.array(
-          z.strictObject({ at: z.iso.datetime(), length: z.int().positive() }),
+          z.strictObject({
+            at: z.iso.datetime(),
+            length: z.int().positive(),
+            offset: z.int().min(-840).max(840).optional(),
+          }),
         ),
         summary: z.boolean(),
         stale: z.boolean(),
@@ -25,6 +29,26 @@ const index = z.strictObject({
     .min(1)
     .max(20000),
 });
+function path(day: string) {
+  return day.slice(0, 7) + "/" + day + "-";
+}
+function heading(at: string, offset: number) {
+  const local = new Date(Date.parse(at) + offset * 60000)
+    .toISOString()
+    .slice(0, 19)
+    .replace("T", " ");
+  const abs = Math.abs(offset);
+  return (
+    "## " +
+    local +
+    " UTC" +
+    (offset < 0 ? "-" : "+") +
+    String(Math.floor(abs / 60)).padStart(2, "0") +
+    ":" +
+    String(abs % 60).padStart(2, "0") +
+    "\n\n"
+  );
+}
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error("归档格式或大小无效");
 }
@@ -43,18 +67,28 @@ export async function pack(records: Content[]) {
   for (const record of records) {
     const { day, entries, summary, stale } = content.parse(record);
     if (!entries.length && !summary) continue;
+    const meta = entries.map((e) => ({
+      at: e.at,
+      length: e.text.length,
+      offset: -new Date(e.at).getTimezoneOffset(),
+    }));
     days.push({
       day,
-      entries: entries.map((e) => ({ at: e.at, length: e.text.length })),
+      entries: meta,
       summary: !!summary,
       stale,
     });
-    await add(day + "/原始日记.md", entries.map((e) => e.text).join(separator));
-    if (summary) await add(day + "/AI总结.md", summary);
+    await add(
+      path(day) + "原始日记.md",
+      entries
+        .map((e, i) => heading(e.at, meta[i]!.offset) + e.text)
+        .join(separator),
+    );
+    if (summary) await add(path(day) + "AI总结.md", summary);
   }
   await add(
     "index.json",
-    JSON.stringify(index.parse({ format: "LifeLog-local-1", days })),
+    JSON.stringify(index.parse({ format: "LifeLog-local-2", days })),
   );
   const result = await writer.close();
   check(result.size <= limit);
@@ -73,7 +107,9 @@ export async function unpack(blob: Blob) {
           !item.encrypted &&
           files.size < 40001 &&
           !files.has(name) &&
-          /^(index\.json|\d{4}-\d\d-\d\d\/(原始日记|AI总结)\.md)$/.test(name),
+          /^(index\.json|(?:\d{4}-\d\d-\d\d\/|\d{4}-\d\d\/\d{4}-\d\d-\d\d-)(原始日记|AI总结)\.md)$/.test(
+            name,
+          ),
       );
       total += item.uncompressedSize;
       check(total <= limit);
@@ -107,19 +143,27 @@ export async function unpack(blob: Blob) {
   }
   const manifest = index.parse(JSON.parse(take("index.json")));
   const result = manifest.days.map(({ day, entries, summary, stale }) => {
-    const raw = take(day + "/原始日记.md");
+    const monthly = manifest.format === "LifeLog-local-2";
+    const prefix = monthly ? path(day) : day + "/";
+    const raw = take(prefix + "原始日记.md");
     let pos = 0;
-    const items = entries.map(({ at, length }, i) => {
+    const items = entries.map(({ at, length, offset }, i) => {
       if (i) {
         check(raw.startsWith(separator, pos));
         pos += separator.length;
+      }
+      if (monthly) {
+        check(offset !== undefined);
+        const title = heading(at, offset);
+        check(raw.startsWith(title, pos));
+        pos += title.length;
       }
       const text = raw.slice(pos, pos + length);
       pos += length;
       return { at, text };
     });
     check(pos === raw.length && (items.length || summary));
-    const value = summary ? take(day + "/AI总结.md") : "";
+    const value = summary ? take(prefix + "AI总结.md") : "";
     check(!summary || value.trim());
     return content.parse({ day, entries: items, summary: value, stale });
   });

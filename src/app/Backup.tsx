@@ -71,7 +71,8 @@ export function Backup({ pages }: { pages: Page[] }) {
       <section>
         <h2>导出日记</h2>
         <p>
-          共 {days.length} 天。按日期分别保存原始日记和 AI 总结，解压即可阅读。
+          共 {days.length} 天。按月归档，每天的原文与 AI
+          总结分开保存，每条原文保留记录时间。
         </p>
         {stale > 0 && (
           <p>其中 {stale} 天的原文已更新，导出仍保留之前的总结。</p>
