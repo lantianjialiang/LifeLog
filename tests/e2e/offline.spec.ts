@@ -25,6 +25,6 @@ test("offline reboot and static cache only", async ({ page, context }) => {
   expect(urls).toContain("/index.html");
   for (const url of urls)
     expect(url).toMatch(
-      /^\/(index\.html|icon-(192|512)\.png|assets\/[\w.-]+\.(css|js)|manifest\.webmanifest)$/,
+      /^\/(index\.html|(?:apple-touch-icon|icon-(?:192|512|maskable-512))\.png|assets\/[\w.-]+\.(css|js)|manifest\.webmanifest)$/,
     );
 });
