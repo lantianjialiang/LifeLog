@@ -1,3 +1,4 @@
+import { Summary } from "./Summary";
 import { useState, useEffect, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { z } from "zod";
@@ -180,6 +181,14 @@ function Form({
           <div className="prose">{item.text}</div>
         </article>
       ))}
+      {(data.entries.length > 0 || data.summary) && (
+        <Summary
+          key={version}
+          data={data}
+          disabled={inactive}
+          commit={commit}
+        />
+      )}
       {history.length > 0 && (
         <details>
           <summary>历史版本 · {history.length}</summary>

@@ -27,3 +27,7 @@ Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build�
 ## 单机 T07 2026-12-22
 
 Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 10/10，test:e2e 8/8。修复 lint 全角空格后双引擎验证离线重开草稿、保存、修改、恢复和搜索。
+
+## 单机 T13 2026-12-22
+
+Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 12/12，test:e2e 8/8。模拟成功、无效响应和 429，验证外部地址拒绝。实际本机服务待人工验证。

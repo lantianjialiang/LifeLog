@@ -14,7 +14,7 @@ test("draft, edit, history, offline and search", async ({ page, context }) => {
   await page.getByText("编辑").click();
   await input.fill("第二版");
   await page.getByText("保存修改").click();
-  await page.locator("summary").click();
+  await page.getByText(/历史版本/).click();
   page.on("dialog", (d) => void d.accept());
   await page.getByText("恢复此版本").click();
   await expect(page.locator("article").first()).toContainText("合成记录");
