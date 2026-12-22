@@ -23,3 +23,7 @@
 ## 单机 T05 2026-12-22
 
 Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 10/10，test:e2e 6/6。重开草稿、并发拒绝、历史和事务回滚通过。删除已取消的密文结构与对应测试。
+
+## 单机 T07 2026-12-22
+
+Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 10/10，test:e2e 8/8。修复 lint 全角空格后双引擎验证离线重开草稿、保存、修改、恢复和搜索。

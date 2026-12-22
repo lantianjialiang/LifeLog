@@ -1,0 +1,208 @@
+import { useState, useEffect, useRef } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { z } from "zod";
+import {
+  db,
+  blank,
+  save,
+  draft,
+  type Page,
+  type Content,
+  type Draft,
+} from "../infra/db/local";
+export function Editor({
+  initial,
+  today,
+}: {
+  initial: string | null;
+  today: string;
+}) {
+  const [day, set] = useState(z.iso.date().safeParse(initial).data ?? today);
+  const data = useLiveQuery(
+    async () => ({
+      page: await db.pages.get(day),
+      saved: await db.drafts.get(day),
+      history: await db.history.where("day").equals(day).reverse().toArray(),
+      day,
+    }),
+    [day],
+  );
+  return (
+    <>
+      <div className="bar">
+        <input
+          aria-label="日记日期"
+          type="date"
+          value={day}
+          onChange={(e) => {
+            if (z.iso.date().safeParse(e.target.value).success)
+              set(e.target.value);
+          }}
+        />
+        {day !== today && <button onClick={() => set(today)}>回到今天</button>}
+      </div>
+      {data?.day === day ? <Form key={day} {...data} /> : <p>加载中…</p>}
+    </>
+  );
+}
+function Form({
+  day,
+  page,
+  saved,
+  history,
+}: {
+  day: string;
+  page?: Page;
+  saved?: Draft;
+  history: Page[];
+}) {
+  const [base, setBase] = useState(page);
+  const data = base ?? blank(day);
+  const [text, setText] = useState(saved?.text ?? "");
+  const [index, edit] = useState(saved?.index ?? -1);
+  const [info, msg] = useState(saved ? "已恢复草稿" : "");
+  const [busy, lock] = useState(false);
+  const token = useRef(saved?.token);
+  const queue = useRef(Promise.resolve());
+  const pending = useRef<(() => void) | undefined>(undefined);
+  const version = base?.version ?? 0;
+  function change(value: string, i = index) {
+    setText(value);
+    edit(i);
+    msg("正在保存草稿…");
+    pending.current = () => {
+      pending.current = undefined;
+      queue.current = queue.current
+        .then(async () => {
+          const next = crypto.randomUUID();
+          await draft(
+            { day, base: version, index: i, text: value, token: next },
+            token.current,
+          );
+          token.current = value ? next : undefined;
+          if (!pending.current) msg(value ? "草稿已保存" : "");
+        })
+        .catch(() => msg("草稿保存失败，请复制内容并检查空间或其他标签页。"));
+    };
+  }
+  useEffect(() => {
+    const timer = setTimeout(() => pending.current?.(), 500);
+    return () => clearTimeout(timer);
+  }, [text, index]);
+  useEffect(() => {
+    const flush = () => pending.current?.();
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      flush();
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, []);
+  async function commit(next: Content) {
+    lock(true);
+    pending.current = undefined;
+    try {
+      await queue.current;
+      const updated = await save(next, version, token.current);
+      token.current = undefined;
+      setBase(updated);
+      edit(-1);
+      setText("");
+      msg("本地已保存");
+    } catch {
+      msg("保存失败，请保留输入，检查空间或其他标签页的修改。");
+    } finally {
+      lock(false);
+    }
+  }
+  function update() {
+    if (new TextEncoder().encode(text).byteLength > 400 * 1024) {
+      msg("单条超过 400 KiB，请拆分后保存。");
+      return;
+    }
+    const entries = data.entries.slice();
+    if (index < 0) entries.push({ text, at: new Date().toISOString() });
+    else entries[index] = { text, at: entries[index]!.at };
+    void commit({ ...data, entries, stale: !!data.summary });
+  }
+  const inactive = busy || !!text || index >= 0;
+  return (
+    <>
+      <textarea
+        aria-label="日记原文"
+        placeholder="此刻，想记下什么？"
+        value={text}
+        disabled={busy}
+        onChange={(e) => change(e.target.value)}
+      />
+      <div className="bar">
+        <button
+          className="primary"
+          disabled={busy || !text.trim()}
+          onClick={update}
+        >
+          {index < 0 ? "保存日记" : "保存修改"}
+        </button>
+        {index >= 0 && (
+          <button disabled={busy} onClick={() => change("", -1)}>
+            取消修改
+          </button>
+        )}
+        <p role="status">{info}</p>
+      </div>
+      {data.entries.map((item, i) => (
+        <article key={i}>
+          <div className="bar">
+            <time>
+              {new Date(item.at).toLocaleTimeString("zh-CN", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </time>
+            <button disabled={inactive} onClick={() => change(item.text, i)}>
+              编辑
+            </button>
+            <button
+              disabled={inactive}
+              onClick={() => {
+                if (confirm("移至历史记录？可以恢复。"))
+                  void commit({
+                    ...data,
+                    entries: data.entries.filter((_, j) => j !== i),
+                    stale: !!data.summary,
+                  });
+              }}
+            >
+              移除
+            </button>
+          </div>
+          <div className="prose">{item.text}</div>
+        </article>
+      ))}
+      {history.length > 0 && (
+        <details>
+          <summary>历史版本 · {history.length}</summary>
+          {history.map((p) => (
+            <article key={p.version}>
+              <time>{new Date(p.updated).toLocaleString()}</time>
+              <div className="prose">
+                {p.entries.map((e) => e.text).join("\n\n")}
+              </div>
+              <p>{p.summary}</p>
+              <button
+                disabled={inactive}
+                onClick={() => {
+                  if (confirm("恢复当天原文和总结？当前版本会保留在历史中。"))
+                    void commit(p);
+                }}
+              >
+                恢复此版本
+              </button>
+            </article>
+          ))}
+        </details>
+      )}
+    </>
+  );
+}

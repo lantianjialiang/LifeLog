@@ -27,11 +27,11 @@ export function Status() {
   }, []);
   return (
     <div role="status">
-      {offline && <p>当前离线，可继续浏览。</p>}
+      {offline && <p>当前离线，可继续记录。</p>}
       {error && <p>离线支持或更新失败，请联网后刷新。</p>}
       {apply && (
         <>
-          <p>新版本可用。请确认没有未保存的内容或正在同步的任务。</p>
+          <p>新版本可用。请确认没有未保存的内容。</p>
           <button
             onClick={() => {
               apply().catch(() => setError(true));

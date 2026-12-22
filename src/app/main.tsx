@@ -1,118 +1,178 @@
-import { Status } from "./Status";
 import { createRoot } from "react-dom/client";
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   HashRouter,
   NavLink,
-  Link,
-  useLocation,
   Navigate,
+  useLocation,
+  Link,
 } from "react-router-dom";
+import { useLiveQuery } from "dexie-react-hooks";
+import { Status } from "./Status";
+import { pages } from "./pages";
 import { stamp, range } from "../domain/dates";
+import { db, type Page } from "../infra/db/local";
+import { Editor } from "./Editor";
 import "./style.css";
-const pages = [
-  [
-    "today",
-    "今日",
-    "还没有记录",
-    "M4 5h10M4 11h6M4 17h4M10 20l1-4L20 7l3 3-9 9z",
-  ],
-  [
-    "calendar",
-    "日历",
-    "这个月还没有记录",
-    "M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M8 15h2",
-  ],
-  [
-    "review",
-    "回顾",
-    "还没有可回顾的内容",
-    "M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1zM12 5v15",
-  ],
-  [
-    "settings",
-    "设置",
-    "AI 和 GitHub 均未配置",
-    "M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z",
-  ],
-] as const;
-function useDay() {
-  const [day, set] = useState(() => stamp(new Date()).day);
-  useEffect(() => {
-    const tick = () => set(stamp(new Date()).day);
-    const timer = setInterval(tick, 1000);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
-    };
-  }, []);
-  return day;
+function Browse({
+  records,
+  today,
+  review,
+}: {
+  records: Page[];
+  today: string;
+  review: boolean;
+}) {
+  const [q, query] = useState("");
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [limit, more] = useState(30);
+  const days = records.filter((p) => p.entries.length || p.summary);
+  const result = days.filter((p) =>
+    review
+      ? p.day < today && p.day.slice(5) === today.slice(5)
+      : q
+        ? [p.day, p.summary, ...p.entries.map((e) => e.text)].some((t) =>
+            t.normalize().toLowerCase().includes(q.normalize().toLowerCase()),
+          )
+        : p.day.startsWith(month),
+  );
+  const first = month + "-01";
+  return (
+    <>
+      {review ? (
+        <h2>历史上的今天 · {today.slice(5)}</h2>
+      ) : (
+        <>
+          <input
+            type="search"
+            aria-label="搜索全部日记"
+            placeholder="搜索全部日记和总结"
+            value={q}
+            onChange={(e) => query(e.target.value)}
+          />
+          {!q && (
+            <>
+              <input
+                type="month"
+                aria-label="月份"
+                value={month}
+                onChange={(e) => {
+                  if (/^\d{4}-\d\d$/.test(e.target.value))
+                    setMonth(e.target.value);
+                }}
+              />
+              <div className="grid7">
+                {[..."一二三四五六日"].map((w) => (
+                  <span key={w}>{w}</span>
+                ))}
+                {Array.from(
+                  { length: Number(range(first, "month").to.slice(-2)) },
+                  (_, i) => {
+                    const day = month + "-" + String(i + 1).padStart(2, "0");
+                    return (
+                      <Link
+                        key={day}
+                        aria-label={day}
+                        style={
+                          i
+                            ? {}
+                            : {
+                                gridColumnStart:
+                                  new Date(first).getUTCDay() || 7,
+                              }
+                        }
+                        className={
+                          days.some((d) => d.day === day) ? "marked" : ""
+                        }
+                        to={"/today?day=" + day}
+                      >
+                        {i + 1}
+                      </Link>
+                    );
+                  },
+                )}
+              </div>
+            </>
+          )}
+        </>
+      )}
+      {!result.length && (
+        <p>{review ? "往年的这一天还没有记录。" : "没有找到日记。"}</p>
+      )}
+      {result.slice(0, limit).map((p) => (
+        <Link className="row" key={p.day} to={"/today?day=" + p.day}>
+          <b>{p.day}</b>
+          {((!p.stale && p.summary) || p.entries[0]?.text || p.summary).slice(
+            0,
+            100,
+          )}
+        </Link>
+      ))}
+      {limit < result.length && (
+        <button onClick={() => more(limit + 30)}>更多记录</button>
+      )}
+    </>
+  );
 }
 function App() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const page = pages.find(([id]) => pathname === "/" + id);
   const title = useRef<HTMLHeadingElement>(null);
-  const day = useDay();
-  const current = pages.find(([id]) => "/" + id === pathname);
-  const locked = pathname === "/locked";
+  const [today, setToday] = useState(() => stamp(new Date()).day);
   useEffect(() => {
-    title.current?.focus();
-  }, [pathname]);
-  if (!current && !locked && pathname !== "/vault")
-    return <Navigate to="/vault" replace />;
-  const label = current?.[1] ?? (locked ? "页面已隐藏" : "欢迎使用 LifeLog");
+    const t = setInterval(() => setToday(stamp(new Date()).day), 30000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => title.current?.focus(), [pathname]);
+  const data = useLiveQuery(async () => {
+    try {
+      return await db.pages.reverse().toArray();
+    } catch {
+      return null;
+    }
+  });
+  if (!page) return <Navigate to="/today" replace />;
+  const [id, label] = page;
   return (
-    <div className={current ? "layout" : "intro"}>
-      {current && (
-        <aside>
-          <strong>LifeLog</strong>
-          <nav aria-label="主导航">
-            {pages.map(([id, name, , path]) => (
-              <NavLink key={id} to={"/" + id}>
-                <svg aria-hidden viewBox="0 0 24 24">
-                  <path d={path} />
-                </svg>
-                {name}
-              </NavLink>
-            ))}
-          </nav>
-        </aside>
-      )}
+    <div className="layout">
+      <aside>
+        <strong>LifeLog</strong>
+        <nav aria-label="主导航">
+          {pages.map(([key, name, path]) => (
+            <NavLink key={key} to={"/" + key}>
+              <svg aria-hidden viewBox="0 0 24 24">
+                <path d={path} />
+              </svg>
+              {name}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
       <main>
         <Status />
-        <small>{current ? "LifeLog  /  开发演示" : "LifeLog"}</small>
+        <small>LifeLog / 本地日记</small>
         <h1 tabIndex={-1} ref={title}>
           {label}
         </h1>
-        {current ? (
+        {data === undefined ? (
+          <p>正在打开本地日记…</p>
+        ) : !data ? (
+          <p role="alert">无法打开浏览器存储，请检查可用空间和站点权限。</p>
+        ) : id === "today" ? (
+          <Editor
+            key={search}
+            initial={new URLSearchParams(search).get("day")}
+            today={today}
+          />
+        ) : id === "settings" ? (
           <>
+            <h2>本地存储</h2>
             <p>
-              {pathname === "/today"
-                ? day
-                : pathname === "/calendar"
-                  ? day.slice(0, 7)
-                  : pathname === "/review"
-                    ? "本周 · " +
-                      range(day, "week").from +
-                      " 至 " +
-                      range(day, "week").to
-                    : "服务连接"}
+              日记仅保存在此浏览器中，任何能访问本机配置的人都可阅读。清理站点数据会丢失记录，请定期备份。
             </p>
-            <section>
-              <h2>{current[2]}</h2>
-              <p>当前仅供浏览，无法保存私人内容。</p>
-            </section>
-            {pathname === "/settings" && <Link to="/locked">隐藏页面</Link>}
           </>
         ) : (
-          <>
-            <p>
-              {locked
-                ? "此演示没有口令保护。"
-                : "这里可以浏览日记、日历和回顾的页面布局。未启用存储和加密，请勿输入私人信息。"}
-            </p>
-            <Link to="/today">{locked ? "返回演示" : "进入演示"}</Link>
-          </>
+          <Browse records={data} today={today} review={id === "review"} />
         )}
       </main>
     </div>
