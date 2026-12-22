@@ -10,6 +10,7 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
   });
   await page.goto("/#/settings");
   await page.getByLabel("模型名称").fill("synthetic");
+  await page.getByText(/高级设置/).click();
   await page.getByLabel("API Base URL").fill("https://api.example.com/v1");
   await page.getByLabel("API Key").fill("synthetic-only");
 
@@ -46,6 +47,7 @@ test("monthly review requires three days and approval, excludes adjacent months"
   });
   await page.goto("/#/settings");
   await page.getByLabel("模型名称").fill("synthetic");
+  await page.getByText(/高级设置/).click();
   await page.getByLabel("API Base URL").fill("https://api.example.com/v1");
   await page.getByText("保存配置", { exact: true }).click();
   for (const day of ["2025-02-28", "2025-03-01", "2025-03-02", "2025-03-03"]) {
@@ -105,6 +107,7 @@ test.describe("mobile cloud configuration", () => {
     }
     await expect(page.getByText("本机模型")).toHaveCount(0);
     await page.getByLabel("模型名称").fill("synthetic");
+    await page.getByText(/高级设置/).click();
     await page.getByLabel("API Base URL").fill("https://api.example.com/v1");
     await page.getByLabel("API Key").fill("synthetic-only");
     await page.getByText("测试连接并保存").tap();
@@ -123,6 +126,7 @@ test.describe("mobile cloud configuration", () => {
     await expect(reopened.getByLabel("AI 总结")).toHaveValue("测试成功");
     expect(auth).toEqual(["Bearer synthetic-only", "Bearer synthetic-only"]);
     await reopened.getByRole("link", { name: "设置" }).tap();
+    await reopened.getByText(/高级设置/).tap();
     await reopened
       .getByLabel("API Base URL")
       .fill("https://different.example.com/v1");

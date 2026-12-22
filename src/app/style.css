@@ -370,7 +370,7 @@ section,
 .composer {
   grid-row: 2/4;
   margin-top: 12px;
-  min-height: max(410px, calc(100dvh - 132px));
+  align-self: start;
 }
 .composer .bar button {
   min-height: 34px;
@@ -378,14 +378,19 @@ section,
   font-size: 12px;
   border-radius: 9px;
 }
-.composer textarea {
-  flex: 1;
-  min-height: 95px;
+.composer textarea,
+.summaryCard textarea {
+  flex: none;
+  field-sizing: content;
+  height: auto;
+  min-height: clamp(160px, 22svh, 220px);
   resize: none;
+  font-size: 16px;
+}
+.composer textarea {
   border: 0;
   border-radius: 0;
   padding: 2px;
-  font-size: 16px;
 }
 
 .composer textarea:focus {
@@ -404,11 +409,7 @@ section,
   grid-row: 3;
 }
 .summaryCard textarea {
-  font-size: 16px;
-  height: auto;
-  min-height: clamp(300px, 42dvh, 460px);
-  field-sizing: content;
-  max-height: max(480px, 75dvh);
+  min-height: clamp(220px, 30svh, 320px);
 }
 .today {
   grid-template-rows: max-content max-content minmax(0, 1fr);
@@ -694,14 +695,7 @@ summary {
   }
   .composer {
     margin: 0;
-    min-height: 0;
-  }
-  .composer textarea {
-    flex: none;
-    height: auto;
-    min-height: clamp(160px, 22dvh, 220px);
-    field-sizing: content;
-    max-height: max(360px, 65dvh);
+    width: 100%;
   }
   .summaryCard {
     margin: 0;
@@ -822,4 +816,49 @@ summary {
   .dates .has:after {
     display: none;
   }
+}
+.model details > *:not(summary) {
+  margin-top: 12px;
+}
+.model summary::after {
+  content: "›";
+  margin-left: auto;
+  font-size: 20px;
+}
+.model details[open] summary::after {
+  transform: rotate(90deg);
+}
+.stats small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.version,
+.updateNotice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.version span:first-child {
+  margin-right: auto;
+}
+.updateNotice {
+  position: fixed;
+  z-index: 10;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 32px));
+  background: white;
+  padding: 16px;
+  border-radius: 16px;
+  box-shadow: 0 4px 24px #1b2a4733;
+  justify-content: flex-end;
+}
+.updateNotice p {
+  width: 100%;
+  color: var(--ink);
 }

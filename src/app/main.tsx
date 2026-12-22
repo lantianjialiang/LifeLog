@@ -10,7 +10,7 @@ import {
 import { useLiveQuery } from "dexie-react-hooks";
 import { Model, restoreKey } from "./Model";
 import { Backup, useBackup } from "./Backup";
-import { Status } from "./Status";
+import { Status, useUpdates, Version } from "./Status";
 import { pages } from "./pages";
 import { stamp } from "../domain/dates";
 import { db } from "../infra/db/local";
@@ -21,6 +21,7 @@ import "./style.css";
 function App() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+  const updates = useUpdates();
   const tap = useRef<React.Touch | null>(null);
   const page = pages.find(([id]) => pathname === "/" + id);
   const title = useRef<HTMLHeadingElement>(null);
@@ -98,7 +99,7 @@ function App() {
         </footer>
       </aside>
       <main className={id}>
-        <Status>{backup.notice}</Status>
+        <Status updates={updates}>{backup.notice}</Status>
         <h1
           className={id === "today" ? "sr-only" : ""}
           tabIndex={-1}
@@ -118,10 +119,13 @@ function App() {
             pages={data}
           />
         ) : id === "settings" ? (
-          <div className="settingsGrid">
-            <Model />
-            <Backup backup={backup} />
-          </div>
+          <>
+            <Version updates={updates} />
+            <div className="settingsGrid">
+              <Model />
+              <Backup backup={backup} />
+            </div>
+          </>
         ) : id === "calendar" ? (
           <Calendar pages={data} today={today} />
         ) : (

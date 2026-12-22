@@ -1,3 +1,4 @@
+import { useGrowingTextarea } from "./useGrowingTextarea";
 import { DayHeader } from "./DayHeader";
 import { Summary } from "./Summary";
 import { useState, useEffect, useRef } from "react";
@@ -62,7 +63,7 @@ function Form({
   const token = useRef(saved?.token);
   const queue = useRef(Promise.resolve());
   const pending = useRef<(() => void) | undefined>(undefined);
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useGrowingTextarea(text);
   const version = base?.version ?? 0;
   function change(value: string, i = index) {
     setOriginalUnchanged(false);

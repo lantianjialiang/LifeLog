@@ -44,6 +44,10 @@ Windows 已安装 Chrome 时可设置 LIFELOG_CHROME=1 使用其临时测试配�
 
 生产版在 localhost 或 HTTPS 联网首开并完成缓存后可离线使用。浏览器安装菜单或 iOS Safari 分享菜单可添加到主屏幕，已配置专用图标（apple-touch-icon）。实际设备安装、模型连通和恢复请先用虚构数据验证。
 
+设置页显示当前版本，可点「检查更新」。生产版在启动、回到前台和恢复联网时检查更新。新版本下载完成后，先保存编辑内容，再点「确认更新并重载」。选择「稍后」可继续编辑。发布时用 npm version patch --no-git-tag-version 同步更新 package.json 和 package-lock.json，再构建部署。
+
+回顾中的原文字数和已保存的每日 AI 总结字数分别按月统计，含标点、空格及换行。月度 AI 总结仅供预览，不计入字数。
+
 ## iPhone 主屏幕与数据保存
 
 添加到主屏幕后，LifeLog 以独立 Web App 运行，日记保存在该 App 的 IndexedDB 中，与 Safari 标签页数据隔离。WebKit 明确豁免主屏幕 Web App 的 7 天脚本存储清理，因此长期不打开也不会因该规则自动清空。

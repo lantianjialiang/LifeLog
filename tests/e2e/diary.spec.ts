@@ -39,6 +39,10 @@ test("switch weeks and show tags from real saved summaries", async ({
   await page.getByLabel("回顾月份").fill("2024-02");
   await expect(page.locator(".stats h2")).toContainText("1 天有记录");
   await expect(page.getByText("#阅读")).toBeVisible();
+  await expect(page.locator(".stats small")).toHaveText("AI 总结 11 字");
+  await expect(page.locator(".stats b").nth(1)).toHaveText("4");
+  await page.getByLabel("回顾月份").fill("2024-03");
+  await expect(page.locator(".stats small")).toHaveText("AI 总结 0 字");
 });
 test("calendar continue editing loads saved text", async ({ page }) => {
   await page.goto("/#/today?day=2024-02-29");

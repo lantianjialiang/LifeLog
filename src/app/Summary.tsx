@@ -1,3 +1,4 @@
+import { useGrowingTextarea } from "./useGrowingTextarea";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { config, useConnection, setConnection } from "./Model";
@@ -14,6 +15,7 @@ export function Summary({
 }) {
   const status = useConnection();
   const [text, set] = useState(data.summary);
+  const input = useGrowingTextarea(text);
   const [info, msg] = useState("");
   const [busy, lock] = useState(false);
   const controller = useRef<AbortController | null>(null);
@@ -67,6 +69,7 @@ export function Summary({
         <>
           {data.stale && <p>原文已变化，请核对旧总结。</p>}
           <textarea
+            ref={input}
             aria-label="AI 总结"
             placeholder="在这里预览、编辑或粘贴 Markdown 总结"
             disabled={busy || disabled}

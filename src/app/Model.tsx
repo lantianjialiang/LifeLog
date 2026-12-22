@@ -185,42 +185,45 @@ export function Model() {
             <option key={m} value={m} />
           ))}
         </datalist>
-        <label>
-          API Base URL
-          <input
-            type="url"
-            value={form.base}
-            onChange={(e) => {
-              list([]);
-              update({ base: e.target.value, key: "" });
-            }}
-            placeholder="https://api.example.com/v1"
-          />
-        </label>
-        <label>
-          API Key
-          <input
-            autoComplete="off"
-            type="password"
-            value={form.key}
-            onChange={(e) => update({ key: e.target.value })}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="保存后在此设备记住"
-          />
-        </label>
-        <label>
-          每日摘要 · 系统提示词
-          <textarea
-            aria-label="系统提示词"
-            value={form.prompt}
-            onChange={(e) => update({ prompt: e.target.value })}
-          />
-        </label>
-        <button onClick={() => update({ prompt: defaultPrompt })}>
-          恢复默认提示词
-        </button>
+        <details>
+          <summary>高级设置：接口地址、总结提示词</summary>
+          <label>
+            API Base URL
+            <input
+              type="url"
+              value={form.base}
+              onChange={(e) => {
+                list([]);
+                update({ base: e.target.value, key: "" });
+              }}
+              placeholder="https://api.example.com/v1"
+            />
+          </label>
+          <label>
+            API Key
+            <input
+              autoComplete="off"
+              type="password"
+              value={form.key}
+              onChange={(e) => update({ key: e.target.value })}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="保存后在此设备记住"
+            />
+          </label>
+          <label>
+            每日摘要 · 系统提示词
+            <textarea
+              aria-label="系统提示词"
+              value={form.prompt}
+              onChange={(e) => update({ prompt: e.target.value })}
+            />
+          </label>
+          <button onClick={() => update({ prompt: defaultPrompt })}>
+            恢复默认提示词
+          </button>
+        </details>
         <p>
           测试只发「请只回复 OK」，可能产生少量费用。
           密钥在此浏览器加密保存，请仅在私人设备使用。清空密钥并保存可移除。

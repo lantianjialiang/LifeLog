@@ -47,7 +47,15 @@ test.describe("mobile tab activation", () => {
     expect(await diary.evaluate((el) => el.clientHeight)).toBeLessThan(240);
     await diary.fill("比较长的日记内容。".repeat(80));
     expect(await diary.evaluate((el) => el.clientHeight)).toBeGreaterThan(320);
+    expect(
+      await diary.evaluate((el) => el.scrollHeight - el.clientHeight),
+    ).toBeLessThanOrEqual(1);
+    await diary.fill("短日记");
+    expect(await diary.evaluate((el) => el.clientHeight)).toBeLessThan(240);
     await page.getByRole("link", { name: "设置" }).tap();
+    const advanced = page.getByText(/高级设置/);
+    await expect(page.getByLabel("API Key")).toBeHidden();
+    await advanced.tap();
     for (const label of ["模型名称", "API Base URL", "API Key", "系统提示词"]) {
       const field = page.getByLabel(label);
       await field.tap();
@@ -108,7 +116,11 @@ test.describe("mobile tab activation", () => {
     expect(
       await summary.evaluate((el) => el.clientHeight),
     ).toBeGreaterThanOrEqual(340);
+    expect(
+      await summary.evaluate((el) => el.scrollHeight - el.clientHeight),
+    ).toBeLessThanOrEqual(1);
     await summary.fill("修改后的总结");
+    expect(await summary.evaluate((el) => el.clientHeight)).toBeLessThan(340);
     await page.getByText("保存总结").tap();
     await expect(page.getByText("本地已保存")).toBeVisible();
     await page.reload();

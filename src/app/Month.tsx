@@ -17,6 +17,7 @@ export function Month({ pages, today }: { pages: Page[]; today: string }) {
   let streak = 0,
     longest = 0,
     count = 0,
+    summaryCount = 0,
     prev = 0;
   for (const p of selected) {
     const time = Date.parse(p.day);
@@ -24,6 +25,7 @@ export function Month({ pages, today }: { pages: Page[]; today: string }) {
     longest = Math.max(longest, streak);
     prev = time;
     for (const e of p.entries) count += Array.from(e.text).length;
+    summaryCount += Array.from(p.summary).length;
     if (p.stale) continue;
     const list = p.summary.match(/(?:^|\n)[#*\s-]*标签[*：:\s]*([^\n]+)/)?.[1];
     if (list)
@@ -46,7 +48,8 @@ export function Month({ pages, today }: { pages: Page[]; today: string }) {
               </h2>
             </section>
             <section>
-              <b>{count}</b>本月字数
+              <b>{count}</b>本月原文
+              <small>AI 总结 {summaryCount} 字</small>
             </section>
             <section>
               <b>{longest}</b>天连续<span className="desktop">记录</span>
