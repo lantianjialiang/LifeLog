@@ -23,12 +23,9 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
   await page.getByRole("link", { name: "今日" }).click();
   await page.getByLabel("日记原文").fill("合成原文");
   await page.getByText("保存日记").click();
-  page.once("dialog", (d) => void d.dismiss());
-  await page.getByText("生成每日摘要").click();
-  expect(calls).toHaveLength(1);
-  page.once("dialog", (d) => void d.accept());
   await page.getByText("生成每日摘要").click();
   await expect(page.getByLabel("AI 总结")).toHaveValue("合成结果");
+  expect(calls).toHaveLength(2);
   expect(calls[1]).toContain("测试提示");
   expect(calls[1]).toContain("合成原文");
   await page.goto("/#/settings");

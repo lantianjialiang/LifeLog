@@ -309,7 +309,6 @@ section,
 .bar,
 .topics,
 .moods,
-.templates,
 .actions,
 .monthPick,
 .tools,
@@ -381,21 +380,15 @@ section,
   font-size: 20px;
 }
 .moods button,
-.topics button,
-.templates button {
+.topics button {
   color: var(--blue);
   font-weight: 400;
 }
 .moods button {
   border-radius: 30px;
 }
-.topics button,
-.templates button {
+.topics button {
   background: var(--bg);
-}
-.templates span {
-  color: var(--muted);
-  font-size: 13px;
 }
 .composer textarea {
   flex: 1;
@@ -714,11 +707,14 @@ summary {
   .composer {
     margin: 0;
     min-height: max(
-      325px,
+      460px,
       calc(
-        100dvh - 387px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+        100dvh - 330px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
       )
     );
+  }
+  .composer textarea {
+    min-height: 260px;
   }
   .summaryCard {
     margin: 0;
@@ -815,13 +811,11 @@ summary {
 @media (max-width: 360px) {
   .moods button,
   .topics button,
-  .templates button,
   .actions > * {
     padding: 0 10px;
   }
   .moods,
-  .topics,
-  .templates {
+  .topics {
     gap: 5px;
   }
   .seven {
@@ -849,8 +843,7 @@ summary {
 }
 @media (min-width: 375px) {
   .moods button,
-  .topics button,
-  .templates button {
+  .topics button {
     padding-inline: 16px;
     font-size: 13px;
   }

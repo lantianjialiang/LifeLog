@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { config, useConnection, setConnection } from "./Model";
-import { endpoint, request, failure } from "../infra/ai/local";
+import { request, failure } from "../infra/ai/local";
 import type { Content } from "../infra/db/local";
 export function Summary({
   data,
@@ -19,21 +19,6 @@ export function Summary({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   async function generate() {
-    const url = endpoint(config.base, config.remote);
-    if (
-      !confirm(
-        "将 " +
-          data.day +
-          " 的 " +
-          data.entries.length +
-          " 条已保存原文及提示词发送到 " +
-          url +
-          "，由 " +
-          config.model +
-          " 整理。新结果会替换预览框内容，继续吗？",
-      )
-    )
-      return;
     lock(true);
     msg("正在整理日记…");
     const c = new AbortController();

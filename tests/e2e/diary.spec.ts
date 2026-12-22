@@ -40,15 +40,3 @@ test("switch weeks and show tags from real saved summaries", async ({
   await expect(page.locator(".stats h2")).toContainText("1 天有记录");
   await expect(page.getByText("#阅读")).toBeVisible();
 });
-test("switches diary templates", async ({ page }) => {
-  await page.goto("/#/today?day=2024-02-29");
-  const templates = page.locator(".templates");
-  await expect(templates.getByRole("button", { name: "周内" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await templates.getByRole("button", { name: "周日" }).click();
-  await expect(page.getByLabel("日记原文")).toHaveValue(/本周回顾/);
-  await templates.getByRole("button", { name: "假期" }).click();
-  await expect(page.getByLabel("日记原文")).toHaveValue(/去了哪里/);
-});
