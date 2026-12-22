@@ -1,7 +1,7 @@
 import { Month } from "./Month";
 import { useConnection } from "./Model";
 import { Model } from "./Model";
-import { Backup } from "./Backup";
+import { Backup, useBackup } from "./Backup";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -141,6 +141,7 @@ function App() {
       return null;
     }
   });
+  const backup = useBackup(data ?? []);
   if (!page) return <Navigate to="/today" replace />;
   const [id, label] = page;
   return (
@@ -171,6 +172,7 @@ function App() {
       </aside>
       <main className={id}>
         <Status />
+        {backup.notice}
         <header>
           <h1 tabIndex={-1} ref={title}>
             {label}
@@ -195,7 +197,7 @@ function App() {
         ) : id === "settings" ? (
           <>
             <Model />
-            <Backup pages={data} />
+            <Backup backup={backup} />
             <section>
               <h2>本地存储</h2>
               <p>

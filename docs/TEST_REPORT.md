@@ -47,3 +47,7 @@ Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build�
 ## 单机 T32 2026-12-22
 
 Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 17/17，test:e2e 14/14。320 和 1440 宽度导航回归，跨周选择、记录天数、标签、连接状态通过。另检查 390 和 1240 宽截图。
+
+## 单机 T33 2026-12-22
+
+Windows Node 22.24.0 Chrome + WebKit，合成数据。lint、typecheck、build、secrets 均通过。test 19/19，test:e2e 16/16。核验逾期与推迟、逐日决策、合并、历史、重复导入、并发与草稿保护。

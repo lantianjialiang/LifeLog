@@ -9,7 +9,7 @@ import {
   TextWriter,
 } from "@zip.js/zip.js";
 import { pack, unpack } from "../../src/infra/export/archive";
-import { inspectImport } from "../../src/infra/db/restore";
+import { inspectImport, restore } from "../../src/infra/db/restore";
 import { db } from "../../src/infra/db/local";
 const at = "2024-02-29T15:59:59Z";
 const p = {
@@ -44,10 +44,12 @@ it("exports readable UTF8 and restores precise boundaries and stale flag", async
   expect(await unpack(file)).toEqual(pages);
   expect((await inspectImport(pages)).fresh.length).toBe(2);
   expect(await db.pages.count()).toBe(0);
-  await inspectImport(pages, true);
-  expect((await inspectImport(pages, true)).identical).toBe(2);
+  await restore(await inspectImport(pages), {});
+  expect((await inspectImport(pages)).identical).toBe(2);
   expect(
-    (await inspectImport([{ ...p, summary: "冲突" }], true)).conflicts,
+    (await inspectImport([{ ...p, summary: "冲突" }])).conflicts.map(
+      (c) => c.local.day,
+    ),
   ).toEqual([p.day]);
   expect((await db.pages.get(p.day))?.summary).toBe(p.summary);
 });
@@ -79,4 +81,37 @@ it("imports the previous daily layout", async () => {
   expect((await unpack(await zip.close()))[0]?.entries).toEqual([
     { at, text: "旧文" },
   ]);
+});
+it("requires explicit choices, rechecks versions and keeps previous snapshots", async () => {
+  const local = { ...p, day: "2025-01-05" };
+  const incoming = {
+    ...local,
+    entries: [...local.entries, { text: "追加", at }],
+    summary: "其他",
+  };
+  await restore(await inspectImport([local]), {});
+  const plan = await inspectImport([incoming]);
+  await expect(restore(plan, {})).rejects.toThrow();
+  expect(await restore(plan, { [local.day]: "local" })).toBe(0);
+  await restore(plan, { [local.day]: "both" });
+  expect((await db.pages.get(local.day))?.entries).toHaveLength(3);
+  expect((await db.history.get([local.day, 1]))?.summary).toBe(local.summary);
+  await expect(restore(plan, { [local.day]: "incoming" })).rejects.toThrow();
+  await restore(await inspectImport([incoming]), { [local.day]: "incoming" });
+  expect((await db.pages.get(local.day))?.summary).toBe("其他");
+});
+it("never writes over a new draft or partially imports a stale preview", async () => {
+  const a = { ...p, day: "2025-06-01" },
+    b = { ...p, day: "2025-06-02" };
+  const plan = await inspectImport([a, b]);
+  await db.drafts.put({
+    day: b.day,
+    index: -1,
+    base: 0,
+    text: "草稿",
+    token: "draft",
+  });
+  await expect(restore(plan, {})).rejects.toThrow();
+  expect(await db.pages.get(a.day)).toBeUndefined();
+  expect((await inspectImport([a, b])).drafts).toEqual([b.day]);
 });
