@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-test("draft, edit, history, offline and search", async ({ page, context }) => {
+test("draft, edit, offline and search", async ({ page, context }) => {
   await page.goto("/");
   const input = page.getByLabel("日记原文");
   await input.fill("合成记录🌱");
@@ -16,12 +16,9 @@ test("draft, edit, history, offline and search", async ({ page, context }) => {
   await input.fill("取消这次编辑");
   await page.getByText("取消修改").click();
   await expect(input).toHaveValue("合成记录🌱");
-  await input.fill("第二版");
+  await input.fill("第二版🌱");
   await page.getByText("保存修改").click();
-  await page.getByText(/历史版本/).click();
-  page.on("dialog", (d) => void d.accept());
-  await page.getByText("恢复此版本").click();
-  await expect(input).toHaveValue("合成记录🌱");
+  await expect(page.getByText("本地已保存")).toBeVisible();
   await page.getByText("日历", { exact: true }).last().click();
   await page.getByRole("searchbox").fill("🌱");
   await expect(page.locator(".row")).toHaveCount(1);
@@ -60,7 +57,7 @@ test("calendar continue editing loads saved text", async ({ page }) => {
   await expect(editor).toHaveValue("日历回带内容");
   await expect(editor).toBeFocused();
 });
-test("short home content stays at top and only three earlier versions remain", async ({
+test("short home content stays at top and latest changes persist", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 402, height: 874 });
@@ -82,17 +79,12 @@ test("short home content stays at top and only three earlier versions remain", a
     await expect(input).toHaveValue("版本" + i);
   }
   await page.getByText("AI 总结").click();
+  await expect(page.getByText("整理稿", { exact: true })).toBeVisible();
   await page.getByLabel("更多").click();
-  await page.getByText("历史版本", { exact: true }).click();
-  await page.getByText(/历史版本 · 3/).click();
-  const picker = page.getByLabel("选择历史版本");
-  await expect(picker.locator("option")).toHaveCount(3);
-  for (let i = 0; i < 3; i++) {
-    await picker.selectOption(String(i));
-    await expect(page.locator(".records article .prose")).toHaveText(
-      "版本" + (4 - i),
-    );
-  }
+  await expect(page.locator(".more button")).toHaveText([
+    "编辑整理稿",
+    "删除日记",
+  ]);
   await page.reload();
   await expect(input).toHaveValue("版本5");
 });
@@ -178,22 +170,4 @@ test("search shows original, summary and draft hits for the same day", async ({
     "AI 总结",
     "草稿",
   ]);
-});
-test("saving a summary does not create a history version", async ({ page }) => {
-  await page.goto("/#/today?day=2024-06-01");
-  const input = page.getByLabel("日记原文");
-  await input.fill("第一版原文");
-  await page.getByText("保存日记").click();
-  await expect(page.getByText("本地已保存")).toBeVisible();
-  await page.getByLabel("AI 总结").fill("第一版总结");
-  await page.getByText("保存总结").click();
-  await expect(page.getByText(/AI 总结已保存/)).toBeVisible();
-  await expect(page.getByText(/历史版本/)).toHaveCount(0);
-  await input.fill("第二版原文");
-  await page.getByText("保存修改").click();
-  await expect(page.getByText("本地已保存")).toBeVisible();
-  await page.getByText(/历史版本 · 1/).click();
-  await expect(page.getByLabel("选择历史版本").locator("option")).toHaveText(
-    /第 1 版/,
-  );
 });

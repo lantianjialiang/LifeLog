@@ -82,7 +82,7 @@ it("imports the previous daily layout", async () => {
     { at, text: "旧文" },
   ]);
 });
-it("requires explicit choices, rechecks versions and keeps previous snapshots", async () => {
+it("requires explicit choices, rechecks versions", async () => {
   const local = { ...p, day: "2025-01-05" };
   const incoming = {
     ...local,
@@ -96,7 +96,6 @@ it("requires explicit choices, rechecks versions and keeps previous snapshots", 
   await restore(plan, { [local.day]: "both" });
   expect((await db.pages.get(local.day))?.entries).toHaveLength(1);
   expect((await db.pages.get(local.day))?.entries[0]!.text).toContain("追加");
-  expect((await db.history.get([local.day, 1]))?.summary).toBe(local.summary);
   await expect(restore(plan, { [local.day]: "incoming" })).rejects.toThrow();
   await restore(await inspectImport([incoming]), { [local.day]: "incoming" });
   expect((await db.pages.get(local.day))?.summary).toBe("其他");

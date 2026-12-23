@@ -107,3 +107,25 @@ test("calendar opens the selected summary and returns to the same date", async (
     );
   }
 });
+
+test("review uses the same mobile calendar controls, dots and selected date", async ({
+  page,
+}) => {
+  await page.goto("/#/today?day=2024-02-29");
+  await page.getByLabel("日记原文").fill("闰日记录");
+  await expect(page.getByText(/已自动保存/)).toBeVisible();
+  await page.goto("/#/calendar");
+  await page.getByLabel("月份").fill("2024-02");
+  const dates = page.locator(".dates");
+  const picker = page.locator(".monthPick");
+  await expect(dates.locator(".has")).toHaveText(/29/);
+  const grid = await dates.screenshot();
+  const controls = await picker.screenshot();
+  await page.goto("/#/review");
+  await page.getByLabel("回顾月份").fill("2024-02");
+  await expect(dates.locator(".has")).toHaveText(/29/);
+  expect((await dates.screenshot()).equals(grid)).toBe(true);
+  expect((await picker.screenshot()).equals(controls)).toBe(true);
+  await page.getByLabel("2024-02-29").click();
+  await expect(page.getByLabel("日记原文")).toHaveValue("闰日记录");
+});

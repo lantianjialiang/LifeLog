@@ -175,19 +175,18 @@
   padding: 0;
   width: 33px;
 }
-.monthGrid,
-.dayGrid {
-  display: grid;
-  text-align: center;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  color: var(--muted);
+.recap .calendarPanel {
+  padding: 0;
+  margin-top: 12px;
+  min-height: 0;
 }
 .monthGrid {
+  display: grid;
+  text-align: center;
+  color: var(--muted);
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
 }
-.dayGrid a,
 .monthGrid button {
   display: grid;
   place-items: center;
@@ -201,7 +200,6 @@
   min-height: 40px;
   background: var(--bg);
 }
-.dayGrid .marked,
 .monthGrid .marked {
   background: var(--pale);
   color: var(--blue);

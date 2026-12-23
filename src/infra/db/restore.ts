@@ -1,10 +1,8 @@
 import {
   db,
-  bodyOf,
   nextPage,
   oneEntry,
   snapshot,
-  trimHistory,
   type Content,
   type Page,
 } from "./local";
@@ -65,7 +63,7 @@ export function combine(local: Content, incoming: Content): Content {
   return { day: local.day, entries, summary, stale: !!summary };
 }
 export function restore(plan: Preview, choices: Record<string, Choice>) {
-  return db.transaction("rw", db.pages, db.drafts, db.history, async () => {
+  return db.transaction("rw", db.pages, db.drafts, async () => {
     const changes = plan.fresh.map((p) => ({ data: oneEntry(p), version: 0 }));
     for (const { local, incoming } of plan.conflicts) {
       const choice = choices[local.day];
@@ -84,15 +82,9 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
       changes.some((c, i) => drafts[i] || (old[i]?.version ?? 0) !== c.version)
     )
       throw Error("数据已变化，请重新选择文件");
-    await db.history.bulkAdd(
-      old.filter(
-        (p, i): p is Page => !!p && bodyOf(p) !== bodyOf(changes[i]!.data),
-      ),
-    );
     await db.pages.bulkPut(
       changes.map(({ data }, i) => nextPage(data, old[i])),
     );
-    for (const day of ids) await trimHistory(day);
     return changes.length;
   });
 }

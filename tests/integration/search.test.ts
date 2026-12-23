@@ -5,7 +5,6 @@ import { searchPages } from "../../src/infra/db/search";
 
 beforeEach(async () => {
   await db.pages.clear();
-  await db.history.clear();
   await db.drafts.clear();
 });
 

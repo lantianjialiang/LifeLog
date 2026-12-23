@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, bodyOf, type Page } from "../infra/db/local";
-import { range } from "../domain/dates";
+import { CalendarPanel } from "./Calendar";
 import { dateName } from "./DayHeader";
 import { config } from "./Model";
 import { endpoint, failure } from "../infra/ai/local";
@@ -10,6 +10,7 @@ import { build, period, plan, generate } from "../features/review/reviews";
 import { Reading, Chips, sections, linesOf, themes, tagsOf } from "./Reading";
 
 export function Month({ today }: { today: string }) {
+  const navigate = useNavigate();
   const [month, set] = useState(today.slice(0, 7));
   const [tab, switchTab] = useState(0);
   const year = month.slice(0, 4),
@@ -40,7 +41,7 @@ export function Month({ today }: { today: string }) {
   const n = days.length;
   function shift(delta: number) {
     const d = new Date(month + "-01");
-    d.setUTCMonth(d.getUTCMonth() + delta * (tab ? 12 : 1));
+    d.setUTCMonth(d.getUTCMonth() + delta * 12);
     set(d.toISOString().slice(0, 7));
   }
   async function run() {
@@ -155,12 +156,12 @@ export function Month({ today }: { today: string }) {
           </button>
         ))}
       </div>
-      {tab !== 2 && (
+      {tab === 1 && (
         <div className="between period">
           <button
             className="soft"
             disabled={busy}
-            aria-label={tab ? "上一年" : "上个月"}
+            aria-label="上一年"
             onClick={() => shift(-1)}
           >
             ‹
@@ -180,7 +181,7 @@ export function Month({ today }: { today: string }) {
           <button
             className="soft"
             disabled={busy}
-            aria-label={tab ? "下一年" : "下个月"}
+            aria-label="下一年"
             onClick={() => shift(1)}
           >
             ›
@@ -189,7 +190,16 @@ export function Month({ today }: { today: string }) {
       )}
       {!tab ? (
         <>
-          <MonthGrid days={days} month={month} />
+          <CalendarPanel
+            label="回顾月份"
+            busy={busy}
+            today={today}
+            day={today.startsWith(month) ? today : month + "-01"}
+            records={new Map(days.map((p) => [p.day, p]))}
+            changeMonth={set}
+            set={(d) => void navigate("/today?day=" + d)}
+          />
+          <MonthStats days={days} />
           <p>记录 {n} 天 · 点日期看当天日记</p>
           <div className="between">
             <h2>本月总结</h2>
@@ -381,31 +391,9 @@ export function Month({ today }: { today: string }) {
     </div>
   );
 }
-function MonthGrid({ days, month }: { days: Page[]; month: string }) {
-  const start = month + "-01",
-    last = Number(range(start, "month").to.slice(-2));
-  const offset = (new Date(start).getUTCDay() + 6) % 7;
+function MonthStats({ days }: { days: Page[] }) {
   return (
     <>
-      <div className="dayGrid">
-        {[..."一二三四五六日"].map((x) => (
-          <small key={x}>{x}</small>
-        ))}
-        {Array.from({ length: last }, (_, i) => {
-          const day = month + "-" + String(i + 1).padStart(2, "0");
-          return (
-            <Link
-              key={day}
-              aria-label={day}
-              style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
-              className={days.some((p) => p.day === day) ? "marked" : ""}
-              to={"/today?day=" + day}
-            >
-              {i + 1}
-            </Link>
-          );
-        })}
-      </div>
       <div className="desktop">
         <div className="stats">
           <section>

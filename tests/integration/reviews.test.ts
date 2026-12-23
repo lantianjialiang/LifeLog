@@ -12,7 +12,7 @@ import {
 } from "../../src/infra/db/local";
 import { themes } from "../../src/app/Reading";
 import { build, plan } from "../../src/features/review/reviews";
-it("restores history without overwriting a replacement and expires trash after 30 days", async () => {
+it("restores deleted pages without overwriting a replacement and expires trash after 30 days", async () => {
   const day = "2025-01-01";
   const page = await save(withBody(blank(day), "初稿"), 0);
   const second = await save(
@@ -23,10 +23,8 @@ it("restores history without overwriting a replacement and expires trash after 3
   await discard(second);
   const item = (await db.trash.toArray())[0]!;
   expect(item.expires - before).toBeGreaterThanOrEqual(30 * 86400000);
-  expect(await db.history.count()).toBe(0);
   await recover(item.id);
   expect((await db.pages.get(day))?.summary).toBe("整理稿");
-  expect(await db.history.count()).toBe(1);
   await discard((await db.pages.get(day))!);
   const last = (await db.trash.toArray())[0]!;
   await save(withBody(blank(day), "替代"), 0);

@@ -12,7 +12,6 @@ import {
 } from "../infra/db/local";
 import { request, failure } from "../infra/ai/local";
 import { config } from "./Model";
-import { DiaryActions } from "./DiaryActions";
 import { dateName, weekday } from "./DayHeader";
 import { Reading } from "./Reading";
 import { useGrowingTextarea } from "./useGrowingTextarea";
@@ -46,7 +45,6 @@ export function MobileEditor({
   const [mode, view] = useState<"write" | "original" | "summary">(
     fromCalendar ? "summary" : "write",
   );
-  const [history, showHistory] = useState(false);
   const [editing, edit] = useState<string | null>(null);
   const [status, tell] = useState("");
   const [busy, lock] = useState(false);
@@ -57,7 +55,7 @@ export function MobileEditor({
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.closest("main")?.scrollTo(0, 0);
-  }, [mode, history]);
+  }, [mode]);
   useEffect(() => {
     if (focus) {
       input.current?.focus();
@@ -157,7 +155,6 @@ export function MobileEditor({
       await write(next);
       setText(bodyOf(next));
       edit(null);
-      showHistory(false);
       tell("已保存");
     } catch {
       tell("保存失败，请检查存储空间或其他页面的修改。");
@@ -181,22 +178,7 @@ export function MobileEditor({
             (mode === "write" && !!text.trim() && text !== bodyOf(base))
           }
           onClick={() => {
-            view("original");
-            showHistory(!history);
-            edit(null);
-          }}
-        >
-          历史版本
-        </button>
-        <button
-          disabled={
-            busy ||
-            hasDraft ||
-            (mode === "write" && !!text.trim() && text !== bodyOf(base))
-          }
-          onClick={() => {
             view("summary");
-            showHistory(false);
             edit(base.summary);
           }}
         >
@@ -218,7 +200,6 @@ export function MobileEditor({
                   setText("");
                   view("write");
                   edit(null);
-                  showHistory(false);
                   msg("已移至最近删除");
                   if (fromCalendar) void navigate(back, { replace: true });
                 })
@@ -291,7 +272,6 @@ export function MobileEditor({
               return;
             }
             view("write");
-            showHistory(false);
             edit(null);
           }}
         >
@@ -306,7 +286,6 @@ export function MobileEditor({
             aria-pressed={mode === m}
             onClick={() => {
               view(m);
-              showHistory(false);
             }}
           >
             {i ? "整理稿" : "原文"}
@@ -322,9 +301,7 @@ export function MobileEditor({
         </Link>
       )}
       {status && <p role="status">{status}</p>}
-      {history ? (
-        <DiaryActions mobile page={base} disabled={busy} commit={commit} />
-      ) : mode === "original" ? (
+      {mode === "original" ? (
         <div className="prose">{bodyOf(base)}</div>
       ) : (
         <>

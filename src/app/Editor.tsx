@@ -1,6 +1,6 @@
 import { useSearchParams, Link } from "react-router-dom";
 import { MobileEditor } from "./MobileEditor";
-import { DiaryActions } from "./DiaryActions";
+import { discard } from "../infra/db/local";
 import { useGrowingTextarea } from "./useGrowingTextarea";
 import { DayHeader } from "./DayHeader";
 import { Summary } from "./Summary";
@@ -191,6 +191,25 @@ function Form({
       <section className="composer">
         <div className="checkIn">
           <h2>今天过得怎么样？</h2>
+          {base && (
+            <details className="more" style={{ marginLeft: "auto", order: 1 }}>
+              <summary aria-label="更多">⋯</summary>
+              <div>
+                <button
+                  className="danger"
+                  disabled={inactive}
+                  onClick={() => {
+                    if (confirm("移至最近删除？30 天内可恢复。"))
+                      void discard(base)
+                        .then(() => location.reload())
+                        .catch(() => msg("删除失败，请刷新重试。"));
+                  }}
+                >
+                  删除日记
+                </button>
+              </div>
+            </details>
+          )}
           <div role="group" aria-label="心情" className="moods">
             {["开心", "平静", "疲惫", "烦躁"].map((value) => (
               <button
@@ -232,14 +251,6 @@ function Form({
           )}
         </div>
       </section>
-      {base && (
-        <DiaryActions
-          key={"history-" + (base.bodyVersion ?? version)}
-          page={base}
-          disabled={inactive}
-          commit={commit}
-        />
-      )}
       <Summary
         key={version}
         data={data}

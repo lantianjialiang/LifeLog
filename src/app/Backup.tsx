@@ -75,7 +75,7 @@ export function useBackup(
         !confirm(
           "导出 " +
             days.length +
-            " 天的明文日记和总结。历史版本、未保存预览和 " +
+            " 天的明文日记和总结。最近删除、未保存预览和 " +
             drafts +
             " 份草稿不包含在内。" +
             (config.model
@@ -304,7 +304,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
           )}
           {!!plan.conflicts.length && (
             <p>
-              请逐日选择。合并会保留不同的记录和总结，按时间排列。采用备份或合并前，当前版本会保留在历史中。
+              请逐日选择。合并会保留不同的记录和总结，按时间排列。采用备份会覆盖当天内容，导入后无法撤销。
             </p>
           )}
           {plan.conflicts.map(({ local, incoming }) => (

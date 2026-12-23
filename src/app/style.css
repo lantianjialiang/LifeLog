@@ -18,8 +18,7 @@
 .mobile {
   display: none;
 }
-[hidden],
-:empty.records {
+[hidden] {
   display: none !important;
 }
 h1,
@@ -161,7 +160,6 @@ section,
 .stack,
 .calDetail,
 .reviewMain,
-.records,
 .plan,
 .model fieldset,
 .model label,
@@ -225,7 +223,6 @@ main > div[role="status"]:empty {
   display: none;
 }
 section,
-.records > details,
 .notice {
   background: white;
   border-radius: 20px;
@@ -248,8 +245,7 @@ section,
   align-content: start;
 }
 .today > .dateHeader,
-.today > .composer,
-.today > .records {
+.today > .composer {
   grid-column: 1;
 }
 .today > .week,
@@ -436,9 +432,6 @@ section,
   line-height: 1.45;
   margin-top: 2px;
 }
-.records {
-  margin-top: 16px;
-}
 time {
   margin-right: auto;
 }
@@ -446,9 +439,6 @@ time {
   white-space: pre-wrap;
   line-height: 1.8;
   font-size: 16px;
-}
-details article {
-  margin-top: 12px;
 }
 .search {
   width: 340px;
@@ -704,10 +694,6 @@ summary {
     margin: 0;
     width: 100%;
   }
-  .records {
-    order: 5;
-    margin: 0;
-  }
   .search,
   .monthPick {
     width: 100%;
@@ -941,18 +927,6 @@ summary {
   height: 18px;
   padding: 0;
   accent-color: var(--blue);
-}
-.records article,
-.records details[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.records article {
-  margin-top: 0;
-}
-.records details[open] > button {
-  align-self: flex-start;
 }
 .checkIn,
 .moods {
