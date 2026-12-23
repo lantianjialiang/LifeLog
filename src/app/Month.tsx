@@ -131,6 +131,7 @@ export function Month({ today }: { today: string }) {
   );
   const first = part("本月一句话");
   const timeline = linesOf(part(tab ? "时间线" : "重要的事"));
+  const annualPreview = tab === 1 && !!(part("年度关键词") || timeline.length);
   const months = Array.from(
     { length: 12 },
     (_, i) => year + "-" + String(i + 1).padStart(2, "0"),
@@ -288,18 +289,18 @@ export function Month({ today }: { today: string }) {
               )}
             />
           </>
-        ) : tab === 1 ? (
+        ) : tab === 1 && !annualPreview ? (
           <Reading text={saved.text} />
         ) : null)}
       {tab !== 2 &&
       saved &&
       timeline.length > 0 &&
-      (tab ? part("年度关键词") : first) ? (
+      (tab ? annualPreview : first) ? (
         <>
           {tab === 1 && <h2>时间线</h2>}
           {timeline.slice(0, tab ? timeline.length : 2).map((line, i) => {
             const match = /(\d{1,2})月(?:(\d{1,2})日)?/.exec(line);
-            if (!match)
+            if (!match || Number(match[1]) < 1 || Number(match[1]) > 12)
               return (
                 <div className="lineRow" key={i}>
                   {line}
@@ -335,7 +336,7 @@ export function Month({ today }: { today: string }) {
           })}
         </>
       ) : null}
-      {tab === 1 && part("年度关键词") && part("我的变化") && (
+      {annualPreview && part("我的变化") && (
         <Reading text={"## 我的变化\n" + part("我的变化")} />
       )}
       {tab === 2 && n > 0 && (

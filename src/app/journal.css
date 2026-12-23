@@ -308,6 +308,13 @@
 .annualTitle {
   margin-top: 8px;
 }
+.recap :is(.monthDetail, .annualTitle) > :is(button, .btn) {
+  width: 116px;
+  flex: none;
+  justify-content: flex-start;
+  text-align: left;
+  padding-inline: 12px;
+}
 .monthDetail {
   color: var(--muted);
   font-size: 13px;

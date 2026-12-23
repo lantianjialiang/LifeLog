@@ -9,7 +9,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
     const content = [
       "## 今日纪事\n整理正文\n## 标签\n散步、散步",
       "## 本月一句话\n月度记录",
-      "## 年度关键词\n散步：年度记录",
+      "## 时间线\n- 12月 开始散步\n## 我的变化\n年度记录",
       "## 人生阶段\n2026年 新阶段\n## 一直在意的事\n健康",
     ][calls.length - 1];
     await route.fulfill({
@@ -49,9 +49,8 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await page.reload();
   await page.getByText("全部", { exact: true }).click();
   await page.getByText(/新阶段/).click();
-  await expect(page.getByText("年度关键词")).toBeVisible();
-  await page.getByRole("button", { name: "12月", exact: true }).click();
-  await page.getByText("查看月总结", { exact: false }).click();
+  await expect(page.getByRole("heading", { name: "时间线" })).toBeVisible();
+  await page.getByRole("button", { name: /12月 开始散步/ }).click();
   await expect(page.getByText("月度记录")).toBeVisible();
   await page.getByLabel("2026-12-22").click();
   await page.getByLabel("日记原文").fill("改过原文");
@@ -134,6 +133,22 @@ test("full-width mobile reviews show real counts, streaks and distribution", asy
   await expect(page.locator(".bars .filled")).toHaveCount(3);
   await expect(page.locator(".stats")).toHaveCSS("width", "358px");
   await page.getByText("年", { exact: true }).click();
+  const viewMonth = page.getByRole("button", { name: /查看月总结/ });
+  const connect = page.getByRole("link", { name: "连接 AI 模型" });
+  for (const control of [viewMonth, connect]) {
+    const inset = await control.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return (
+        range.getBoundingClientRect().left - el.getBoundingClientRect().left
+      );
+    });
+    expect(inset).toBeCloseTo(12, 0);
+    await expect(control).toHaveCSS("padding-left", "12px");
+  }
+  expect((await viewMonth.boundingBox())?.x).toEqual(
+    (await connect.boundingBox())?.x,
+  );
   await expect(page.locator(".monthGrid .marked")).toHaveText("2月");
   await page.getByText("查看月总结", { exact: false }).click();
   await page.getByLabel("2024-02-29").click();
