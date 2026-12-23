@@ -63,6 +63,7 @@ test("monthly review allows sparse days with approval, excludes adjacent months"
     await expect(page.getByText(/AI 总结已保存/)).toBeVisible();
     if (day.startsWith("2025-03")) {
       await page.getByRole("link", { name: "回顾" }).click();
+      await page.getByText("月", { exact: true }).click();
       await page.getByLabel("回顾月份").fill("2025-03");
       if (day !== "2025-03-03")
         await expect(page.getByText("生成本月总结")).toBeEnabled();

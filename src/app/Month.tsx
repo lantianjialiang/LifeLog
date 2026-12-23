@@ -17,19 +17,33 @@ import { Reading, Chips, sections, linesOf, themes, tagsOf } from "./Reading";
 
 import { Stats } from "./Stats";
 import { Weekly } from "./Weekly";
-import { t } from "./language";
+import { t, locale } from "./language";
+function periodText(id: string) {
+  if (id === "all") return t("全部", "All-time");
+  const year = id.slice(0, 4);
+  if (id.length === 4) return t(year + "年", year);
+  return t(
+    year + "年" + Number(id.slice(5)) + "月",
+    new Date(id + "-01").toLocaleDateString("en", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
+  );
+}
 export function Month({ today }: { today: string }) {
   const [params, setParams] = useSearchParams();
-  const weekly = params.get("tab") === "week";
+  const tabParam = params.get("tab");
+  const weekly = tabParam == null || tabParam === "week";
   const mode = params.get("mode");
-  const [tab, switchTab] = useState(0);
+  const tab = Math.max(0, ["month", "year", "all"].indexOf(tabParam ?? ""));
   const [busy, lock] = useState(false);
+  function switchTab(index: number) {
+    setParams({ tab: ["month", "year", "all"][index]! });
+  }
   function choose(index: number) {
     if (index === -1) setParams({ tab: "week" });
-    else {
-      if (weekly) setParams({});
-      switchTab(index);
-    }
+    else switchTab(index);
   }
 
   return (
@@ -122,61 +136,110 @@ function Periods({
   const blocked = tasks.find((t) => t.id.length === 7 && !t.days.some(usable));
   async function run() {
     if (blocked) {
-      msg(period(blocked.id) + "没有可用的每日 AI 整理稿，请先生成或更新。");
+      msg(
+        t(
+          periodText(blocked.id) + "没有可用的每日 AI 整理稿，请先生成或更新。",
+          "No usable daily AI drafts for " +
+            periodText(blocked.id) +
+            " yet. Create or update them first.",
+        ),
+      );
       return;
     }
 
-    const missing = tasks.slice(0, -1).filter((t) => !t.saved);
-
+    const missing = tasks.slice(0, -1).filter((x) => !x.saved);
     const note =
       (missing.length
-        ? "缺少 " +
-          missing.map((x) => period(x.id)).join("、") +
-          " 的总结，需先补生成。\n"
+        ? t(
+            "缺少 " +
+              missing.map((x) => periodText(x.id)).join("、") +
+              " 的总结，需先补生成。\n",
+            "Missing summaries for " +
+              missing.map((x) => periodText(x.id)).join(", ") +
+              ". Generate them first.\n",
+          )
         : "") +
       (tasks.length > 1
-        ? "将依次生成或更新 " +
-          tasks.map((t) => period(t.id)).join("、") +
-          "，共 " +
-          tasks.length +
-          " 次请求。\n"
-        : "");
-    if (
-      !confirm(
-        note +
-          (pendingDays.length
-            ? "月总结只发送 " +
+        ? t(
+            "将依次生成或更新 " +
+              tasks.map((x) => periodText(x.id)).join("、") +
+              "，共 " +
+              tasks.length +
+              " 次请求。\n",
+            "Will generate or update " +
+              tasks.map((x) => periodText(x.id)).join(", ") +
+              ", " +
+              tasks.length +
+              " requests in total.\n",
+          )
+        : "") +
+      (pendingDays.length
+        ? t(
+            "月总结只发送 " +
               (pendingDays.length - skipped.length) +
-              " 天的每日 AI 整理稿和日期。"
-            : "") +
-          (skipped.length
-            ? "将跳过 " + skipped.length + " 天缺失或过期的整理稿。"
-            : "") +
-          (tab > 0 ? "年总结只读取月总结。" : "") +
-          (tab === 2 ? "全部总结只读取年总结。" : "") +
-          t(
-            "不会发送日记原文。",
-            "Reviews use AI drafts and lower-level summaries.",
-          ) +
-          "\n确认使用 " +
+              " 天的每日 AI 整理稿和日期。",
+            "The monthly summary only sends " +
+              (pendingDays.length - skipped.length) +
+              " days of daily AI drafts and dates. ",
+          )
+        : "") +
+      (skipped.length
+        ? t(
+            "将跳过 " + skipped.length + " 天缺失或过期的整理稿。",
+            "Skipping " +
+              skipped.length +
+              " days with missing or outdated drafts. ",
+          )
+        : "") +
+      (tab > 0
+        ? t(
+            "年总结只读取月总结。",
+            "The annual summary reads monthly summaries. ",
+          )
+        : "") +
+      (tab === 2
+        ? t(
+            "全部总结只读取年总结。",
+            "The all-time summary reads annual summaries. ",
+          )
+        : "") +
+      t(
+        "不会发送日记原文。\n确认使用 " +
           endpoint(config.base) +
           " 生成" +
-          period(id) +
+          periodText(id) +
           "总结？",
-      )
-    )
-      return;
+        "Diary entries are never sent.\nGenerate the " +
+          periodText(id) +
+          " summary with " +
+          endpoint(config.base) +
+          "?",
+      );
+    if (!confirm(note)) return;
     lock(true);
     const c = new AbortController();
     controller.current = c;
     try {
-      for (const [i, t] of tasks.entries()) {
+      for (const [i, task] of tasks.entries()) {
         msg(
-          "正在生成" + period(t.id) + "总结 · " + (i + 1) + "/" + tasks.length,
+          t(
+            "正在生成" +
+              periodText(task.id) +
+              "总结 · " +
+              (i + 1) +
+              "/" +
+              tasks.length,
+            "Generating " +
+              periodText(task.id) +
+              " summary · " +
+              (i + 1) +
+              "/" +
+              tasks.length,
+          ),
         );
         const timer = setTimeout(() => c.abort("timeout"), 120000);
         try {
-          await generate(t, config, c.signal);
+          await generate(task, config, c.signal);
         } finally {
           clearTimeout(timer);
         }
@@ -205,8 +268,19 @@ function Periods({
       <button
         className="soft"
         onClick={() => {
-          if (confirm("已无日记，清除这份旧总结？"))
-            void db.reviews.delete(id).catch(() => msg("清除失败，请重试。"));
+          if (
+            confirm(
+              t(
+                "已无日记，清除这份旧总结？",
+                "There are no entries left. Remove this old summary?",
+              ),
+            )
+          )
+            void db.reviews
+              .delete(id)
+              .catch(() =>
+                msg(t("清除失败，请重试。", "Could not clear it. Try again.")),
+              );
         }}
       >
         {t(" 清除旧总结 ", " Clear old summary ")}
@@ -244,7 +318,7 @@ function Periods({
   const selectedDays = days.filter((p) => p.day.startsWith(month)).length;
   const yearSpan = [...new Set(days.map((p) => p.day.slice(0, 4)))];
   const generated = saved?.generatedAt
-    ? new Date(saved.generatedAt).toLocaleDateString("zh-CN", {
+    ? new Date(saved.generatedAt).toLocaleDateString(locale(), {
         month: "long",
         day: "numeric",
       })
@@ -254,7 +328,6 @@ function Periods({
       {tab !== 2 && (
         <div className="between period">
           <button
-            className="soft"
             disabled={busy}
             aria-label={
               tab ? t("上一年", "Previous year") : t("上个月", "Previous month")
@@ -285,13 +358,27 @@ function Periods({
             />
           </label>
           <button
-            className="soft"
             disabled={busy}
             aria-label={
               tab ? t("下一年", "Next year") : t("下个月", "Next month")
             }
             onClick={() => shift(1)}
           >
+            ›
+          </button>
+        </div>
+      )}
+      {tab === 2 && (
+        <div className="between period">
+          <button disabled aria-label={t("上一周期", "Previous period")}>
+            ‹
+          </button>
+          <strong>
+            {yearSpan.length
+              ? t(yearSpan[0] + " 年至今", "Since " + yearSpan[0])
+              : t("暂无记录", "No entries")}
+          </strong>
+          <button disabled aria-label={t("下一周期", "Next period")}>
             ›
           </button>
         </div>
@@ -365,8 +452,16 @@ function Periods({
           </div>
           <div className="between monthDetail">
             <div>
-              <strong>{Number(month.slice(5))}月</strong> · {selectedDays}{" "}
-              {t(" 天有记录 ", " days recorded ")}
+              <strong>
+                {t(
+                  Number(month.slice(5)) + "月",
+                  new Date(month + "-01").toLocaleDateString("en", {
+                    month: "long",
+                    timeZone: "UTC",
+                  }),
+                )}
+              </strong>{" "}
+              · {selectedDays} {t(" 天有记录 ", " days recorded ")}
             </div>
             <button
               disabled={busy}
@@ -392,7 +487,7 @@ function Periods({
               {yearSpan.length > 1 ? "–" + yearSpan.at(-1) : ""}
               {saved && node.stale ? t(" · 有新日记", " · New entries") : ""}
               {generated &&
-                (node.stale ? "，" : " · ") +
+                (node.stale ? t("，", ", ") : " · ") +
                   t("上次生成于 ", "Last generated on ") +
                   generated}
             </p>
@@ -423,7 +518,7 @@ function Periods({
             >
               {p.day}
               <span>
-                {p.summary.trim() ? t("更新", "Update") : "生成"}
+                {p.summary.trim() ? t("更新", "Update") : t("生成", "Create")}
                 {t(" 整理稿 › ", " daily draft › ")}
               </span>
             </Link>
@@ -509,7 +604,7 @@ function Periods({
               }}
             >
               {linesOf(part("人生阶段")).find((line) => line.includes(c.id)) ??
-                c.id + "年"}
+                t(c.id + "年", c.id)}
               <span>›</span>
             </button>
           ))}
@@ -626,7 +721,7 @@ function Distribution({ days, month }: { days: Page[]; month: string }) {
       </div>
       <div className="ticks">
         {[1, 11, 21, last].map((d) => (
-          <span key={d}>{d}日</span>
+          <span key={d}>{t(d + "日", String(d))}</span>
         ))}
       </div>
       <div className="desktop">

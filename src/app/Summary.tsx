@@ -1,4 +1,4 @@
-import { t } from "./language";
+import { t, locale } from "./language";
 import { useGrowingTextarea } from "./useGrowingTextarea";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -39,7 +39,7 @@ export function Summary({
       });
       setConnection(
         t("连接成功 · ", "Connected · ") +
-          new Date().toLocaleTimeString("zh-CN"),
+          new Date().toLocaleTimeString(locale()),
       );
       set(result);
       msg(
@@ -117,7 +117,10 @@ export function Summary({
             </p>
           ) : saveFailed ? (
             <p role="alert">
-              总结保存失败，内容仍在输入框中。请检查存储空间或其他页面的修改。
+              {t(
+                "总结保存失败，内容仍在输入框中。请检查存储空间或其他页面的修改。",
+                "The summary was not saved. Your text is still in the box. Check storage space or changes in other tabs.",
+              )}
             </p>
           ) : text !== data.summary ? (
             <p role="status">

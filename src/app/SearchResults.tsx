@@ -64,13 +64,24 @@ export function SearchResults({ query }: { query: string }) {
                 to={"/today?day=" + hit.day}
               >
                 <b>{highlight(hit.day)}</b>
-                <small>{hit.source}</small>
+                <small>
+                  {hit.source === "日期"
+                    ? t("日期", "Date")
+                    : hit.source === "原文"
+                      ? t("原文", "Entry")
+                      : hit.source === "草稿"
+                        ? t("草稿", "Draft")
+                        : t("AI 总结", "AI summary")}
+                </small>
                 {hit.snippet && <p>{highlight(hit.snippet)}</p>}
               </Link>
             ))}
             {limit < hits.length && (
               <button onClick={() => more(limit + 30)}>
-                显示更多（还有 {hits.length - limit} 条）
+                {t(
+                  `显示更多（还有 ${hits.length - limit} 条）`,
+                  `Show more (${hits.length - limit} remaining)`,
+                )}
               </button>
             )}
           </>

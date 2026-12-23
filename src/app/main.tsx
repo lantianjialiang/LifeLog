@@ -28,6 +28,26 @@ function App() {
   const [lang, chooseLanguage] = useState(language);
   useEffect(() => setLanguage(lang), [lang]);
   useEffect(() => {
+    const menus = () =>
+      document.querySelectorAll<HTMLDetailsElement>("details.more[open]");
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      menus().forEach((menu) => {
+        if (!target || !menu.contains(target)) menu.removeAttribute("open");
+      });
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape")
+        menus().forEach((m) => m.removeAttribute("open"));
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
+  useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const resize = () =>

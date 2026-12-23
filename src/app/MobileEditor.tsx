@@ -95,13 +95,16 @@ export function MobileEditor({
     if (!value.trim()) {
       msg(
         current.current
-          ? "原文未删除，请从右上角更多菜单删除"
+          ? t(
+              "原文未删除，请从右上角更多菜单删除",
+              "Entry not deleted. Use the ⋯ menu to delete it.",
+            )
           : t("内容会自动保存", "Autosaves"),
       );
       return;
     }
     if (new TextEncoder().encode(value).length > 409600) {
-      msg("超过 400 KiB，未保存");
+      msg(t("超过 400 KiB，未保存", "Over 400 KiB, not saved"));
       return;
     }
     msg(t("正在保存…", "Saving…"));
@@ -115,7 +118,14 @@ export function MobileEditor({
             await write(withBody(data, value));
           if (!pending.current) msg(t("已自动保存", "Saved"));
         })
-        .catch(() => msg("保存失败，请复制原文并检查空间或其他标签页。"));
+        .catch(() =>
+          msg(
+            t(
+              "保存失败，请复制原文并检查空间或其他标签页。",
+              "Save failed. Copy your entry and check storage or other tabs.",
+            ),
+          ),
+        );
     };
     pending.current = flush;
     setTimeout(flush, 500);
@@ -174,7 +184,14 @@ export function MobileEditor({
             await write({ ...data, summary: value, stale: false });
           if (!pending.current) tell(t("已自动保存", "Saved"));
         })
-        .catch(() => tell("保存失败，请复制内容后重试。"));
+        .catch(() =>
+          tell(
+            t(
+              "保存失败，请复制内容后重试。",
+              "Save failed. Copy your text and try again.",
+            ),
+          ),
+        );
     };
     pending.current = flush;
     setTimeout(flush, 500);
@@ -214,7 +231,14 @@ export function MobileEditor({
             (mode === "write" && !!text.trim() && text !== bodyOf(base))
           }
           onClick={() => {
-            if (confirm("将当天日记移至最近删除？30 天内可以恢复。"))
+            if (
+              confirm(
+                t(
+                  "将当天日记移至最近删除？30 天内可以恢复。",
+                  "Move this day's entry to Recently Deleted? You can restore it within 30 days.",
+                ),
+              )
+            )
               void discard(base)
                 .then(() => {
                   current.current = undefined;
@@ -226,7 +250,12 @@ export function MobileEditor({
                   if (fromCalendar) void navigate(back, { replace: true });
                 })
                 .catch(() =>
-                  (mode === "write" ? msg : tell)("删除失败，请刷新重试。"),
+                  (mode === "write" ? msg : tell)(
+                    t(
+                      "删除失败，请刷新重试。",
+                      "Delete failed. Refresh and try again.",
+                    ),
+                  ),
                 );
           }}
         >

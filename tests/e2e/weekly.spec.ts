@@ -1,5 +1,20 @@
 import { test, expect } from "@playwright/test";
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+test("weekly editor previews diary inline and returns without leaving", async ({
+  page,
+}) => {
+  await page.goto("/#/today?day=2026-12-23");
+  await page.getByLabel("日记原文").fill("本周某天原文");
+  await expect(page.getByText(/已自动保存/)).toBeVisible();
+  await page.goto("/#/review?tab=week&week=2026-12-21&mode=write");
+  await page.getByRole("button", { name: "本周日记" }).click();
+  await page.getByRole("button", { name: /12月23日/ }).click();
+  await expect(page.locator(".weekDayView")).toContainText("本周某天原文");
+  await expect(page).toHaveURL(/mode=write/);
+  await page.getByRole("button", { name: "返回周记" }).click();
+  await expect(page.locator(".weekDayView")).toHaveCount(0);
+  await expect(page.getByLabel("周记正文")).toBeVisible();
+});
 test("weekly journal previews AI, autosaves and changes UI language", async ({
   page,
 }) => {
@@ -51,6 +66,7 @@ test("weekly journal previews AI, autosaves and changes UI language", async ({
   expect(JSON.stringify(requests[1])).not.toContain("仅保存在原文");
   await page.getByRole("button", { name: "追加到周记" }).click();
   await page.getByRole("button", { name: "‹ 回顾" }).click();
+  await expect(page.locator(".weekExcerpt")).toContainText("周记起稿");
   await page.reload();
   await expect(page.locator(".weekExcerpt")).toContainText("周记起稿");
   await page.getByRole("link", { name: "设置" }).click();
@@ -68,6 +84,12 @@ test("weekly journal previews AI, autosaves and changes UI language", async ({
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Export backup" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Data and backups" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Recently Deleted", { exact: true }),
   ).toBeVisible();
   await page.reload();
   await expect(

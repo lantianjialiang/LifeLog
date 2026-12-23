@@ -21,6 +21,7 @@ const cloudSettings = z.strictObject({
       }
     }),
   model: z.string().trim().min(1),
+  weekPrompt: z.string().optional(),
   monthPrompt: z.string().optional(),
   yearPrompt: z.string().optional(),
   allPrompt: z.string().optional(),
@@ -154,6 +155,7 @@ export async function pack(
           base: cloud.base,
           model: cloud.model,
           prompt: cloud.prompt,
+          weekPrompt: cloud.weekPrompt,
           monthPrompt: cloud.monthPrompt,
           yearPrompt: cloud.yearPrompt,
           allPrompt: cloud.allPrompt,

@@ -53,7 +53,8 @@ export function DayHeader({
             />
           </label>
           <p>
-            {day.slice(0, 4)}年<span className="mobile"> · {weekday(day)}</span>
+            {t(day.slice(0, 4) + "年", day.slice(0, 4))}
+            <span className="mobile"> · {weekday(day)}</span>
           </p>
         </div>
         <button

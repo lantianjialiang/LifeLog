@@ -73,6 +73,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await page.getByText("恢复", { exact: true }).click();
   await expect(page.getByText("暂无已删除的日记")).toBeVisible();
   await page.goto("/#/review");
+  await page.getByText("月", { exact: true }).click();
   await page.getByLabel("回顾月份").fill("2026-12");
   for (const tab of ["月", "年", "全部"]) {
     await page.getByText(tab, { exact: true }).click();
@@ -105,6 +106,10 @@ test("calendar opens the selected summary and returns to the same date", async (
   await page.getByRole("link", { name: "AI 总结", exact: true }).click();
   await expect(page.getByText(/尚未生成整理稿/)).toBeVisible();
   await page.getByLabel("更多").click();
+  await expect(page.locator("details.more[open]")).toHaveCount(1);
+  await page.locator("h2.dateTitle").click();
+  await expect(page.locator("details.more[open]")).toHaveCount(0);
+  await page.getByLabel("更多").click();
   await page.getByText("编辑整理稿").click();
   await page.getByLabel("AI 总结").fill("闰日整理稿");
   await page.getByRole("button", { name: "完成" }).click();
@@ -115,7 +120,7 @@ test("calendar opens the selected summary and returns to the same date", async (
   await expect(page.locator(".reading")).toHaveText("闰日整理稿");
   await page.getByText("‹ 返回").click();
   await page.getByRole("link", { name: "回顾", exact: true }).click();
-  for (const tab of ["月", "年", "全部"]) {
+  for (const tab of ["周", "月", "年", "全部"]) {
     await page.getByText(tab, { exact: true }).click();
     await expect(page.locator("main.review")).toHaveCSS(
       "background-color",
@@ -137,6 +142,11 @@ test("full-width mobile reviews show real counts, streaks and distribution", asy
     await expect(page.getByText(/已自动保存/)).toBeVisible();
   }
   await page.goto("/#/review");
+  await expect(
+    page.getByRole("button", { name: "周", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("本周还没写。")).toBeVisible();
+  await page.getByText("月", { exact: true }).click();
   await page.getByLabel("回顾月份").fill("2024-02");
   await expect(page.locator(".stats section b")).toHaveText([
     "3",
@@ -164,6 +174,14 @@ test("full-width mobile reviews show real counts, streaks and distribution", asy
     (await connect.boundingBox())?.x,
   );
   await expect(page.locator(".monthGrid .marked")).toHaveText("2月");
+  await page.getByText("全部", { exact: true }).click();
+  await expect(page.getByText("2024 年至今")).toBeVisible();
+  const prev = page.getByRole("button", { name: "上一周期" });
+  const next = page.getByRole("button", { name: "下一周期" });
+  await expect(prev).toBeDisabled();
+  await expect(next).toBeDisabled();
+  await expect(prev).toHaveCSS("background-color", "rgb(245, 246, 250)");
+  await page.getByText("年", { exact: true }).click();
   await page.getByText("查看月总结", { exact: false }).click();
   await page.getByLabel("2024-02-29").click();
   await expect(page.getByLabel("日记原文")).toHaveValue("闰日记录");

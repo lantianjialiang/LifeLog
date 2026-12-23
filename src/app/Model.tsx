@@ -1,4 +1,4 @@
-import { t } from "./language";
+import { t, locale } from "./language";
 import { seal, unseal } from "../infra/ai/credentials";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -7,6 +7,7 @@ import {
   defaultPrompt,
   dailyPrompt,
   previousMonthPrompt,
+  weekPrompt,
   monthPrompt,
   yearPrompt,
   allPrompt,
@@ -29,6 +30,7 @@ export let config: Config = {
   base: cloudBase,
   model: cloudBase ? (saved.model ?? "") : "",
   prompt: dailyPrompt(saved.prompt),
+  weekPrompt: saved.weekPrompt ?? weekPrompt,
   monthPrompt:
     saved.monthPrompt === previousMonthPrompt
       ? monthPrompt
@@ -43,7 +45,10 @@ export async function restoreKey() {
   try {
     config.key = await unseal(config.base, saved.secret);
   } catch {
-    tested = "无法读取已保存的 API Key，请重新输入并保存。";
+    tested = t(
+      "无法读取已保存的 API Key，请重新输入并保存。",
+      "Could not read the saved API key. Enter it again and save.",
+    );
   }
 }
 export function connection() {
@@ -72,6 +77,7 @@ export function restoreCloud(cloud: Omit<Config, "key">) {
   const { base, model } = cloud;
   const prompts = {
     prompt: dailyPrompt(cloud.prompt),
+    weekPrompt: cloud.weekPrompt ?? config.weekPrompt,
     monthPrompt:
       cloud.monthPrompt === previousMonthPrompt
         ? monthPrompt
@@ -134,7 +140,15 @@ export function Model() {
           t("请填写模型名称和提示词。", "Enter a model name and prompt."),
         );
       if (validateOnly) return next;
-      const { base, model, prompt, monthPrompt, yearPrompt, allPrompt } = next;
+      const {
+        base,
+        model,
+        prompt,
+        weekPrompt,
+        monthPrompt,
+        yearPrompt,
+        allPrompt,
+      } = next;
       lock(true);
       const currentConfig = config;
       const secret = next.key ? await seal(base, next.key) : undefined;
@@ -145,6 +159,7 @@ export function Model() {
           base,
           model,
           prompt,
+          weekPrompt,
           monthPrompt,
           yearPrompt,
           allPrompt,
@@ -167,10 +182,13 @@ export function Model() {
     } catch (e) {
       msg(
         e instanceof DOMException
-          ? "无法保存配置，请检查浏览器存储权限和可用空间。"
+          ? t(
+              "无法保存配置，请检查浏览器存储权限和可用空间。",
+              "Could not save the configuration. Check browser storage permissions and free space.",
+            )
           : e instanceof Error
             ? e.message
-            : "无法保存设置。",
+            : t("无法保存设置。", "Could not save the settings."),
       );
     } finally {
       if (!validateOnly) lock(false);
@@ -200,9 +218,19 @@ export function Model() {
           .filter((name: unknown) => typeof name === "string");
         if (!names.length) throw Error();
         list(names);
-        msg("请选择模型，再测试连接并保存。");
+        msg(
+          t(
+            "请选择模型，再测试连接并保存。",
+            "Choose a model, then test the connection and save.",
+          ),
+        );
       } catch {
-        msg("无法读取模型列表，请检查服务地址或手动输入模型名称。");
+        msg(
+          t(
+            "无法读取模型列表，请检查服务地址或手动输入模型名称。",
+            "Could not load the model list. Check the endpoint or type a model name manually.",
+          ),
+        );
       } finally {
         clearTimeout(timer);
         lock(false);
@@ -222,7 +250,7 @@ export function Model() {
       if (!c.signal.aborted && (await save())) {
         const label =
           t("连接成功 · ", "Connected · ") +
-          new Date().toLocaleTimeString("zh-CN");
+          new Date().toLocaleTimeString(locale());
         setConnection(label);
         msg(label);
       }
@@ -308,11 +336,14 @@ export function Model() {
           <button onClick={() => update({ prompt: defaultPrompt })}>
             {t(" 恢复默认提示词 ", " Reset default prompt ")}
           </button>
-          {(["monthPrompt", "yearPrompt", "allPrompt"] as const).map((k, i) => (
+          {(
+            ["weekPrompt", "monthPrompt", "yearPrompt", "allPrompt"] as const
+          ).map((k, i) => (
             <div key={k}>
               <label>
                 {
                   [
+                    t("周", "Weekly"),
                     t("月", "Monthly"),
                     t("年", "Annual"),
                     t("全部", "All-time"),
@@ -320,18 +351,24 @@ export function Model() {
                 }
                 {t(" 总结提示词 ", " summary prompt ")}
                 <textarea
-                  value={form[k] ?? { monthPrompt, yearPrompt, allPrompt }[k]}
+                  value={
+                    form[k] ??
+                    { weekPrompt, monthPrompt, yearPrompt, allPrompt }[k]
+                  }
                   onChange={(e) => update({ [k]: e.target.value })}
                 />
               </label>
               <button
                 onClick={() =>
-                  update({ [k]: { monthPrompt, yearPrompt, allPrompt }[k] })
+                  update({
+                    [k]: { weekPrompt, monthPrompt, yearPrompt, allPrompt }[k],
+                  })
                 }
               >
                 {t(" 恢复默认 ", " Reset default ")}
                 {
                   [
+                    t("周", "Weekly"),
                     t("月", "Monthly"),
                     t("年", "Annual"),
                     t("全部", "All-time"),

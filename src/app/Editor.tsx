@@ -54,7 +54,9 @@ export function Editor({
         <Link className="plain" to={"/calendar?day=" + day}>
           {t(" ‹ 返回日历 ", " ‹ Calendar ")}
         </Link>
-        <h2>{day} · AI 总结</h2>
+        <h2>
+          {day} · {t("AI 总结", "AI summary")}
+        </h2>
         <p>
           {t(
             " 这一天还没有已保存的原文。 ",
@@ -154,7 +156,14 @@ function Form({
                   : "",
             );
         })
-        .catch(() => msg("草稿保存失败，请复制内容并检查空间或其他标签页。"));
+        .catch(() =>
+          msg(
+            t(
+              "草稿保存失败，请复制内容并检查空间或其他标签页。",
+              "Draft save failed. Copy your text and check storage or other tabs.",
+            ),
+          ),
+        );
     };
   }
   useEffect(() => {
@@ -184,22 +193,50 @@ function Form({
       if (!summaryOnly) msg(t("本地已保存", "Saved locally"));
     } catch {
       if (summaryOnly) setSummaryError(true);
-      else msg("保存失败，请保留输入，检查空间或其他标签页的修改。");
+      else
+        msg(
+          t(
+            "保存失败，请保留输入，检查空间或其他标签页的修改。",
+            "Save failed. Keep your text and check storage or changes in other tabs.",
+          ),
+        );
     } finally {
       lock(false);
     }
   }
   function update() {
     if (new TextEncoder().encode(text).byteLength > 400 * 1024) {
-      msg("日记超过 400 KiB，请精简后保存。");
+      msg(
+        t(
+          "日记超过 400 KiB，请精简后保存。",
+          "The entry exceeds 400 KiB. Shorten it before saving.",
+        ),
+      );
       return;
     }
     void commit(withBody(data, text));
   }
-  const mood = /^心情：(开心|平静|疲惫|烦躁)\n/.exec(text);
+  const moods = [
+    ["开心", "Happy"],
+    ["平静", "Calm"],
+    ["疲惫", "Tired"],
+    ["烦躁", "Irritable"],
+  ] as const;
+  const mood =
+    /^(?:心情：|Mood: )(开心|平静|疲惫|烦躁|Happy|Calm|Tired|Irritable)\n/.exec(
+      text,
+    );
+  const active = moods.find(
+    ([zh, en]) => mood?.[1] === zh || mood?.[1] === en,
+  )?.[0];
   function selectMood(value: string) {
     const body = mood ? text.slice(mood[0].length) : text;
-    change(value === mood?.[1] ? body : "心情：" + value + "\n" + body);
+    const english = moods.find(([zh]) => zh === value)![1];
+    change(
+      value === active
+        ? body
+        : t("心情：", "Mood: ") + t(value, english) + "\n" + body,
+    );
   }
   const inactive = busy || dirty;
   return (
@@ -215,10 +252,24 @@ function Form({
                   className="danger"
                   disabled={inactive}
                   onClick={() => {
-                    if (confirm("移至最近删除？30 天内可恢复。"))
+                    if (
+                      confirm(
+                        t(
+                          "移至最近删除？30 天内可恢复。",
+                          "Move to Recently Deleted? You can restore it within 30 days.",
+                        ),
+                      )
+                    )
                       void discard(base)
                         .then(() => location.reload())
-                        .catch(() => msg("删除失败，请刷新重试。"));
+                        .catch(() =>
+                          msg(
+                            t(
+                              "删除失败，请刷新重试。",
+                              "Delete failed. Refresh and try again.",
+                            ),
+                          ),
+                        );
                   }}
                 >
                   {t(" 删除日记 ", " Delete entry ")}
@@ -227,14 +278,14 @@ function Form({
             </details>
           )}
           <div role="group" aria-label={t("心情", "Mood")} className="moods">
-            {["开心", "平静", "疲惫", "烦躁"].map((value) => (
+            {moods.map(([value, label]) => (
               <button
                 key={value}
                 disabled={busy}
-                aria-pressed={mood?.[1] === value}
+                aria-pressed={active === value}
                 onClick={() => selectMood(value)}
               >
-                {value}
+                {t(value, label)}
               </button>
             ))}
           </div>

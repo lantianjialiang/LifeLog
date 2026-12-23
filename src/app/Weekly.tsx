@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { z } from "zod";
-import { db, type Weekly as Note } from "../infra/db/local";
+import { db, bodyOf, type Weekly as Note } from "../infra/db/local";
 import { range, shiftDay, weekNumber } from "../domain/dates";
 import { usable } from "../features/review/reviews";
 import { endpoint, request, weekPrompt, failure } from "../infra/ai/local";
 import { dateName } from "./DayHeader";
 import { config } from "./Model";
 import { Stats } from "./Stats";
+import { Reading } from "./Reading";
 import { t } from "./language";
 
 export function Weekly({ today }: { today: string }) {
@@ -54,7 +55,9 @@ function Week({
   const [status, setStatus] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
   const [listing, list] = useState(false);
+  const [openDay, showDay] = useState<string | null>(null);
   const [busy, lock] = useState(false);
+  const editor = useRef<HTMLTextAreaElement>(null);
   const base = useRef(note);
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const queue = useRef(Promise.resolve(true));
@@ -129,11 +132,18 @@ function Week({
       );
       return;
     }
+    const skip =
+      pages.length > sources.length
+        ? t(
+            "缺失或过期的整理稿会跳过。",
+            " Missing or outdated drafts are skipped.",
+          )
+        : "";
     if (
       !confirm(
         t(
-          `将向 ${endpoint(config.base)} 发送 ${sources.length} 天的 AI 整理稿。${pages.length > sources.length ? "缺失或过期的整理稿会跳过。" : ""}起稿会先预览，继续吗？`,
-          `Send ${sources.length} daily AI drafts to ${endpoint(config.base)}? Missing or outdated drafts are skipped. Review the result before using it.`,
+          `将向 ${endpoint(config.base)} 发送 ${sources.length} 天的 AI 整理稿。${skip}起稿会先预览，继续吗？`,
+          `Send ${sources.length} daily AI drafts to ${endpoint(config.base)}?${skip} Review the result before using it.`,
         ),
       )
     )
@@ -148,7 +158,10 @@ function Week({
         await request(
           {
             ...config,
-            prompt: weekPrompt.replace("{起止日期}", start + " – " + end),
+            prompt: (config.weekPrompt || weekPrompt).replace(
+              "{起止日期}",
+              start + " – " + end,
+            ),
           },
           c.signal,
           {
@@ -219,17 +232,55 @@ function Week({
           {dates} · {status || t("自动保存", "Autosaves")}
         </p>
         {listing && (
-          <div>
+          <div className="weekDays">
             {pages.length ? (
-              pages.map((p) => (
-                <Link
-                  key={p.day}
-                  className="lineRow"
-                  to={"/today?day=" + p.day}
-                >
-                  {dateName(p.day)} ›
-                </Link>
-              ))
+              pages.map((p) => {
+                const expanded = openDay === p.day;
+                return (
+                  <div key={p.day} className="weekDay">
+                    <button
+                      className="lineRow"
+                      aria-expanded={expanded}
+                      onClick={() => showDay(expanded ? null : p.day)}
+                    >
+                      {dateName(p.day)}
+                      <span className="weekDayToggle">
+                        {expanded ? t("收起", "Hide") : t("查看", "View")}
+                        <i
+                          aria-hidden="true"
+                          className={expanded ? "open" : ""}
+                        >
+                          ›
+                        </i>
+                      </span>
+                    </button>
+                    {expanded && (
+                      <section className="weekDayView">
+                        <h3>{t("日记原文", "Entry")}</h3>
+                        <p className="original">{bodyOf(p)}</p>
+                        {p.summary.trim() && (
+                          <>
+                            <h3>{t("AI 整理稿", "AI draft")}</h3>
+                            <Reading text={p.summary} daily />
+                          </>
+                        )}
+                        <button
+                          className="soft"
+                          onClick={() => {
+                            showDay(null);
+                            list(false);
+                            editor.current?.scrollIntoView({
+                              block: "center",
+                            });
+                          }}
+                        >
+                          {t("返回周记", "Back to journal")}
+                        </button>
+                      </section>
+                    )}
+                  </div>
+                );
+              })
             ) : (
               <p>{t("本周暂无日记。", "No diary entries this week.")}</p>
             )}
@@ -260,6 +311,7 @@ function Week({
           </section>
         )}
         <textarea
+          ref={editor}
           aria-label={t("周记正文", "Weekly journal text")}
           value={value}
           onChange={(e) => change(e.target.value)}

@@ -37,6 +37,7 @@ test("switch weeks and show tags from real saved summaries", async ({
   await page.getByText("保存总结").click();
   await expect(page.getByText(/AI 总结已保存/)).toBeVisible();
   await page.getByRole("link", { name: "回顾" }).click();
+  await page.getByText("月", { exact: true }).click();
   await page.getByLabel("回顾月份").fill("2024-02");
   await expect(page.locator(".stats h2")).toContainText("1 天有记录");
   await expect(page.getByText("#阅读")).toBeVisible();
@@ -91,6 +92,7 @@ test("short home content stays at top and latest changes persist", async ({
 
 test("long counts remain readable on narrow screens", async ({ page }) => {
   await page.goto("/#/review");
+  await page.getByText("月", { exact: true }).click();
   const counts = page.locator(".wordStats b");
   await expect(counts).toBeVisible();
   await counts.evaluate((el) => {

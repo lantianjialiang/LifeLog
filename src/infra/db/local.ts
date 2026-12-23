@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import { z } from "zod";
+import { t } from "../../app/language";
 export const content = z.strictObject({
   day: z.iso.date(),
   entries: z.array(
@@ -127,7 +128,12 @@ async function guard(day: string, base: number, token?: string) {
     (old?.version ?? 0) !== base ||
     (await db.drafts.get(day))?.token !== token
   )
-    throw Error("另一个页面修改了此日期，请复制输入再刷新。");
+    throw Error(
+      t(
+        "另一个页面修改了此日期，请复制输入再刷新。",
+        "Another tab changed this date. Copy your text and refresh.",
+      ),
+    );
   return old;
 }
 export function draft(d: Draft, previous?: string) {
@@ -159,7 +165,7 @@ export function discard(page: Page) {
   return db.transaction("rw", [db.pages, db.trash, db.drafts], async () => {
     const day = page.day;
     const current = await guard(day, page.version);
-    if (!current) throw Error("日记不存在");
+    if (!current) throw Error(t("日记不存在", "The entry does not exist."));
     await db.trash.add({
       id: crypto.randomUUID(),
       page: current,
@@ -171,10 +177,16 @@ export function discard(page: Page) {
 export function recover(id: string) {
   return db.transaction("rw", [db.pages, db.trash, db.drafts], async () => {
     const item = await db.trash.get(id);
-    if (!item || item.expires <= Date.now()) throw Error("已过期");
+    if (!item || item.expires <= Date.now())
+      throw Error(t("已过期", "This deleted entry has expired."));
     const { page } = item;
     if ((await db.pages.get(page.day)) || (await db.drafts.get(page.day)))
-      throw Error("当天已有日记或草稿，请先处理以免覆盖。");
+      throw Error(
+        t(
+          "当天已有日记或草稿，请先处理以免覆盖。",
+          "This day already has an entry or draft. Resolve it first to avoid overwriting.",
+        ),
+      );
     await db.pages.add({
       ...page,
       version: page.version + 1,

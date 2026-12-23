@@ -1,4 +1,5 @@
 import { type Page } from "../infra/db/local";
+import { t } from "./language";
 export function sections(text: string) {
   return text
     .replace(/^```(?:markdown|md)?\s*$/gm, "")
@@ -45,7 +46,10 @@ export function themes(days: Page[]) {
   return [...counts]
     .filter(([, n]) => n >= 2)
     .sort((a, b) => b[1] - a[1])
-    .map(([tag, n]) => tag + " · " + n + " 天");
+    .map(
+      ([tag, n]) =>
+        tag + " · " + t(n + " 天", n + (n === 1 ? " day" : " days")),
+    );
 }
 export function Chips({ items }: { items: string[] }) {
   return (
@@ -71,7 +75,7 @@ export function Reading({
           daily && i === 0 && /\d{1,2}月|\d{4}[-/.]|日期/.test(title);
         return (
           <div key={i}>
-            {title && !hide && <h2>{tags ? "标签" : title}</h2>}
+            {title && !hide && <h2>{tags ? t("标签", "Tags") : title}</h2>}
             {tags ? (
               <Chips items={tagsOf(text)} />
             ) : (

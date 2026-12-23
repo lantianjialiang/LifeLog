@@ -1,4 +1,4 @@
-import { t } from "./language";
+import { t, language, locale } from "./language";
 import { build } from "../features/review/reviews";
 import { useEffect, useState } from "react";
 import {
@@ -21,18 +21,20 @@ export function useBackup(
   dates: Awaited<ReturnType<typeof backupDates>> | null | undefined,
 ) {
   const config = useConfig();
-  const [persistence, setPersistence] = useState("");
+  const [persistence, setPersistence] = useState<
+    "" | "unsupported" | "granted" | "denied" | "unknown"
+  >("");
   useEffect(() => {
     async function persist() {
       const storage = navigator.storage;
-      if (!storage?.persist) return "当前浏览器不支持申请持久化存储。";
+      if (!storage?.persist) return "unsupported" as const;
       if ((await storage.persisted?.()) || (await storage.persist()))
-        return "已启用持久化存储，仍请定期备份。";
-      return "浏览器未授予持久化存储，请定期备份。";
+        return "granted" as const;
+      return "denied" as const;
     }
     persist()
       .then(setPersistence)
-      .catch(() => setPersistence("无法确认持久化存储状态，请定期备份。"));
+      .catch(() => setPersistence("unknown"));
   }, []);
   const [now, tick] = useState(Date.now);
   const [busy, lock] = useState(false),
@@ -82,20 +84,38 @@ export function useBackup(
       );
       if (
         !confirm(
-          "导出 " +
-            days.length +
-            " 天的明文日记、" +
-            weeks.length +
-            " 篇周记和 " +
-            reviews.length +
-            " 份回顾总结。最近删除、未保存预览和 " +
-            drafts +
-            " 份草稿不包含在内。" +
-            (config.model
-              ? "包含云端模型名称、接口地址和提示词，不含 API Key。"
-              : "") +
-            (days.some((p) => p.stale) ? "部分总结对应旧原文。" : "") +
-            "请妥善保管，继续吗？",
+          t(
+            "导出 " +
+              days.length +
+              " 天的明文日记、" +
+              weeks.length +
+              " 篇周记和 " +
+              reviews.length +
+              " 份回顾总结。最近删除、未保存预览和 " +
+              drafts +
+              " 份草稿不包含在内。" +
+              (config.model
+                ? "包含云端模型名称、接口地址和提示词，不含 API Key。"
+                : "") +
+              (days.some((p) => p.stale) ? "部分总结对应旧原文。" : "") +
+              "请妥善保管，继续吗？",
+            "Export " +
+              days.length +
+              " days of plain-text diary entries, " +
+              weeks.length +
+              " weekly journals and " +
+              reviews.length +
+              " reviews. Recently Deleted, unsaved previews and " +
+              drafts +
+              " drafts are not included." +
+              (config.model
+                ? " Model name, endpoint and prompts are included; API keys are not."
+                : "") +
+              (days.some((p) => p.stale)
+                ? " Some summaries match an older version of the entry."
+                : "") +
+              " Keep the file safe. Continue?",
+          ),
         )
       )
         return;
@@ -133,7 +153,12 @@ export function useBackup(
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       ask(exported);
     } catch {
-      msg("导出失败，请检查存储空间。归档和解压内容各限 64 MiB。");
+      msg(
+        t(
+          "导出失败，请检查存储空间。归档和解压内容各限 64 MiB。",
+          "Export failed. Check storage space. Archive and unpacked content are each limited to 64 MiB.",
+        ),
+      );
     } finally {
       lock(false);
     }
@@ -170,7 +195,14 @@ export function useBackup(
     </div>
   ) : due ? (
     <div className="notice">
-      已有 {age} 天未确认备份，建议导出日记。{button}
+      {t(
+        "已有 " + age + " 天未确认备份，建议导出日记。",
+        "It has been " +
+          age +
+          (age === 1 ? " day" : " days") +
+          " since your last confirmed backup. Export your diary.",
+      )}
+      {button}
       <button
         onClick={() => {
           localStorage.setItem("backup-later", String(Date.now() + DAY));
@@ -195,15 +227,19 @@ function Compare({ title, data }: { title: string; data: Content }) {
   return (
     <details>
       <summary>
-        {title} · {data.entries.length} 条
+        {title} · {data.entries.length} {t("条", "entries")}
       </summary>
       {data.entries.map((e, i) => (
         <div key={i}>
-          <time>{new Date(e.at).toLocaleString()}</time>
+          <time>{new Date(e.at).toLocaleString(locale())}</time>
           <div className="prose">{e.text}</div>
         </div>
       ))}
-      {data.summary && <div className="prose">AI 总结 · {data.summary}</div>}
+      {data.summary && (
+        <div className="prose">
+          {t("AI 总结", "AI summary")} · {data.summary}
+        </div>
+      )}
     </details>
   );
 }
@@ -224,10 +260,18 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
       const { unpack } = await import("../infra/export/archive");
       const { records: entries, cloud, extras } = await unpack(file);
       preview({ ...(await inspectImport(entries, extras)), cloud });
-      msg("已校验 " + entries.length + " 天，尚未写入。");
+      msg(
+        t(
+          "已校验 " + entries.length + " 天，尚未写入。",
+          "Checked " + entries.length + " days. Nothing has been saved yet.",
+        ),
+      );
     } catch {
       msg(
-        "无法读取完整的 LifeLog ZIP，请检查格式、索引和大小（64 MiB 以内）。",
+        t(
+          "无法读取完整的 LifeLog ZIP，请检查格式、索引和大小（64 MiB 以内）。",
+          "Could not read a complete LifeLog ZIP. Check the format, index and size (up to 64 MiB).",
+        ),
       );
     } finally {
       lock(false);
@@ -246,28 +290,46 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
             "Cloud model configuration restored.",
           );
         } catch {
-          result = "云端模型配置保存失败，请检查浏览器存储空间。";
+          result = t(
+            "云端模型配置保存失败，请检查浏览器存储空间。",
+            "Could not save the cloud model settings. Check browser storage space.",
+          );
         }
       }
       preview(undefined);
+      const skipped =
+        p.fresh.length + p.conflicts.length + p.drafts.length + p.identical - n;
       msg(
-        "已导入 " +
-          n +
-          " 天，跳过 " +
-          (p.fresh.length +
-            p.conflicts.length +
-            p.drafts.length +
-            p.identical -
-            n) +
-          " 天。已导入 " +
-          (p.extras?.weeks.length ?? 0) +
-          " 篇周记和 " +
-          (p.extras?.reviews.length ?? 0) +
-          " 份回顾总结。" +
-          result,
+        t(
+          "已导入 " +
+            n +
+            " 天，跳过 " +
+            skipped +
+            " 天。已导入 " +
+            (p.extras?.weeks.length ?? 0) +
+            " 篇周记和 " +
+            (p.extras?.reviews.length ?? 0) +
+            " 份回顾总结。" +
+            result,
+          "Imported " +
+            n +
+            " days and skipped " +
+            skipped +
+            " days. Imported " +
+            (p.extras?.weeks.length ?? 0) +
+            " weekly journals and " +
+            (p.extras?.reviews.length ?? 0) +
+            " reviews. " +
+            result,
+        ),
       );
     } catch {
-      msg("本地记录已变化或存储不足。未写入，请检查空间并重新选择文件。");
+      msg(
+        t(
+          "本地记录已变化或存储不足。未写入，请检查空间并重新选择文件。",
+          "Local records changed or storage is full. Nothing was saved. Check space and choose the file again.",
+        ),
+      );
       preview(undefined);
     } finally {
       lock(false);
@@ -282,11 +344,33 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
           " Your diary is stored in this browser. Back it up before clearing browser data. ",
         )}
       </p>
-      <p role="status">{backup.persistence}</p>
+      <p role="status">
+        {backup.persistence === "unsupported"
+          ? t(
+              "当前浏览器不支持申请持久化存储。",
+              "This browser cannot request persistent storage.",
+            )
+          : backup.persistence === "granted"
+            ? t(
+                "已启用持久化存储，仍请定期备份。",
+                "Persistent storage is enabled. Keep backing up regularly.",
+              )
+            : backup.persistence === "denied"
+              ? t(
+                  "浏览器未授予持久化存储，请定期备份。",
+                  "The browser did not grant persistent storage. Back up regularly.",
+                )
+              : backup.persistence === "unknown"
+                ? t(
+                    "无法确认持久化存储状态，请定期备份。",
+                    "Could not confirm persistent storage status. Back up regularly.",
+                  )
+                : ""}
+      </p>
       {backup.last > 0 && (
         <p>
           {t(" 最近确认备份 · ", " Last confirmed backup · ")}
-          {new Date(backup.last).toLocaleString()}
+          {new Date(backup.last).toLocaleString(locale())}
         </p>
       )}
       <p>
@@ -316,14 +400,37 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
       {plan && (
         <div className="plan">
           <p>
-            可新增 {plan.fresh.length} 天，重复 {plan.identical} 天，冲突{" "}
-            {plan.conflicts.length} 天。
+            {t(
+              "可新增 " +
+                plan.fresh.length +
+                " 天，重复 " +
+                plan.identical +
+                " 天，冲突 " +
+                plan.conflicts.length +
+                " 天。",
+              "Can add " +
+                plan.fresh.length +
+                " days, " +
+                plan.identical +
+                " identical, " +
+                plan.conflicts.length +
+                " conflicts.",
+            )}
           </p>
           {plan.extras && (
             <p>
-              可新增 {plan.extras.weeks.length} 篇周记和{" "}
-              {plan.extras.reviews.length}{" "}
-              份回顾总结。同周或同周期已有记录时保留本地。
+              {t(
+                "可新增 " +
+                  plan.extras.weeks.length +
+                  " 篇周记和 " +
+                  plan.extras.reviews.length +
+                  " 份回顾总结。同周或同周期已有记录时保留本地。",
+                "Can add " +
+                  plan.extras.weeks.length +
+                  " weekly journals and " +
+                  plan.extras.reviews.length +
+                  " reviews. Existing local records for the same week or period are kept.",
+              )}
             </p>
           )}
           {plan.cloud && (
@@ -341,6 +448,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
                 <div className="prose">
                   {[
                     plan.cloud.prompt,
+                    plan.cloud.weekPrompt,
                     plan.cloud.monthPrompt,
                     plan.cloud.yearPrompt,
                     plan.cloud.allPrompt,
@@ -350,10 +458,16 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
                 </div>
               </details>
               <p>
-                请核对服务地址。恢复将替换当前配置。
-                {current.base === plan.cloud.base && current.key
-                  ? "保留本机同一接口的密钥。"
-                  : "不会沿用其他接口的密钥，请按需重新输入 API Key。"}
+                {t(
+                  "请核对服务地址。恢复将替换当前配置。" +
+                    (current.base === plan.cloud.base && current.key
+                      ? "保留本机同一接口的密钥。"
+                      : "不会沿用其他接口的密钥，请按需重新输入 API Key。"),
+                  "Check the endpoint. Restoring replaces the current settings. " +
+                    (current.base === plan.cloud.base && current.key
+                      ? "The local key is kept because the endpoint matches."
+                      : "Keys from other endpoints are not reused. Re-enter an API key if needed."),
+                )}
               </p>
               <label className="restoreCloud">
                 <input
@@ -367,13 +481,19 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
           )}
           {!!plan.drafts.length && (
             <p>
-              这些日期有草稿，暂不写入。请先保存草稿再导入。
-              {plan.drafts.join("、")}
+              {t(
+                "这些日期有草稿，暂不写入。请先保存草稿再导入。",
+                "These days have drafts and are skipped for now. Save the drafts before importing.",
+              )}
+              {plan.drafts.join(language() === "en" ? ", " : "、")}
             </p>
           )}
           {!!plan.conflicts.length && (
             <p>
-              请逐日选择。合并会保留不同的记录和总结，按时间排列。采用备份会覆盖当天内容，导入后无法撤销。
+              {t(
+                "请逐日选择。合并会保留不同的记录和总结，按时间排列。采用备份会覆盖当天内容，导入后无法撤销。",
+                "Choose for each day. Merging keeps distinct entries and summaries in time order. Using the backup overwrites that day and cannot be undone.",
+              )}
             </p>
           )}
           {plan.conflicts.map(({ local, incoming }) => (

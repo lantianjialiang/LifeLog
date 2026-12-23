@@ -174,14 +174,39 @@
   flex-shrink: 0;
 }
 .period {
-  font-size: 17px;
+  font-size: clamp(14px, 4.4vw, 17px);
   font-weight: 700;
-  margin: 8px 0;
+  margin: 8px 0 10px;
 }
-.period button.soft {
+.period > button {
+  width: 40px;
+  min-width: 40px;
   padding: 0;
-  width: 34px;
+  flex: none;
   background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.period > button:enabled:hover {
+  background: var(--pale);
+  color: var(--blue);
+}
+.period > button:disabled {
+  background: var(--bg);
+  color: var(--muted);
+  border-color: var(--line);
+  opacity: 0.7;
+}
+.period strong {
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: inherit;
+  white-space: nowrap;
 }
 .recap .stats {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.92fr) minmax(0, 1fr);
@@ -191,16 +216,14 @@
 .byMonth .stats {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
 }
-.byAll .stats {
-  margin-top: 8px;
-}
 .recap .stats section {
   display: flex;
   justify-content: center;
   gap: 4px;
   padding: 10px;
-  background: var(--bg);
+  background: white;
   border-radius: 14px;
+  box-shadow: 0 2px 8px #1b2a4712;
   min-height: 80px;
   font-size: 12px;
   white-space: nowrap;
@@ -209,6 +232,9 @@
   margin: 0;
   font-size: 12px;
   line-height: 1.42;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
 }
 .recap .stats h2 b {
   margin-bottom: 4px;
@@ -309,11 +335,19 @@
   margin-top: 8px;
 }
 .recap :is(.monthDetail, .annualTitle) > :is(button, .btn) {
-  width: 116px;
+  width: auto;
+  min-width: 116px;
   flex: none;
+  white-space: nowrap;
   justify-content: flex-start;
   text-align: left;
   padding-inline: 12px;
+}
+.recap :is(.monthDetail, .annualTitle) {
+  flex-wrap: wrap;
+}
+.recap :is(.monthDetail, .annualTitle) > :first-child {
+  min-width: 0;
 }
 .monthDetail {
   color: var(--muted);
@@ -578,17 +612,56 @@
   flex-direction: column;
   gap: 10px;
 }
+.weeklyReview .period {
+  margin-bottom: 0;
+}
 .weeklyReview strong {
   padding: 0;
   text-align: center;
-  font-size: clamp(12px, 3.8vw, 17px);
-}
-.weeklyReview .stats section {
-  background: white;
+  font-size: inherit;
 }
 .weeklyReview .sheetActions,
 .weeklyPreview .sheetActions {
   padding-top: 0;
+}
+.weekDays {
+  border-top: 1px solid var(--line);
+}
+.weekDayToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.weekDayToggle i {
+  font-style: normal;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+.weekDayToggle i.open {
+  transform: rotate(-90deg);
+}
+.weekDayView {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.weekDayView h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.weekDayView .original {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.weekDayView .soft {
+  align-self: flex-start;
 }
 .weekExcerpt {
   display: -webkit-box;
@@ -627,12 +700,8 @@
   gap: 8px;
 }
 @media (max-width: 880px) {
-  main.review:has(.weekRecap),
   main.settings {
     background: var(--bg);
-  }
-  main.review:has(.weekRecap) .recap {
-    background: transparent;
   }
   .settingsGrid,
   .settingsGrid > .stack {

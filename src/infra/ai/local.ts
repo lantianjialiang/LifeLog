@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { t } from "../../app/language";
 export const legacyPrompt = `你是我的私人日记编辑助手。请将我提供的文字或手写日记整理成简洁的 Markdown 日记。
 
 整理要求：
@@ -115,7 +116,9 @@ export function endpoint(base: string) {
   try {
     url = new URL(base);
   } catch {
-    throw Error("请填写完整的 API Base URL。");
+    throw Error(
+      t("请填写完整的 API Base URL。", "Enter a complete API Base URL."),
+    );
   }
   const host = url.hostname.replace(/\.$/, "");
   const local =
@@ -132,13 +135,19 @@ export function endpoint(base: string) {
     local ||
     url.protocol !== "https:"
   )
-    throw Error("请填写云端服务的 HTTPS 地址。地址不得包含凭据、查询或片段。");
+    throw Error(
+      t(
+        "请填写云端服务的 HTTPS 地址。地址不得包含凭据、查询或片段。",
+        "Enter an HTTPS endpoint for the cloud service. It cannot contain credentials, a query or a fragment.",
+      ),
+    );
   return url.origin + url.pathname.replace(/\/+$/, "") + "/chat/completions";
 }
 export type Config = {
   base: string;
   model: string;
   prompt: string;
+  weekPrompt?: string;
   monthPrompt?: string;
   yearPrompt?: string;
   allPrompt?: string;
@@ -151,7 +160,12 @@ export async function request(
 ) {
   const { base, model, prompt, key } = config;
   if (!model.trim() || !prompt.trim() || (input && !input.entries.length))
-    throw Error("请填写模型、提示词并保存原文。");
+    throw Error(
+      t(
+        "请填写模型、提示词并保存原文。",
+        "Fill in the model and prompt, and save the entry first.",
+      ),
+    );
   const reply = await fetch(endpoint(base), {
     method: "POST",
     headers: {
@@ -185,10 +199,19 @@ export async function request(
       "HTTP " +
         reply.status +
         ([401, 403].includes(reply.status)
-          ? "，请检查 API Key 和权限。"
+          ? t(
+              "，请检查 API Key 和权限。",
+              ". Check the API key and permissions.",
+            )
           : reply.status === 429
-            ? "，请求过多，请稍后再试。"
-            : "，请检查模型名称和接口地址。"),
+            ? t(
+                "，请求过多，请稍后再试。",
+                ". Too many requests. Try again later.",
+              )
+            : t(
+                "，请检查模型名称和接口地址。",
+                ". Check the model name and endpoint.",
+              )),
     );
   const response = z
     .object({
@@ -203,15 +226,30 @@ export async function request(
     })
     .safeParse(await reply.json().catch(() => null));
   if (!response.success || signal.aborted)
-    throw Error("未收到有效的模型回复。");
+    throw Error(
+      t(
+        "未收到有效的模型回复。",
+        "No valid reply was received from the model.",
+      ),
+    );
   if (response.data.choices[0]!.finish_reason === "length")
-    throw Error("模型输出超长，未保存截断的结果。");
+    throw Error(
+      t(
+        "模型输出超长，未保存截断的结果。",
+        "The model output was too long. The truncated result was not saved.",
+      ),
+    );
   return response.data.choices[0]!.message.content;
 }
 export function failure(error: unknown, signal: AbortSignal) {
   if (signal.aborted)
-    return signal.reason === "timeout" ? "请求超时，请重试。" : "已取消";
+    return signal.reason === "timeout"
+      ? t("请求超时，请重试。", "The request timed out. Try again.")
+      : t("已取消", "Cancelled");
   return error instanceof Error && !(error instanceof TypeError)
     ? error.message
-    : "连接失败，请检查服务是否启动、网络和跨域许可。";
+    : t(
+        "连接失败，请检查服务是否启动、网络和跨域许可。",
+        "Connection failed. Check the service, network and CORS permissions.",
+      );
 }

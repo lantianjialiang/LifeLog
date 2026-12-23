@@ -1,7 +1,10 @@
 import { bodyOf, type Page } from "../infra/db/local";
-import { t } from "./language";
+import { t, language } from "./language";
 function compact(n: number) {
-  return n < 10000 ? String(n) : Number((n / 10000).toFixed(1)) + "万";
+  if (n < 10000) return String(n);
+  return language() === "en"
+    ? Number((n / 1000).toFixed(1)) + "k"
+    : Number((n / 10000).toFixed(1)) + "万";
 }
 export function Stats({ days, monthly }: { days: Page[]; monthly: boolean }) {
   let longest = 0,
@@ -36,8 +39,8 @@ export function Stats({ days, monthly }: { days: Page[]; monthly: boolean }) {
                 (a.length +
                   b.length +
                   2 +
-                  (a.includes("万") ? 1 : 0) +
-                  (b.includes("万") ? 1 : 0)) +
+                  (/[万k]$/.test(a) ? 1 : 0) +
+                  (/[万k]$/.test(b) ? 1 : 0)) +
               "cqi)",
           }}
         >
@@ -50,7 +53,7 @@ export function Stats({ days, monthly }: { days: Page[]; monthly: boolean }) {
         <b>{longest}</b>
         {monthly
           ? t("天连续", "days in a row")
-          : t("天最长连续", "days in longest streak")}
+          : t("天最长连续", "longest streak")}
       </section>
     </div>
   );
