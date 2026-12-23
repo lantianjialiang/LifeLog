@@ -4,7 +4,8 @@ import {
   type Config,
   endpoint,
   defaultPrompt,
-  legacyPrompt,
+  dailyPrompt,
+  previousMonthPrompt,
   monthPrompt,
   yearPrompt,
   allPrompt,
@@ -26,11 +27,11 @@ const cloudBase = savedCloudBase();
 export let config: Config = {
   base: cloudBase,
   model: cloudBase ? (saved.model ?? "") : "",
-  prompt:
-    saved.prompt === legacyPrompt
-      ? defaultPrompt
-      : (saved.prompt ?? defaultPrompt),
-  monthPrompt: saved.monthPrompt ?? monthPrompt,
+  prompt: dailyPrompt(saved.prompt),
+  monthPrompt:
+    saved.monthPrompt === previousMonthPrompt
+      ? monthPrompt
+      : (saved.monthPrompt ?? monthPrompt),
   yearPrompt: saved.yearPrompt ?? yearPrompt,
   allPrompt: saved.allPrompt ?? allPrompt,
   key: "",
@@ -67,8 +68,11 @@ export function restoreCloud(cloud: Omit<Config, "key">) {
   const same = current.base === cloud.base && config.base === cloud.base;
   const { base, model } = cloud;
   const prompts = {
-    prompt: cloud.prompt === legacyPrompt ? defaultPrompt : cloud.prompt,
-    monthPrompt: cloud.monthPrompt ?? config.monthPrompt,
+    prompt: dailyPrompt(cloud.prompt),
+    monthPrompt:
+      cloud.monthPrompt === previousMonthPrompt
+        ? monthPrompt
+        : (cloud.monthPrompt ?? config.monthPrompt),
     yearPrompt: cloud.yearPrompt ?? config.yearPrompt,
     allPrompt: cloud.allPrompt ?? config.allPrompt,
   };

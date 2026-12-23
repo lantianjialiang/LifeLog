@@ -431,12 +431,17 @@
 }
 .journalActions {
   display: flex;
+  gap: 12px;
+  flex-shrink: 0;
   align-items: center;
 }
 .journalActions .more summary {
-  min-width: 36px;
+  min-width: 44px;
 }
 @media (max-width: 350px) {
+  .journalActions {
+    gap: 8px;
+  }
   .journalActions .soft {
     padding: 0 8px;
   }
@@ -483,4 +488,12 @@
   .annualTitle h2 {
     font-size: 17px;
   }
+}
+
+.missingDays {
+  margin: 10px 0;
+}
+.missingDays summary {
+  color: var(--blue);
+  justify-content: space-between;
 }

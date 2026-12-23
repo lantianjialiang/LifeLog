@@ -16,6 +16,8 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
 
   const prompt = page.getByLabel("系统提示词");
   await expect(prompt).toHaveValue(/值得记住的瞬间/);
+  await expect(prompt).toHaveValue(/150～300 字/);
+  await expect(prompt).not.toHaveValue(/不压缩、不概括/);
   await prompt.fill("测试提示");
   await page.getByText("测试连接并保存").click();
   await expect(page.getByText(/连接成功/)).toBeVisible();
@@ -56,6 +58,9 @@ test("monthly review allows sparse days with approval, excludes adjacent months"
     await page.getByLabel("日记原文").fill("合成" + day);
     await page.getByText("保存日记").click();
     await expect(page.getByText("本地已保存")).toBeVisible();
+    await page.getByLabel("AI 总结").fill("整理稿" + day);
+    await page.getByText("保存总结").click();
+    await expect(page.getByText(/AI 总结已保存/)).toBeVisible();
     if (day.startsWith("2025-03")) {
       await page.getByRole("link", { name: "回顾" }).click();
       await page.getByLabel("回顾月份").fill("2025-03");
@@ -71,8 +76,9 @@ test("monthly review allows sparse days with approval, excludes adjacent months"
   await expect(page.getByText("测试月度回顾")).toBeVisible();
   expect(calls).toHaveLength(1);
   expect(calls[0]).not.toContain("2025-02-28");
+  expect(calls[0]).not.toContain("合成2025");
   for (const d of ["01", "02", "03"])
-    expect(calls[0]).toContain("合成2025-03-" + d);
+    expect(calls[0]).toContain("整理稿2025-03-" + d);
 });
 
 test.describe("mobile cloud configuration", () => {

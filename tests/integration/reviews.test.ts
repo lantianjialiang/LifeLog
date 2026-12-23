@@ -54,7 +54,7 @@ it("rebuilds only affected branches", () => {
         id: p.day.slice(0, 7),
         revision: p.day,
         text: "月",
-        source: JSON.stringify([[p.day, p.version, p.updated]]),
+        source: JSON.stringify(["daily", [p.day, p.version, p.updated]]),
       },
     ]),
   );

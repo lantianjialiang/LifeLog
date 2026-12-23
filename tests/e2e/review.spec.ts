@@ -41,11 +41,20 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   });
   await page.getByText("生成全部总结").click();
   await expect(page.getByText("健康")).toBeVisible();
-  expect(calls[1]).toContain("私密原文");
+  expect(calls[1]).toContain("整理正文");
+  expect(calls[1]).not.toContain("私密原文");
+  expect(calls[2]).not.toContain("整理正文");
   expect(calls[2]).toContain("月度记录");
   expect(calls[2]).not.toContain("私密原文");
   expect(calls[3]).toContain("年度记录");
   expect(calls[3]).not.toContain("月度记录");
+  expect(calls[3]).not.toContain("整理正文");
+  expect(calls[3]).not.toContain("私密原文");
+  expect(calls.slice(1).map((call) => Object.keys(JSON.parse(call)))).toEqual([
+    ["日期", "每日 AI 整理稿"],
+    ["日期", "月总结"],
+    ["日期", "年总结"],
+  ]);
   await page.reload();
   await page.getByText("全部", { exact: true }).click();
   await page.getByText(/新阶段/).click();
@@ -69,6 +78,8 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
     await page.getByText(tab, { exact: true }).click();
     await expect(page.getByRole("button", { name: /可更新/ })).toBeVisible();
   }
+  await page.getByRole("button", { name: /可更新/ }).click();
+  await expect(page.getByText(/没有可用的每日 AI 整理稿/)).toBeVisible();
   expect(calls).toHaveLength(4);
 });
 
@@ -79,6 +90,9 @@ test("calendar opens the selected summary and returns to the same date", async (
   await page.goto("/#/today?day=" + day);
   await page.getByLabel("日记原文").fill("闰日");
   await expect(page.getByText(/已自动保存/)).toBeVisible();
+  const ai = await page.getByRole("button", { name: "AI 总结" }).boundingBox();
+  const more = await page.getByLabel("更多").boundingBox();
+  expect(more!.x - ai!.x - ai!.width).toBe(12);
   await page.goto("/#/calendar");
   await expect(page.locator("main.calendar")).toHaveCSS(
     "background-color",

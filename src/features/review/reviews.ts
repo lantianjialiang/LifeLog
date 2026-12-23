@@ -1,4 +1,4 @@
-import { db, bodyOf, type Page, type Review } from "../../infra/db/local";
+import { db, type Page, type Review } from "../../infra/db/local";
 import {
   type Config,
   monthPrompt,
@@ -41,12 +41,15 @@ type Node = {
 function source(node: Omit<Node, "stale">) {
   return JSON.stringify(
     node.id.length === 7
-      ? node.days.map((p) => [p.day, p.version, p.updated])
+      ? ["daily", ...node.days.map((p) => [p.day, p.version, p.updated])]
       : node.children.map((n) => [n.id, n.saved?.revision]),
   );
 }
 export function plan(node: Node): Node[] {
   return [...node.children.filter((c) => c.stale).flatMap(plan), node];
+}
+export function usable(page: Page) {
+  return !page.stale && !!page.summary.trim();
 }
 export async function generate(
   node: Node,
@@ -61,13 +64,14 @@ export async function generate(
     : year
       ? (config.yearPrompt ?? yearPrompt).replaceAll("{年份}", id)
       : (config.allPrompt ?? allPrompt);
-  const entries = month
-    ? days.map((p) => JSON.stringify({ 日期: p.day, 原文: [bodyOf(p)] }))
-    : children.map((c) => period(c.id) + "\n" + c.saved!.text);
+  const entries = !month
+    ? children.map((c) => period(c.id) + "\n" + c.saved!.text)
+    : days.filter(usable).map((p) => p.day + "\n" + p.summary);
+  if (!entries.length) throw Error("请先生成或更新每日 AI 整理稿。");
   const text = await request({ ...config, prompt }, signal, {
     day: id,
     entries,
-    source: month ? "日记原文" : year ? "月总结" : "年总结",
+    source: month ? "每日 AI 整理稿" : year ? "月总结" : "年总结",
   });
   signal.throwIfAborted();
   const saved = {

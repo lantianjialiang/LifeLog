@@ -6,7 +6,13 @@ import { range } from "../domain/dates";
 import { dateName } from "./DayHeader";
 import { config } from "./Model";
 import { endpoint, failure } from "../infra/ai/local";
-import { build, period, plan, generate } from "../features/review/reviews";
+import {
+  build,
+  period,
+  plan,
+  generate,
+  usable,
+} from "../features/review/reviews";
 import { Reading, Chips, sections, linesOf, themes, tagsOf } from "./Reading";
 
 export function Month({ today }: { today: string }) {
@@ -44,10 +50,20 @@ export function Month({ today }: { today: string }) {
     if (d.getUTCFullYear() > 0 && d.getUTCFullYear() <= 9999)
       set(d.toISOString().slice(0, 7));
   }
+  const tasks = plan(node);
+  const pendingDays = tasks
+    .filter((t) => t.id.length === 7)
+    .flatMap((t) => t.days);
+  const skipped = pendingDays.filter((p) => !usable(p));
+  const blocked = tasks.find((t) => t.id.length === 7 && !t.days.some(usable));
   async function run() {
-    const tasks = plan(node);
+    if (blocked) {
+      msg(period(blocked.id) + "没有可用的每日 AI 整理稿，请先生成或更新。");
+      return;
+    }
+
     const missing = tasks.slice(0, -1).filter((t) => !t.saved);
-    const requestedMonths = tasks.filter((t) => t.id.length === 7);
+
     const note =
       (missing.length
         ? "缺少 " +
@@ -64,8 +80,17 @@ export function Month({ today }: { today: string }) {
     if (
       !confirm(
         note +
-          (requestedMonths.length ? "月总结将发送相应月份的日记原文。" : "") +
-          (tab ? "年总结只发送月总结，全部总结只发送年总结。" : "") +
+          (pendingDays.length
+            ? "月总结只发送 " +
+              (pendingDays.length - skipped.length) +
+              " 天的每日 AI 整理稿和日期。"
+            : "") +
+          (skipped.length
+            ? "将跳过 " + skipped.length + " 天缺失或过期的整理稿。"
+            : "") +
+          (tab > 0 ? "年总结只读取月总结。" : "") +
+          (tab === 2 ? "全部总结只读取年总结。" : "") +
+          "不会发送日记原文。" +
           "\n确认使用 " +
           endpoint(config.base) +
           " 生成" +
@@ -273,6 +298,21 @@ export function Month({ today }: { today: string }) {
             </Link>
           )}
         </div>
+      )}
+      {skipped.length > 0 && (
+        <details className="missingDays">
+          <summary>{skipped.length} 天的整理稿待生成或更新 ›</summary>
+          {skipped.map((p) => (
+            <Link
+              className="lineRow"
+              key={p.day}
+              to={"/today?day=" + p.day + "&summary=1"}
+            >
+              {p.day}
+              <span>{p.summary.trim() ? "更新" : "生成"}整理稿 ›</span>
+            </Link>
+          ))}
+        </details>
       )}
       {info && <p role="status">{info}</p>}
       {saved &&
