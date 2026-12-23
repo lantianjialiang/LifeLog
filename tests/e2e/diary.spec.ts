@@ -69,7 +69,7 @@ test("short home content stays at top and only three earlier versions remain", a
   await expect(input).toBeVisible();
   expect(
     await page
-      .locator(".dateHeader")
+      .locator(".journal")
       .evaluate(
         (el) =>
           el.getBoundingClientRect().top -
@@ -78,10 +78,12 @@ test("short home content stays at top and only three earlier versions remain", a
   ).toBeLessThan(24);
   for (let i = 1; i <= 5; i++) {
     await input.fill("版本" + i);
-    await page.getByText(i === 1 ? "保存日记" : "保存修改").click();
-    await expect(page.getByText("本地已保存")).toBeVisible();
+    await expect(page.getByText(/已自动保存/)).toBeVisible();
     await expect(input).toHaveValue("版本" + i);
   }
+  await page.getByText("AI 总结").click();
+  await page.getByLabel("更多").click();
+  await page.getByText("历史版本", { exact: true }).click();
   await page.getByText(/历史版本 · 3/).click();
   const picker = page.getByLabel("选择历史版本");
   await expect(picker.locator("option")).toHaveCount(3);

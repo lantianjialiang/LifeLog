@@ -21,6 +21,9 @@ const cloudSettings = z.strictObject({
       }
     }),
   model: z.string().trim().min(1),
+  monthPrompt: z.string().optional(),
+  yearPrompt: z.string().optional(),
+  allPrompt: z.string().optional(),
   prompt: z.string().refine((text) => !!text.trim()),
 });
 export type CloudSettings = z.infer<typeof cloudSettings>;
@@ -115,6 +118,9 @@ export async function pack(records: Content[], cloud?: CloudSettings) {
           base: cloud.base,
           model: cloud.model,
           prompt: cloud.prompt,
+          monthPrompt: cloud.monthPrompt,
+          yearPrompt: cloud.yearPrompt,
+          allPrompt: cloud.allPrompt,
         },
       }),
     ),

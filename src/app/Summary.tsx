@@ -130,8 +130,8 @@ export function AICard({
   return (
     <section>
       <AIHead description={description} />
-      <Link className="btn soft" to={config.model ? to : "/settings"}>
-        {config.model ? "查看日记" : "连接 AI 模型"}
+      <Link className="btn soft" to={to}>
+        AI 总结
       </Link>
     </section>
   );

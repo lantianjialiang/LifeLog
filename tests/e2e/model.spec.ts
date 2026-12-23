@@ -34,7 +34,7 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
   await expect(page.getByLabel("API Key")).toHaveValue("synthetic-only");
   await expect(page.getByLabel("模型名称")).toHaveValue("synthetic");
 });
-test("monthly review requires three days and approval, excludes adjacent months", async ({
+test("monthly review allows sparse days with approval, excludes adjacent months", async ({
   page,
 }) => {
   const calls: string[] = [];
@@ -60,7 +60,7 @@ test("monthly review requires three days and approval, excludes adjacent months"
       await page.getByRole("link", { name: "回顾" }).click();
       await page.getByLabel("回顾月份").fill("2025-03");
       if (day !== "2025-03-03")
-        await expect(page.getByText("生成本月总结")).toBeDisabled();
+        await expect(page.getByText("生成本月总结")).toBeEnabled();
     }
   }
   page.once("dialog", (d) => void d.dismiss());
@@ -97,8 +97,7 @@ test.describe("mobile cloud configuration", () => {
     });
     await page.goto("/");
     await page.getByLabel("日记原文").fill("用来测试的日记");
-    await page.getByText("保存日记").tap();
-    await expect(page.getByText("本地已保存")).toBeVisible();
+    await expect(page.getByText(/已自动保存/)).toBeVisible();
     await page.getByLabel("日记原文").tap();
     for (const name of ["日历", "回顾", "今日", "设置"]) {
       const link = page.getByRole("link", { name, exact: true });
@@ -119,11 +118,9 @@ test.describe("mobile cloud configuration", () => {
     await page.close();
     const reopened = await context.newPage();
     await reopened.goto("/");
-    await expect(reopened.getByLabel("AI 总结")).toBeEditable();
-    await reopened.getByText("生成每日摘要").scrollIntoViewIfNeeded();
-    await reopened.getByText("生成每日摘要").tap();
-    await expect.poll(() => auth.length).toBe(2);
-    await expect(reopened.getByLabel("AI 总结")).toHaveValue("测试成功");
+    await reopened.getByText("AI 总结").tap();
+    await expect(reopened.locator(".reading")).toHaveText("测试成功");
+    await reopened.getByText("‹ 返回").tap();
     expect(auth).toEqual(["Bearer synthetic-only", "Bearer synthetic-only"]);
     await reopened.getByRole("link", { name: "设置" }).tap();
     await reopened.getByText(/高级设置/).tap();

@@ -4,6 +4,10 @@ import {
   type Config,
   endpoint,
   defaultPrompt,
+  legacyPrompt,
+  monthPrompt,
+  yearPrompt,
+  allPrompt,
   request,
   failure,
 } from "../infra/ai/local";
@@ -22,7 +26,13 @@ const cloudBase = savedCloudBase();
 export let config: Config = {
   base: cloudBase,
   model: cloudBase ? (saved.model ?? "") : "",
-  prompt: saved.prompt ?? defaultPrompt,
+  prompt:
+    saved.prompt === legacyPrompt
+      ? defaultPrompt
+      : (saved.prompt ?? defaultPrompt),
+  monthPrompt: saved.monthPrompt ?? monthPrompt,
+  yearPrompt: saved.yearPrompt ?? yearPrompt,
+  allPrompt: saved.allPrompt ?? allPrompt,
   key: "",
 };
 let tested = "";
@@ -55,18 +65,24 @@ export function restoreCloud(cloud: Omit<Config, "key">) {
   endpoint(cloud.base);
   const current = JSON.parse(localStorage.getItem(storage) ?? "{}");
   const same = current.base === cloud.base && config.base === cloud.base;
-  const { base, model, prompt } = cloud;
+  const { base, model } = cloud;
+  const prompts = {
+    prompt: cloud.prompt === legacyPrompt ? defaultPrompt : cloud.prompt,
+    monthPrompt: cloud.monthPrompt ?? config.monthPrompt,
+    yearPrompt: cloud.yearPrompt ?? config.yearPrompt,
+    allPrompt: cloud.allPrompt ?? config.allPrompt,
+  };
   localStorage.setItem(
     storage,
     JSON.stringify({
       base,
       model,
-      prompt,
+      ...prompts,
       remote: true,
       secret: same ? current.secret : undefined,
     }),
   );
-  config = { base, model, prompt, key: same ? config.key : "" };
+  config = { base, model, ...prompts, key: same ? config.key : "" };
   setConnection("");
 }
 export function useConnection() {
@@ -109,14 +125,23 @@ export function Model() {
       if (!next.model || !next.prompt.trim())
         throw Error("请填写模型名称和提示词。");
       if (validateOnly) return next;
-      const { base, model, prompt } = next;
+      const { base, model, prompt, monthPrompt, yearPrompt, allPrompt } = next;
       lock(true);
       const currentConfig = config;
       const secret = next.key ? await seal(base, next.key) : undefined;
       if (currentConfig !== config) return;
       localStorage.setItem(
         storage,
-        JSON.stringify({ base, model, prompt, remote: true, secret }),
+        JSON.stringify({
+          base,
+          model,
+          prompt,
+          monthPrompt,
+          yearPrompt,
+          allPrompt,
+          remote: true,
+          secret,
+        }),
       );
       if (
         next.base !== config.base ||
@@ -251,7 +276,7 @@ export function Model() {
             />
           </label>
           <label>
-            每日摘要 · 系统提示词
+            日记整理 · 系统提示词
             <textarea
               aria-label="系统提示词"
               value={form.prompt}
@@ -261,6 +286,24 @@ export function Model() {
           <button onClick={() => update({ prompt: defaultPrompt })}>
             恢复默认提示词
           </button>
+          {(["monthPrompt", "yearPrompt", "allPrompt"] as const).map((k, i) => (
+            <div key={k}>
+              <label>
+                {["月", "年", "全部"][i]}总结提示词
+                <textarea
+                  value={form[k] ?? { monthPrompt, yearPrompt, allPrompt }[k]}
+                  onChange={(e) => update({ [k]: e.target.value })}
+                />
+              </label>
+              <button
+                onClick={() =>
+                  update({ [k]: { monthPrompt, yearPrompt, allPrompt }[k] })
+                }
+              >
+                恢复默认{["月", "年", "全部"][i]}总结提示词
+              </button>
+            </div>
+          ))}
         </details>
         <p>
           测试只发「请只回复 OK」，可能产生少量费用。

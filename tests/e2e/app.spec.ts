@@ -20,15 +20,20 @@ for (const width of [390, 1280])
   test("selected days and prompts " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
-    const selected = page.locator(".seven [aria-pressed=true]");
-    await expect(selected).toHaveCSS("background-color", "rgb(47, 85, 151)");
-    await expect(page.locator(".composer h2")).toHaveText("今天过得怎么样？");
-    await expect(page.locator(".topics")).toHaveCount(0);
-    await page.getByText("开心", { exact: true }).click();
-    await page.getByText("平静", { exact: true }).click();
-    await expect(page.getByLabel("日记原文")).toHaveValue("心情：平静\n");
-    await page.getByText("平静", { exact: true }).click();
-    await expect(page.getByLabel("日记原文")).toHaveValue("");
+    if (width === 390) {
+      await expect(page.getByText("AI 总结")).toBeVisible();
+      await expect(page.getByLabel("日记原文")).toBeEditable();
+    } else {
+      const selected = page.locator(".seven [aria-pressed=true]");
+      await expect(selected).toHaveCSS("background-color", "rgb(47, 85, 151)");
+      await expect(page.locator(".composer h2")).toHaveText("今天过得怎么样？");
+      await expect(page.locator(".topics")).toHaveCount(0);
+      await page.getByText("开心", { exact: true }).click();
+      await page.getByText("平静", { exact: true }).click();
+      await expect(page.getByLabel("日记原文")).toHaveValue("心情：平静\n");
+      await page.getByText("平静", { exact: true }).click();
+      await expect(page.getByLabel("日记原文")).toHaveValue("");
+    }
     await page.getByRole("link", { name: "日历" }).click();
     await expect(page.locator(".dates [aria-pressed=true]")).toHaveCSS(
       "background-color",
@@ -49,14 +54,14 @@ test.describe("mobile tab activation", () => {
     await page.goto("/");
     const diary = page.getByLabel("日记原文");
     await diary.fill("简短的日记");
-    expect(await diary.evaluate((el) => el.clientHeight)).toBeLessThan(240);
+    expect(await diary.evaluate((el) => el.clientHeight)).toBeGreaterThan(480);
     await diary.fill("比较长的日记内容。".repeat(80));
     expect(await diary.evaluate((el) => el.clientHeight)).toBeGreaterThan(320);
     expect(
       await diary.evaluate((el) => el.scrollHeight - el.clientHeight),
     ).toBeLessThanOrEqual(1);
     await diary.fill("短日记");
-    expect(await diary.evaluate((el) => el.clientHeight)).toBeLessThan(240);
+    expect(await diary.evaluate((el) => el.clientHeight)).toBeGreaterThan(480);
     await page.getByRole("link", { name: "设置" }).tap();
     const advanced = page.getByText(/高级设置/);
     await expect(page.getByLabel("API Key")).toBeHidden();
@@ -109,30 +114,23 @@ test.describe("mobile tab activation", () => {
     await page.goto("/");
     const diary = page.getByLabel("日记原文");
     await diary.fill("原文");
-    await page.getByText("保存日记").tap();
     const summary = page.getByLabel("AI 总结");
-    const content = "日记总结内容。".repeat(80);
-    await summary.fill(content);
-    await page.getByText("保存总结").tap();
-    await expect(page.getByText(/AI 总结已保存/)).toBeVisible();
-    await page.reload();
-    await expect(summary).toHaveValue(content);
-    await expect(summary).toBeEditable();
-    expect(
-      await summary.evaluate((el) => el.clientHeight),
-    ).toBeGreaterThanOrEqual(340);
-    expect(
-      await summary.evaluate((el) => el.scrollHeight - el.clientHeight),
-    ).toBeLessThanOrEqual(1);
-    await summary.fill("修改后的总结");
-    expect(await summary.evaluate((el) => el.clientHeight)).toBeLessThan(340);
-    await page.getByText("保存总结").tap();
-    await expect(page.getByText(/AI 总结已保存/)).toBeVisible();
-    await page.reload();
-    await expect(summary).toHaveValue("修改后的总结");
-    await expect(diary).toHaveValue("原文");
-    await diary.fill("尚未保存的修改");
-    await expect(summary).toBeDisabled();
+    for (const content of ["日记总结内容。".repeat(80), "修改后的总结"]) {
+      await page.getByText("AI 总结").tap();
+      await page.getByLabel("更多").tap();
+      await page.getByText("编辑整理稿").tap();
+      await summary.fill(content);
+      await page.getByText("保存整理稿").tap();
+      await expect(page.locator(".reading")).toHaveText(content);
+      await page.reload();
+      await expect(diary).toHaveValue("原文");
+    }
+    await diary.fill("新原文");
+    await page.getByText("AI 总结").tap();
+    await expect(page.getByText(/整理稿可更新/)).toBeVisible();
+    await expect(page.locator(".reading")).toHaveText("修改后的总结");
+    await page.getByText("原文", { exact: true }).tap();
+    await expect(page.locator(".prose")).toHaveText("新原文");
   });
 });
 test("persistence request and offline license", async ({ page }) => {
@@ -145,6 +143,7 @@ test("persistence request and offline license", async ({ page }) => {
     });
   });
   await page.goto("/#/settings");
+  await expect(page.locator(".copyright")).toHaveText("© 2026 lantianjialiang");
   await expect(page.getByText(/已启用持久化存储/)).toBeVisible();
   await page.getByText("开源许可").click();
   await expect(page.locator(".about details p")).toContainText("MIT License");

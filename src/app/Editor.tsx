@@ -1,3 +1,5 @@
+import { useSearchParams, Link } from "react-router-dom";
+import { MobileEditor } from "./MobileEditor";
 import { DiaryActions } from "./DiaryActions";
 import { useGrowingTextarea } from "./useGrowingTextarea";
 import { DayHeader } from "./DayHeader";
@@ -26,6 +28,15 @@ export function Editor({
   focus?: boolean;
 }) {
   const [day, set] = useState(z.iso.date().safeParse(initial).data ?? today);
+  const [mobile, resize] = useState(
+    () => matchMedia("(max-width:880px)").matches,
+  );
+  useEffect(() => {
+    const media = matchMedia("(max-width:880px)");
+    const change = () => resize(media.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
   const data = useLiveQuery(
     async () => ({
       page: await db.pages.get(day),
@@ -34,6 +45,32 @@ export function Editor({
     }),
     [day],
   );
+  const [params] = useSearchParams();
+  const summary = params.has("summary");
+  if (summary && data?.day === day && !data.page)
+    return (
+      <div className="journal sheet">
+        <Link className="plain" to={"/calendar?day=" + day}>
+          ‹ 返回日历
+        </Link>
+        <h2>{day} · AI 总结</h2>
+        <p>这一天还没有已保存的原文。</p>
+        <Link className="btn soft" to={"/today?day=" + day}>
+          写日记
+        </Link>
+      </div>
+    );
+  if (mobile || summary)
+    return data?.day === day ? (
+      <MobileEditor
+        key={day}
+        {...data}
+        today={today}
+        select={set}
+        fromCalendar={summary}
+        focus={focus && !summary}
+      />
+    ) : null;
   return (
     <>
       <DayHeader day={day} today={today} set={set} />

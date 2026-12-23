@@ -24,7 +24,21 @@ export type Draft = {
   index?: number;
   token: string;
 };
+export type Review = {
+  id: string;
+  text: string;
+  source: string;
+  revision: string;
+};
+export type Deleted = {
+  id: string;
+  page: Page;
+  history: Page[];
+  expires: number;
+};
 export const db = new Dexie("LifeLogLocal") as Dexie & {
+  reviews: Table<Review, string>;
+  trash: Table<Deleted, string>;
   pages: Table<Page, string>;
   history: Table<Page, [string, number]>;
   drafts: Table<Draft, string>;
@@ -83,6 +97,7 @@ db.version(4).upgrade(async (tx) => {
   }
 });
 
+db.version(5).stores({ reviews: "id", trash: "id,expires" });
 export const bodyOf = (p: Content) => p.entries[0]?.text ?? "";
 export function withBody(p: Content, text: string): Content {
   const at = p.entries[0]?.at ?? new Date().toISOString();
@@ -176,4 +191,48 @@ export function save(data: Content, base: number, token?: string) {
     await db.drafts.delete(p.day);
     return page;
   });
+}
+
+export function discard(page: Page) {
+  return db.transaction(
+    "rw",
+    [db.pages, db.history, db.trash, db.drafts],
+    async () => {
+      const day = page.day;
+      const current = await guard(day, page.version);
+      if (!current) throw Error("日记不存在");
+      const history = await db.history.where("day").equals(day).toArray();
+      await db.trash.add({
+        id: crypto.randomUUID(),
+        page: current,
+        history,
+        expires: Date.now() + 30 * 86400000,
+      });
+      await db.history.where("day").equals(day).delete();
+      await db.pages.delete(day);
+    },
+  );
+}
+export function recover(id: string) {
+  return db.transaction(
+    "rw",
+    [db.pages, db.history, db.trash, db.drafts],
+    async () => {
+      const item = await db.trash.get(id);
+      if (!item || item.expires <= Date.now()) throw Error("已过期");
+      const { page, history } = item;
+      if ((await db.pages.get(page.day)) || (await db.drafts.get(page.day)))
+        throw Error("当天已有日记或草稿，请先处理以免覆盖。");
+      await db.pages.add({
+        ...page,
+        version: page.version + 1,
+        updated: new Date().toISOString(),
+      });
+      await db.history.bulkAdd(history);
+      await db.trash.delete(id);
+    },
+  );
+}
+export function purge() {
+  return db.trash.where("expires").belowOrEqual(Date.now()).delete();
 }

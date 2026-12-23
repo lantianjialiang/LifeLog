@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { range } from "../domain/dates";
 import { SearchResults } from "./SearchResults";
 import { useLiveQuery } from "dexie-react-hooks";
 import { bodyOf, monthPages } from "../infra/db/local";
 import { dateName, weekday } from "./DayHeader";
 import { AICard } from "./Summary";
-import { config } from "./Model";
+import { z } from "zod";
 export function MonthPicker({
   month,
   set,
@@ -46,8 +46,10 @@ export function MonthPicker({
   );
 }
 export function Calendar({ today }: { today: string }) {
+  const [params] = useSearchParams();
+  const initial = z.iso.date().safeParse(params.get("day")).data ?? today;
   const [q, search] = useState(""),
-    [day, set] = useState(today);
+    [day, set] = useState(initial);
   const query = q.trim();
   const month = day.slice(0, 7),
     first = month + "-01";
@@ -142,16 +144,16 @@ export function Calendar({ today }: { today: string }) {
                 <Link className="btn primary" to={link}>
                   {raw ? "继续编辑" : "写日记"}
                 </Link>
-                <Link
-                  className="btn soft mobile"
-                  to={config.model ? link : "/settings"}
-                >
-                  {config.model ? "AI 今日总结" : "测试 AI 连接"}
+                <Link className="btn soft mobile" to={link + "&summary=1"}>
+                  AI 总结
                 </Link>
               </div>
             </section>
             <div className="desktop">
-              <AICard to={link} description={selected?.summary} />
+              <AICard
+                to={link + "&summary=1"}
+                description={selected?.summary}
+              />
             </div>
           </div>
         </div>

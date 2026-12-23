@@ -269,7 +269,16 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
               </p>
               <details>
                 <summary>查看系统提示词</summary>
-                <div className="prose">{plan.cloud.prompt}</div>
+                <div className="prose">
+                  {[
+                    plan.cloud.prompt,
+                    plan.cloud.monthPrompt,
+                    plan.cloud.yearPrompt,
+                    plan.cloud.allPrompt,
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n")}
+                </div>
               </details>
               <p>
                 请核对服务地址。恢复将替换当前配置。

@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import {
   bodyOf,
   db,
-  withBody,
+  discard,
   type Content,
   type Page,
 } from "../infra/db/local";
@@ -12,9 +12,11 @@ export function DiaryActions({
   page,
   disabled,
   commit,
+  mobile = false,
 }: {
   page: Page;
   disabled: boolean;
+  mobile?: boolean;
   commit: (value: Content) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
@@ -62,18 +64,23 @@ export function DiaryActions({
             </button>
           </article>
         )}
-        {bodyOf(page) && (
+      </details>
+      {!mobile && (
+        <details>
+          <summary aria-label="更多">⋯</summary>
           <button
             disabled={disabled}
             onClick={() => {
-              if (confirm("将当天日记移至历史记录？可以恢复。"))
-                void commit(withBody(page, ""));
+              if (confirm("移至最近删除？30 天内可恢复。"))
+                void discard(page)
+                  .then(() => location.reload())
+                  .catch(() => alert("删除失败，请刷新后重试。"));
             }}
           >
-            移除日记
+            删除日记
           </button>
-        )}
-      </details>
+        </details>
+      )}
     </div>
   );
 }

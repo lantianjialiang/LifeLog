@@ -141,7 +141,7 @@ export function About({ updates }: Props) {
           <p lang="en">{license}</p>
         </details>
       </section>
-      <p className="copyright">© 2026 @lantianjiliang</p>
+      <p className="copyright">© 2026 lantianjialiang</p>
     </>
   );
 }

@@ -18,6 +18,9 @@ import { Editor } from "./Editor";
 import { Calendar } from "./Calendar";
 import { Month } from "./Month";
 import "./style.css";
+import "./journal.css";
+import { Trash } from "./Trash";
+import { purge } from "../infra/db/local";
 function App() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
@@ -27,11 +30,15 @@ function App() {
   const title = useRef<HTMLHeadingElement>(null);
   const [today, setToday] = useState(() => stamp(new Date()).day);
   useEffect(() => {
+    const clean = () => void purge().catch(() => undefined);
+    clean();
+    const cleanup = setInterval(clean, 60000);
     const tick = () => setToday(stamp(new Date()).day);
     const t = setInterval(tick, 30000);
     window.addEventListener("pageshow", tick);
     return () => {
       clearInterval(t);
+      clearInterval(cleanup);
       window.removeEventListener("pageshow", tick);
     };
   }, []);
@@ -123,6 +130,7 @@ function App() {
             <div className="settingsGrid">
               <Model />
               <div className="stack">
+                <Trash />
                 <Backup backup={backup} />
                 <About updates={updates} />
               </div>
