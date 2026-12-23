@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, bodyOf, type Page } from "../infra/db/local";
-import { CalendarPanel } from "./Calendar";
+import { range } from "../domain/dates";
 import { dateName } from "./DayHeader";
 import { config } from "./Model";
 import { endpoint, failure } from "../infra/ai/local";
@@ -10,7 +10,6 @@ import { build, period, plan, generate } from "../features/review/reviews";
 import { Reading, Chips, sections, linesOf, themes, tagsOf } from "./Reading";
 
 export function Month({ today }: { today: string }) {
-  const navigate = useNavigate();
   const [month, set] = useState(today.slice(0, 7));
   const [tab, switchTab] = useState(0);
   const year = month.slice(0, 4),
@@ -41,8 +40,9 @@ export function Month({ today }: { today: string }) {
   const n = days.length;
   function shift(delta: number) {
     const d = new Date(month + "-01");
-    d.setUTCMonth(d.getUTCMonth() + delta * 12);
-    set(d.toISOString().slice(0, 7));
+    d.setUTCMonth(d.getUTCMonth() + delta * (tab ? 12 : 1));
+    if (d.getUTCFullYear() > 0 && d.getUTCFullYear() <= 9999)
+      set(d.toISOString().slice(0, 7));
   }
   async function run() {
     const tasks = plan(node);
@@ -123,16 +123,10 @@ export function Month({ today }: { today: string }) {
   ) : (
     <button
       aria-label={saved && node.stale ? title + "可更新" : undefined}
-      className={tab && saved && node.stale ? "primary" : "soft"}
+      className={tab ? "primary" : "soft"}
       onClick={() => void run()}
     >
-      {!saved
-        ? "生成" + title
-        : node.stale
-          ? tab
-            ? "更新"
-            : "总结可更新"
-          : "重新生成"}
+      {!saved ? "生成" + title : node.stale ? "更新" + title : "重新生成"}
     </button>
   );
   const first = part("本月一句话");
@@ -142,8 +136,16 @@ export function Month({ today }: { today: string }) {
     (_, i) => year + "-" + String(i + 1).padStart(2, "0"),
   );
   const recurring = tab === 2 ? themes(days) : [];
+  const selectedDays = days.filter((p) => p.day.startsWith(month)).length;
+  const yearSpan = [...new Set(days.map((p) => p.day.slice(0, 4)))];
+  const generated = saved?.generatedAt
+    ? new Date(saved.generatedAt).toLocaleDateString("zh-CN", {
+        month: "long",
+        day: "numeric",
+      })
+    : "";
   return (
-    <div className="recap" ref={top}>
+    <div className={"recap " + ["byMonth", "byYear", "byAll"][tab]} ref={top}>
       <div className="segments">
         {["月", "年", "全部"].map((name, i) => (
           <button
@@ -156,12 +158,12 @@ export function Month({ today }: { today: string }) {
           </button>
         ))}
       </div>
-      {tab === 1 && (
+      {tab !== 2 && (
         <div className="between period">
           <button
             className="soft"
             disabled={busy}
-            aria-label="上一年"
+            aria-label={tab ? "上一年" : "上个月"}
             onClick={() => shift(-1)}
           >
             ‹
@@ -181,73 +183,95 @@ export function Month({ today }: { today: string }) {
           <button
             className="soft"
             disabled={busy}
-            aria-label="下一年"
+            aria-label={tab ? "下一年" : "下个月"}
             onClick={() => shift(1)}
           >
             ›
           </button>
         </div>
       )}
+      <Stats days={days} monthly={!tab} />
       {!tab ? (
-        <>
-          <CalendarPanel
-            label="回顾月份"
-            busy={busy}
-            today={today}
-            day={today.startsWith(month) ? today : month + "-01"}
-            records={new Map(days.map((p) => [p.day, p]))}
-            changeMonth={set}
-            set={(d) => void navigate("/today?day=" + d)}
-          />
-          <MonthStats days={days} />
-          <p>记录 {n} 天 · 点日期看当天日记</p>
-          <div className="between">
-            <h2>本月总结</h2>
-            {action}
-          </div>
-        </>
+        <div className="monthly">
+          <h2>本月 AI 总结</h2>
+          {!saved && (
+            <>
+              <p>
+                {n < 3
+                  ? "建议记录满 3 天再总结，更容易看出反复出现的事和心情变化。"
+                  : "可以总结这个月反复出现的事和心情变化。"}
+              </p>
+              <div
+                className="progress"
+                role="progressbar"
+                aria-label="本月记录进度"
+                aria-valuenow={Math.min(3, n)}
+                aria-valuemax={3}
+              >
+                <div style={{ width: Math.min(100, (n / 3) * 100) + "%" }} />
+              </div>
+              <p>
+                已记录 {n}
+                {n < 3 ? " / 3" : ""} 天
+              </p>
+            </>
+          )}
+          {saved && node.stale && <p>日记有变化，总结可更新</p>}
+          {action}
+        </div>
       ) : tab === 1 ? (
         <>
           <div className="monthGrid">
             {months.map((m, i) => (
               <button
                 key={m}
-                className={cache.has(m) ? "marked" : ""}
                 disabled={busy}
-                onClick={() => {
-                  set(m);
-                  switchTab(0);
-                }}
+                aria-pressed={month === m}
+                className={
+                  days.some((p) => p.day.startsWith(m)) ? "marked" : ""
+                }
+                onClick={() => set(m)}
               >
                 {i + 1}月
               </button>
             ))}
           </div>
-          <p>
-            记录 {n} 天 · 已有 {months.filter((m) => cache.has(m)).length}{" "}
-            个月总结（浅蓝）
-          </p>
+          <div className="between monthDetail">
+            <div>
+              <strong>{Number(month.slice(5))}月</strong> · {selectedDays}{" "}
+              天有记录
+            </div>
+            <button
+              disabled={busy}
+              className="soft"
+              onClick={() => switchTab(0)}
+            >
+              查看月总结 ›
+            </button>
+          </div>
+          <div className="between annualTitle">
+            <h2>{year} 年总结</h2>
+            {action}
+          </div>
         </>
       ) : (
-        <p>
-          记录 {n} 天{" "}
-          {n > 0 &&
-            " · " +
-              days[0]!.day.slice(0, 4) +
-              "–" +
-              days[n - 1]!.day.slice(0, 4)}
-        </p>
-      )}
-      {tab > 0 && (!saved || node.stale || busy) && (
-        <div className="between updateBox">
-          {saved ? (n ? "记录有变化，总结可更新" : "已无记录") : title}
+        <div className="allAction">
+          {n > 0 && (
+            <p>
+              {yearSpan[0]}
+              {yearSpan.length > 1 ? "–" + yearSpan.at(-1) : ""}
+              {saved && node.stale ? " · 有新日记" : ""}
+              {generated &&
+                (node.stale ? "，" : " · ") + "上次生成于 " + generated}
+            </p>
+          )}
           {action}
+          {!n && (
+            <Link className="lineRow" to="/today">
+              写今天的日记<span>›</span>
+            </Link>
+          )}
         </div>
-      )}
-      {tab === 2 && !n && (
-        <Link className="lineRow" to="/today">
-          写今天的日记<span>›</span>
-        </Link>
       )}
       {info && <p role="status">{info}</p>}
       {saved &&
@@ -323,7 +347,7 @@ export function Month({ today }: { today: string }) {
               key={c.id}
               disabled={busy}
               onClick={() => {
-                set(c.id + "-01");
+                set(c.days.at(-1)!.day.slice(0, 7));
                 switchTab(1);
               }}
             >
@@ -356,7 +380,7 @@ export function Month({ today }: { today: string }) {
           )}
         </>
       )}
-      {saved && ((!tab && first) || (tab === 1 && part("年度关键词"))) && (
+      {saved && !tab && first && (
         <>
           <button className="lineRow" onClick={() => expand(!full)}>
             {full ? "收起" : "查看完整总结"}
@@ -367,10 +391,14 @@ export function Month({ today }: { today: string }) {
       )}
       {!tab && (
         <>
-          <div className="lineRow">
-            那年今日 · {dateName(today)}
-            <span>{!past.length && "暂无"}</span>
-          </div>
+          <Distribution month={month} days={days} />
+          <h2>那年今日</h2>
+          {!past.length && (
+            <p className="anniversary">
+              往年的 {dateName(today)}{" "}
+              还没有记录。今天写下的内容，明年会出现在这里。
+            </p>
+          )}
           {past.map((p) => (
             <Link key={p.day} className="lineRow" to={"/today?day=" + p.day}>
               {p.day} · {bodyOf(p).slice(0, 35)}
@@ -379,44 +407,112 @@ export function Month({ today }: { today: string }) {
           ))}
         </>
       )}
-      {tab > 0 && saved && !node.stale && !busy && (
+      {tab === 1 && saved && (
         <details className="more reviewMore">
           <summary aria-label="更多">⋯</summary>
-          <div>{action}</div>
+          <div>
+            <button
+              onClick={(e) => {
+                expand(!full);
+                e.currentTarget.closest("details")?.removeAttribute("open");
+              }}
+            >
+              {full ? "收起" : "查看完整总结"}
+            </button>
+          </div>
         </details>
       )}
+      {tab === 1 && full && saved && <Reading text={saved.text} />}
       {tab === 2 && n > 0 && (
-        <p className="footnote">点某一年查看年总结。全部总结只读取年总结。</p>
+        <p className="footnote">点某一年查看年总结。生成时不发送日记原文。</p>
       )}
     </div>
   );
 }
-function MonthStats({ days }: { days: Page[] }) {
+function compact(n: number) {
+  return n < 10000 ? String(n) : Number((n / 10000).toFixed(1)) + "万";
+}
+function Stats({ days, monthly }: { days: Page[]; monthly: boolean }) {
+  let longest = 0,
+    streak = 0,
+    last = 0,
+    original = 0,
+    summary = 0;
+  for (const page of days) {
+    const time = Date.parse(page.day);
+    streak = time - last === 86400000 ? streak + 1 : 1;
+    longest = Math.max(longest, streak);
+    last = time;
+    original += Array.from(bodyOf(page)).length;
+    summary += Array.from(page.summary).length;
+  }
+  const a = compact(original),
+    b = compact(summary);
   return (
-    <>
+    <div className="stats">
+      <section>
+        <h2>
+          <b>{days.length}</b> 天有记录
+        </h2>
+      </section>
+      <section className="wordStats">
+        <b
+          style={{
+            fontSize:
+              "min(24px," +
+              174 /
+                (a.length +
+                  b.length +
+                  2 +
+                  (a.includes("万") ? 1 : 0) +
+                  (b.includes("万") ? 1 : 0)) +
+              "cqi)",
+          }}
+        >
+          <span>{a}</span>
+          <span>+ {b}</span>
+        </b>
+        原文 + AI 字数
+      </section>
+      <section>
+        <b>{longest}</b>
+        {monthly ? "天连续" : "天最长连续"}
+      </section>
+    </div>
+  );
+}
+function Distribution({ days, month }: { days: Page[]; month: string }) {
+  const last = Number(range(month + "-01", "month").to.slice(-2));
+  const recorded = new Set(days.map((p) => Number(p.day.slice(-2))));
+  return (
+    <div className="distribution">
+      <h3>记录分布</h3>
+      <div className="bars">
+        {Array.from({ length: last }, (_, i) => {
+          const day = month + "-" + String(i + 1).padStart(2, "0");
+          return (
+            <Link
+              key={day}
+              aria-label={day}
+              title={dateName(day)}
+              className={recorded.has(i + 1) ? "filled" : ""}
+              to={"/today?day=" + day}
+            />
+          );
+        })}
+      </div>
+      <div className="ticks">
+        {[1, 11, 21, last].map((d) => (
+          <span key={d}>{d}日</span>
+        ))}
+      </div>
       <div className="desktop">
-        <div className="stats">
-          <section>
-            <h2>{days.length} 天有记录</h2>
-          </section>
-          <section className="wordStats">
-            <b>
-              <span>
-                {days.reduce((a, p) => a + Array.from(bodyOf(p)).length, 0)}
-              </span>
-              <span>
-                + {days.reduce((a, p) => a + Array.from(p.summary).length, 0)}
-              </span>
-            </b>
-            原文 + AI 字数
-          </section>
-        </div>
         {[
           ...new Set(days.flatMap((p) => (p.stale ? [] : tagsOf(p.summary)))),
         ].map((tag) => (
           <span key={tag}>#{tag} </span>
         ))}
       </div>
-    </>
+    </div>
   );
 }

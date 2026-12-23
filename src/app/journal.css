@@ -166,51 +166,179 @@
   border-radius: 20px;
   position: relative;
 }
+.recap {
+  display: flex;
+  flex-direction: column;
+}
+.recap > * {
+  flex-shrink: 0;
+}
 .period {
   font-size: 17px;
   font-weight: 700;
-  margin: 10px 0;
+  margin: 8px 0;
 }
 .period button.soft {
   padding: 0;
-  width: 33px;
+  width: 34px;
+  background: white;
 }
-.recap .calendarPanel {
-  padding: 0;
-  margin-top: 12px;
-  min-height: 0;
+.recap .stats {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.92fr) minmax(0, 1fr);
+  gap: 8px;
+  --stat-size: 28px;
+}
+.byMonth .stats {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+}
+.byAll .stats {
+  margin-top: 8px;
+}
+.recap .stats section {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px;
+  background: var(--bg);
+  border-radius: 14px;
+  min-height: 80px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.recap .stats h2 {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.42;
+}
+.recap .stats h2 b {
+  margin-bottom: 4px;
+}
+.recap .stats b {
+  font-size: clamp(21px, 7.2vw, 28px);
+}
+.recap .wordStats b {
+  min-width: 0;
+  line-height: 1.15;
+  row-gap: 2px;
+}
+.recap .soft,
+.recap .primary {
+  font-weight: 700;
+}
+.monthly,
+.distribution,
+.allAction {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.monthly,
+.distribution {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.monthly .soft {
+  align-self: stretch;
+}
+.monthly h2,
+.annualTitle h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.monthly .progress {
+  margin: 1px 0;
+}
+.distribution .bars {
+  display: flex;
+}
+.bars a {
+  flex: 1;
+  padding: 0 1px;
+}
+.bars a:before {
+  content: "";
+  display: block;
+  height: 36px;
+  border-radius: 4px;
+  background: var(--pale);
+}
+.bars a.filled:before,
+.bars a:hover:before {
+  background: var(--blue);
+}
+.ticks {
+  display: flex;
+  justify-content: space-between;
+}
+.recap .anniversary {
+  margin: 0;
 }
 .monthGrid {
   display: grid;
-  text-align: center;
-  color: var(--muted);
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
 }
 .monthGrid button {
-  display: grid;
-  place-items: center;
   font-size: 14px;
-  min-height: 36px;
-  border-radius: 10px;
+  position: relative;
+  color: var(--muted);
   padding: 0;
   border: 0;
 }
-.monthGrid button {
-  min-height: 40px;
-  background: var(--bg);
-}
 .monthGrid .marked {
-  background: var(--pale);
-  color: var(--blue);
+  color: var(--ink);
 }
-.recap > p {
-  margin: 10px 0;
+.monthGrid button[aria-pressed="true"] {
+  color: white;
+  background: var(--blue);
 }
-.updateBox {
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+.monthGrid .marked:after {
+  content: "";
+  position: absolute;
+  bottom: 5px;
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.monthDetail,
+.annualTitle {
+  margin-top: 8px;
+}
+.monthDetail {
+  color: var(--muted);
+  font-size: 13px;
+}
+.monthDetail strong {
+  padding: 0;
+  font-size: 16px;
+  color: var(--ink);
+}
+.byYear > .annualTitle + h2 {
+  margin-top: 10px;
+}
+.allAction {
+  gap: 7px;
+  margin-top: 8px;
+}
+.allAction button {
+  min-height: 48px;
+  font-size: 16px;
+}
+.recap .reading {
+  margin-top: 12px;
+}
+.recap .reading h2 {
+  margin-top: 4px;
+}
+.recap .reading p {
+  margin: 8px 0 0;
+}
+.recap .reading p:last-child {
+  margin-bottom: 0;
 }
 .reviewMore {
   position: absolute;
@@ -230,11 +358,56 @@
     padding-top: 12px;
     gap: 10px;
   }
-  .recap {
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
+  :root,
+  .layout {
+    background: white;
   }
+  main.calendar,
+  main.review,
+  main.settings {
+    background: white;
+    padding-top: 16px;
+    padding-bottom: 14px;
+  }
+  main.review {
+    gap: 8px;
+  }
+  .recap {
+    padding: 0;
+    border-radius: 0;
+    max-width: none;
+    flex-grow: 1;
+  }
+  .calendar .calendarPanel,
+  .calendar .searchResults,
+  .calendar .calDetail > section {
+    padding: 0;
+    border-radius: 0;
+  }
+  .calendar .calDetail > section {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+  .settingsGrid,
+  .settingsGrid > .stack {
+    gap: 0;
+  }
+  .settingsGrid section {
+    padding: 18px 0;
+    border-radius: 0;
+    border-top: 1px solid var(--line);
+  }
+  .settingsGrid .model {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .settingsGrid .copyright {
+    padding-top: 12px;
+  }
+  .reviewMore {
+    top: -49px;
+  }
+
   .recap .segments,
   .recap .between,
   .recap .lineRow {
@@ -286,4 +459,21 @@
 }
 .reviewMore summary {
   background: transparent;
+}
+@media (max-width: 360px) {
+  .recap .stats section {
+    padding: 8px 5px;
+    font-size: 11px;
+  }
+  .recap .stats h2 {
+    font-size: 11px;
+  }
+  .recap .between .soft,
+  .recap .between .primary {
+    padding: 0 9px;
+    font-size: 14px;
+  }
+  .annualTitle h2 {
+    font-size: 17px;
+  }
 }

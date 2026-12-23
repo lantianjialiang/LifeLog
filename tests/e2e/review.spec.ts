@@ -50,7 +50,8 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await page.getByText("全部", { exact: true }).click();
   await page.getByText(/新阶段/).click();
   await expect(page.getByText("年度关键词")).toBeVisible();
-  await page.getByText("12月", { exact: true }).click();
+  await page.getByRole("button", { name: "12月", exact: true }).click();
+  await page.getByText("查看月总结", { exact: false }).click();
   await expect(page.getByText("月度记录")).toBeVisible();
   await page.getByLabel("2026-12-22").click();
   await page.getByLabel("日记原文").fill("改过原文");
@@ -80,6 +81,12 @@ test("calendar opens the selected summary and returns to the same date", async (
   await page.getByLabel("日记原文").fill("闰日");
   await expect(page.getByText(/已自动保存/)).toBeVisible();
   await page.goto("/#/calendar");
+  await expect(page.locator("main.calendar")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+  await expect(page.locator(".dates")).toHaveCSS("width", "358px");
+  await expect(page.locator(".calDetail .actions")).toHaveCSS("width", "358px");
   await page.getByLabel("月份").fill("2024-02");
   await page.getByLabel(day).click();
   await page.getByRole("link", { name: "AI 总结", exact: true }).click();
@@ -99,7 +106,7 @@ test("calendar opens the selected summary and returns to the same date", async (
     await page.getByText(tab, { exact: true }).click();
     await expect(page.locator("main.review")).toHaveCSS(
       "background-color",
-      "rgba(0, 0, 0, 0)",
+      "rgb(255, 255, 255)",
     );
     await expect(page.locator(".recap")).toHaveCSS(
       "background-color",
@@ -108,24 +115,29 @@ test("calendar opens the selected summary and returns to the same date", async (
   }
 });
 
-test("review uses the same mobile calendar controls, dots and selected date", async ({
+test("full-width mobile reviews show real counts, streaks and distribution", async ({
   page,
 }) => {
-  await page.goto("/#/today?day=2024-02-29");
-  await page.getByLabel("日记原文").fill("闰日记录");
-  await expect(page.getByText(/已自动保存/)).toBeVisible();
-  await page.goto("/#/calendar");
-  await page.getByLabel("月份").fill("2024-02");
-  const dates = page.locator(".dates");
-  const picker = page.locator(".monthPick");
-  await expect(dates.locator(".has")).toHaveText(/29/);
-  const grid = await dates.screenshot();
-  const controls = await picker.screenshot();
+  for (const day of ["2024-02-01", "2024-02-28", "2024-02-29"]) {
+    await page.goto("/#/today?day=" + day);
+    await page.getByLabel("日记原文").fill("闰日记录");
+    await expect(page.getByText(/已自动保存/)).toBeVisible();
+  }
   await page.goto("/#/review");
   await page.getByLabel("回顾月份").fill("2024-02");
-  await expect(dates.locator(".has")).toHaveText(/29/);
-  expect((await dates.screenshot()).equals(grid)).toBe(true);
-  expect((await picker.screenshot()).equals(controls)).toBe(true);
+  await expect(page.locator(".stats section b")).toHaveText([
+    "3",
+    "12+ 0",
+    "2",
+  ]);
+  await expect(page.locator(".bars a")).toHaveCount(29);
+  await expect(page.locator(".bars .filled")).toHaveCount(3);
+  await expect(page.locator(".stats")).toHaveCSS("width", "358px");
+  await page.getByText("年", { exact: true }).click();
+  await expect(page.locator(".monthGrid .marked")).toHaveText("2月");
+  await page.getByText("查看月总结", { exact: false }).click();
   await page.getByLabel("2024-02-29").click();
   await expect(page.getByLabel("日记原文")).toHaveValue("闰日记录");
+  await page.goto("/#/settings");
+  await expect(page.getByLabel("模型名称")).toHaveCSS("width", "358px");
 });

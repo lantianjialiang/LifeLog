@@ -74,6 +74,7 @@ export async function generate(
     id,
     text,
     revision: crypto.randomUUID(),
+    generatedAt: Date.now(),
     source: source(node),
   };
   await db.reviews.put(saved);

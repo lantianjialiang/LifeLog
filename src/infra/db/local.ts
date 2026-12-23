@@ -28,6 +28,7 @@ export type Review = {
   text: string;
   source: string;
   revision: string;
+  generatedAt?: number;
 };
 export type Deleted = {
   id: string;
