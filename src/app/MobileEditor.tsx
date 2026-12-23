@@ -1,3 +1,4 @@
+import { t } from "./language";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -12,7 +13,8 @@ import {
 } from "../infra/db/local";
 import { request, failure } from "../infra/ai/local";
 import { config } from "./Model";
-import { dateName, weekday } from "./DayHeader";
+import { dateName, weekday, WeekDates } from "./DayHeader";
+import { shiftDay } from "../domain/dates";
 import { Reading } from "./Reading";
 import { useGrowingTextarea } from "./useGrowingTextarea";
 
@@ -40,7 +42,11 @@ export function MobileEditor({
     token = useRef(saved?.token);
   const [text, setText] = useState(saved?.text ?? bodyOf(page ?? blank(day)));
   const [info, msg] = useState(
-    saved ? "已恢复草稿" : page ? "已自动保存" : "内容会自动保存",
+    saved
+      ? t("已恢复草稿", "Draft restored")
+      : page
+        ? t("已自动保存", "Saved")
+        : t("内容会自动保存", "Autosaves"),
   );
   const [mode, view] = useState<"write" | "original" | "summary">(
     fromCalendar ? "summary" : "write",
@@ -90,7 +96,7 @@ export function MobileEditor({
       msg(
         current.current
           ? "原文未删除，请从右上角更多菜单删除"
-          : "内容会自动保存",
+          : t("内容会自动保存", "Autosaves"),
       );
       return;
     }
@@ -98,7 +104,7 @@ export function MobileEditor({
       msg("超过 400 KiB，未保存");
       return;
     }
-    msg("正在保存…");
+    msg(t("正在保存…", "Saving…"));
     const flush = () => {
       if (pending.current !== flush) return;
       pending.current = null;
@@ -107,7 +113,7 @@ export function MobileEditor({
           const data = current.current ?? blank(day);
           if (token.current || value !== bodyOf(data))
             await write(withBody(data, value));
-          if (!pending.current) msg("已自动保存");
+          if (!pending.current) msg(t("已自动保存", "Saved"));
         })
         .catch(() => msg("保存失败，请复制原文并检查空间或其他标签页。"));
     };
@@ -120,7 +126,7 @@ export function MobileEditor({
     await queue.current;
     if (text.trim() && text !== bodyOf(current.current ?? blank(day))) return;
     if (!current.current) {
-      msg("先写一点日记，再整理");
+      msg(t("先写一点日记，再整理", "Write an entry first"));
       return;
     }
     setText(bodyOf(current.current));
@@ -134,7 +140,7 @@ export function MobileEditor({
     ctrl.current = c;
     const timer = setTimeout(() => c.abort("timeout"), 90000);
     lock(true);
-    tell("正在整理日记…");
+    tell(t("正在整理日记…", "Creating AI draft…"));
     try {
       const summary = await request(config, c.signal, {
         day,
@@ -149,23 +155,38 @@ export function MobileEditor({
       lock(false);
     }
   }
-  async function commit(next: Content) {
-    lock(true);
-    try {
-      await write(next);
-      setText(bodyOf(next));
+  async function finishEditing() {
+    pending.current?.();
+    await queue.current;
+    if (editing === null || editing === (current.current?.summary ?? ""))
       edit(null);
-      tell("已保存");
-    } catch {
-      tell("保存失败，请检查存储空间或其他页面的修改。");
-    } finally {
-      lock(false);
-    }
+  }
+  function changeSummary(value: string) {
+    edit(value);
+    tell(t("正在保存…", "Saving…"));
+    const flush = () => {
+      if (pending.current !== flush) return;
+      pending.current = null;
+      queue.current = queue.current
+        .then(async () => {
+          const data = current.current;
+          if (data && value !== data.summary)
+            await write({ ...data, summary: value, stale: false });
+          if (!pending.current) tell(t("已自动保存", "Saved"));
+        })
+        .catch(() => tell("保存失败，请复制内容后重试。"));
+    };
+    pending.current = flush;
+    setTimeout(flush, 500);
+  }
+  function chooseDay(value: string) {
+    pending.current?.();
+    select(value);
   }
   const hasDraft = fromCalendar && !!saved;
   const menu = base && (
     <details className="more">
-      <summary aria-label="更多">⋯</summary>
+      <summary aria-label={t("更多", "More")}>⋯</summary>
       <div
         onClick={(e) =>
           e.currentTarget.closest("details")?.removeAttribute("open")
@@ -179,10 +200,11 @@ export function MobileEditor({
           }
           onClick={() => {
             view("summary");
+            tell("");
             edit(base.summary);
           }}
         >
-          编辑整理稿
+          {t(" 编辑整理稿 ", " Edit AI draft ")}
         </button>
         <button
           className="danger"
@@ -200,7 +222,7 @@ export function MobileEditor({
                   setText("");
                   view("write");
                   edit(null);
-                  msg("已移至最近删除");
+                  msg(t("已移至最近删除", "Moved to Recently Deleted"));
                   if (fromCalendar) void navigate(back, { replace: true });
                 })
                 .catch(() =>
@@ -208,7 +230,7 @@ export function MobileEditor({
                 );
           }}
         >
-          删除日记
+          {t(" 删除日记 ", " Delete entry ")}
         </button>
       </div>
     </details>
@@ -217,46 +239,73 @@ export function MobileEditor({
     return (
       <div ref={root} className="journal">
         <div className="between">
-          <label className="picker">
-            {dateName(day)} {weekday(day).replace("星期", "周")}{" "}
-            <small>▼</small>
-            <input
-              type="date"
-              aria-label="日记日期"
-              value={day}
-              onChange={(e) => {
-                if (/^\d{4}-\d\d-\d\d$/.test(e.target.value)) {
-                  pending.current?.();
-                  select(e.target.value);
-                }
-              }}
-            />
-          </label>
+          <h2 className="dateTitle">{dateName(day)}</h2>
           <div className="journalActions">
             <button
               className="soft"
               disabled={busy}
               onClick={() => void open()}
             >
-              AI 总结
+              {t(" AI 总结 ", " AI summary ")}
             </button>
             {menu}
           </div>
         </div>
+        <div className="mobileWeek">
+          <button
+            className="plain"
+            aria-label={t("上一周", "Previous week")}
+            onClick={() => chooseDay(shiftDay(day, -7))}
+          >
+            ‹
+          </button>
+          <WeekDates day={day} today={today} set={chooseDay} />
+          <button
+            className="plain"
+            aria-label={t("下一周", "Next week")}
+            onClick={() => chooseDay(shiftDay(day, 7))}
+          >
+            ›
+          </button>
+        </div>
         <p role="status">
           {day !== today && (
             <button className="backToday" onClick={() => select(today)}>
-              {day.slice(0, 4)} · 回今天
+              {day.slice(0, 4)}
+              {t(" · 回今天 ", " · Today ")}
             </button>
           )}
-          {info} · {Array.from(text).length} 字
+          {info} · {Array.from(text).length}
+          {t(" 字 ", " characters ")}
         </p>
         <textarea
-          aria-label="日记原文"
+          aria-label={t("日记原文", "Diary entry")}
           ref={input}
           value={text}
-          placeholder="写点什么都可以，一句话也算。"
+          placeholder={t(
+            "写点什么都可以，一句话也算。",
+            "Write anything, even a single sentence.",
+          )}
           onChange={(e) => change(e.target.value)}
+        />
+      </div>
+    );
+  if (editing !== null)
+    return (
+      <div className="journal sheet fullEditor">
+        <div className="between">
+          <h2>{t(" 编辑整理稿 ", " Edit AI draft ")}</h2>
+          <button className="primary" onClick={() => void finishEditing()}>
+            {t(" 完成 ", " Done ")}
+          </button>
+        </div>
+        <p role="status">
+          {status || t("修改自动保存", "Changes save automatically")}
+        </p>
+        <textarea
+          aria-label={t("AI 总结", "AI summary")}
+          value={editing}
+          onChange={(e) => changeSummary(e.target.value)}
         />
       </div>
     );
@@ -275,7 +324,7 @@ export function MobileEditor({
             edit(null);
           }}
         >
-          ‹ 返回
+          {t(" ‹ 返回 ", " ‹ Back ")}
         </button>
         {menu}
       </div>
@@ -288,7 +337,7 @@ export function MobileEditor({
               view(m);
             }}
           >
-            {i ? "整理稿" : "原文"}
+            {i ? t("整理稿", "AI draft") : t("原文", "Original")}
           </button>
         ))}
       </div>
@@ -297,7 +346,10 @@ export function MobileEditor({
       </h2>
       {hasDraft && (
         <Link className="btn soft" to={"/today?day=" + day}>
-          有未保存草稿，先查看原文
+          {t(
+            " 有未保存草稿，先查看原文 ",
+            " Review the unsaved diary draft first ",
+          )}
         </Link>
       )}
       {status && <p role="status">{status}</p>}
@@ -308,69 +360,68 @@ export function MobileEditor({
           {base.summary && (
             <p>
               {base.stale
-                ? "原文已修改 · 整理稿可更新"
-                : "AI 整理于 " +
+                ? t(
+                    "原文已修改 · 整理稿可更新",
+                    "Entry changed · Draft can be updated",
+                  )
+                : t("AI 整理于 ", "AI draft at ") +
                   new Date(base.updated).toLocaleTimeString("zh-CN", {
                     hour: "2-digit",
                     minute: "2-digit",
                   }) +
-                  " · 原文保持不变"}
+                  t(" · 原文保持不变", " · Original preserved")}
             </p>
           )}
-          {editing !== null ? (
-            <>
-              <textarea
-                aria-label="AI 总结"
-                value={editing}
-                onChange={(e) => edit(e.target.value)}
-              />
+          {!base.summary && !busy && (
+            <p>
+              {t(
+                " 尚未生成整理稿，原文已保存。 ",
+                " No AI draft yet. Your entry is saved. ",
+              )}
+            </p>
+          )}
+          <Reading daily text={base.summary} />
+          <div className="sheetActions">
+            {busy ? (
+              <button onClick={() => ctrl.current?.abort()}>
+                {t(" 取消生成 ", " Cancel generation ")}
+              </button>
+            ) : config.model ? (
               <button
-                disabled={busy || !editing.trim()}
+                className="soft"
+                disabled={hasDraft}
+                onClick={() => void generate(base)}
+              >
+                {base.summary
+                  ? t("重新生成", "Regenerate")
+                  : t("生成整理稿", "Generate AI draft")}
+              </button>
+            ) : (
+              <Link className="btn soft" to="/settings">
+                {t(" 连接 AI 模型 ", " Connect AI model ")}
+              </Link>
+            )}
+            {base.summary && (
+              <button
+                className="soft"
                 onClick={() =>
-                  void commit({ ...base, summary: editing, stale: false })
+                  void navigator.clipboard
+                    .writeText(base.summary)
+                    .then(() => tell(t("已复制", "Copied")))
+                    .catch(() =>
+                      tell(
+                        t(
+                          "复制失败，请手动复制",
+                          "Copy failed. Select the text to copy it.",
+                        ),
+                      ),
+                    )
                 }
               >
-                保存整理稿
+                {t(" 复制 ", " Copy ")}
               </button>
-            </>
-          ) : (
-            <>
-              {!base.summary && !busy && <p>尚未生成整理稿，原文已保存。</p>}
-              <Reading daily text={base.summary} />
-              <div className="sheetActions">
-                {busy ? (
-                  <button onClick={() => ctrl.current?.abort()}>
-                    取消生成
-                  </button>
-                ) : config.model ? (
-                  <button
-                    className="soft"
-                    disabled={hasDraft}
-                    onClick={() => void generate(base)}
-                  >
-                    {base.summary ? "重新生成" : "生成整理稿"}
-                  </button>
-                ) : (
-                  <Link className="btn soft" to="/settings">
-                    连接 AI 模型
-                  </Link>
-                )}
-                {base.summary && (
-                  <button
-                    className="soft"
-                    onClick={() =>
-                      void navigator.clipboard
-                        .writeText(base.summary)
-                        .then(() => tell("已复制"))
-                        .catch(() => tell("复制失败，请手动复制"))
-                    }
-                  >
-                    复制
-                  </button>
-                )}
-              </div>
-            </>
-          )}
+            )}
+          </div>
         </>
       )}
     </div>

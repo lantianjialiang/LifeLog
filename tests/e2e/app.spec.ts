@@ -120,7 +120,7 @@ test.describe("mobile tab activation", () => {
       await page.getByLabel("更多").tap();
       await page.getByText("编辑整理稿").tap();
       await summary.fill(content);
-      await page.getByText("保存整理稿").tap();
+      await page.getByRole("button", { name: "完成" }).tap();
       await expect(page.locator(".reading")).toHaveText(content);
       await page.reload();
       await expect(diary).toHaveValue("原文");

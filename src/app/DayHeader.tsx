@@ -1,11 +1,25 @@
+import { t } from "./language";
 import { range } from "../domain/dates";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../infra/db/local";
 export function dateName(day: string) {
-  return Number(day.slice(5, 7)) + "月" + Number(day.slice(-2)) + "日";
+  return t(
+    Number(day.slice(5, 7)) + "月" + Number(day.slice(-2)) + "日",
+    new Date(day).toLocaleDateString("en", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }),
+  );
 }
 export function weekday(day: string) {
-  return "星期" + "日一二三四五六"[new Date(day).getUTCDay()];
+  return t(
+    "星期" + "日一二三四五六"[new Date(day).getUTCDay()],
+    new Date(day).toLocaleDateString("en", {
+      weekday: "long",
+      timeZone: "UTC",
+    }),
+  );
 }
 function shift(day: string, delta: number) {
   const d = new Date(day);
@@ -21,16 +35,6 @@ export function DayHeader({
   set: (day: string) => void;
   today: string;
 }) {
-  const { from: start, to } = range(day, "week");
-  const recorded = useLiveQuery(
-    async () =>
-      new Set(
-        (await db.pages.where("day").between(start, to, true, true).toArray())
-          .filter((p) => p.entries.length)
-          .map((p) => p.day),
-      ),
-    [start, to],
-  );
   return (
     <>
       <div className="dateHeader">
@@ -39,7 +43,7 @@ export function DayHeader({
             {dateName(day)}
             <span className="desktop"> {weekday(day)}</span>
             <input
-              aria-label="日记日期"
+              aria-label={t("日记日期", "Diary date")}
               type="date"
               value={day}
               onChange={(e) => {
@@ -56,39 +60,69 @@ export function DayHeader({
           className={day === today ? "mobile" : ""}
           onClick={() => set(today)}
         >
-          回到今天
+          {t(" 回到今天 ", " Back to today ")}
         </button>
       </div>
       <section className="week">
         <div className="weekTop">
-          <h3>本周</h3>
-          <button aria-label="上一周" onClick={() => set(shift(day, -7))}>
+          <h3>{t(" 本周 ", " This week ")}</h3>
+          <button
+            aria-label={t("上一周", "Previous week")}
+            onClick={() => set(shift(day, -7))}
+          >
             ‹
           </button>
-          <button aria-label="下一周" onClick={() => set(shift(day, 7))}>
+          <button
+            aria-label={t("下一周", "Next week")}
+            onClick={() => set(shift(day, 7))}
+          >
             ›
           </button>
         </div>
-        <div className="seven">
-          {[..."一二三四五六日"].map((w, i) => {
-            const d = shift(start, i);
-            return (
-              <button
-                aria-label={d}
-                aria-pressed={day === d}
-                className={
-                  (recorded?.has(d) ? "has " : "") + (d > today ? "future" : "")
-                }
-                key={w}
-                onClick={() => set(d)}
-              >
-                <span>{w}</span>
-                {Number(d.slice(-2))}
-              </button>
-            );
-          })}
-        </div>
+        <WeekDates day={day} today={today} set={set} />
       </section>
     </>
+  );
+}
+
+export function WeekDates({
+  day,
+  today,
+  set,
+}: {
+  day: string;
+  today: string;
+  set: (day: string) => void;
+}) {
+  const { from: start, to } = range(day, "week");
+  const recorded = useLiveQuery(
+    async () =>
+      new Set(
+        (await db.pages.where("day").between(start, to, true, true).toArray())
+          .filter((p) => p.entries.length)
+          .map((p) => p.day),
+      ),
+    [start, to],
+  );
+  return (
+    <div className="seven">
+      {[..."一二三四五六日"].map((w, i) => {
+        const d = shift(start, i);
+        return (
+          <button
+            aria-label={d}
+            aria-pressed={day === d}
+            className={
+              (recorded?.has(d) ? "has " : "") + (d > today ? "future" : "")
+            }
+            key={w}
+            onClick={() => set(d)}
+          >
+            <span>{t(w, ["M", "T", "W", "T", "F", "S", "S"][i]!)}</span>
+            {Number(d.slice(-2))}
+          </button>
+        );
+      })}
+    </div>
   );
 }

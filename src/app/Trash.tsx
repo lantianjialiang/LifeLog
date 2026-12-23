@@ -1,3 +1,4 @@
+import { t } from "./language";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, bodyOf, recover } from "../infra/db/local";
 export function Trash() {
@@ -6,14 +7,21 @@ export function Trash() {
   );
   return (
     <section>
-      <h2>最近删除</h2>
-      <p>删除后保留 30 天，到期自动清除。</p>
+      <h2>{t(" 最近删除 ", " Recently Deleted ")}</h2>
+      <p>
+        {t(
+          " 删除后保留 30 天，到期自动清除。 ",
+          " Deleted entries are kept for 30 days. ",
+        )}
+      </p>
       {items?.length ? (
         items.map((item) => (
           <div className="lineRow" key={item.id}>
             <div>
-              {item.page.day} · 剩余{" "}
-              {Math.ceil((item.expires - Date.now()) / 86400000)} 天
+              {item.page.day}
+              {t(" · 剩余 ", " · Remaining ")}{" "}
+              {Math.ceil((item.expires - Date.now()) / 86400000)}
+              {t(" 天 ", " days ")}
               <p>{bodyOf(item.page).slice(0, 35)}</p>
             </div>
             <button
@@ -22,12 +30,12 @@ export function Trash() {
                 void recover(item.id).catch((e) => alert(e.message))
               }
             >
-              恢复
+              {t(" 恢复 ", " Restore ")}
             </button>
           </div>
         ))
       ) : (
-        <p>暂无已删除的日记</p>
+        <p>{t(" 暂无已删除的日记 ", " No deleted entries ")}</p>
       )}
     </section>
   );

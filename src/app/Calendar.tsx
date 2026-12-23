@@ -1,3 +1,4 @@
+import { t } from "./language";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { range } from "../domain/dates";
@@ -24,11 +25,21 @@ export function MonthPicker({
   }
   return (
     <div className="monthPick">
-      <button aria-label="上个月" onClick={() => step(-1)}>
+      <button
+        aria-label={t("上个月", "Previous month")}
+        onClick={() => step(-1)}
+      >
         ‹
       </button>
       <label className="picker">
-        {month.slice(0, 4)}年{Number(month.slice(-2))}月
+        {t(
+          month.slice(0, 4) + "年" + Number(month.slice(-2)) + "月",
+          new Date(month + "-01").toLocaleDateString("en", {
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          }),
+        )}
         <input
           aria-label={label}
           type="month"
@@ -39,7 +50,7 @@ export function MonthPicker({
           }}
         />
       </label>
-      <button aria-label="下个月" onClick={() => step(1)}>
+      <button aria-label={t("下个月", "Next month")} onClick={() => step(1)}>
         ›
       </button>
     </div>
@@ -64,8 +75,14 @@ export function Calendar({ today }: { today: string }) {
       <input
         className="search"
         type="search"
-        aria-label="搜索全部日记和总结"
-        placeholder="搜索全部日记和总结"
+        aria-label={t(
+          "搜索全部日记和总结",
+          "Search diary entries and summaries",
+        )}
+        placeholder={t(
+          "搜索全部日记和总结",
+          "Search diary entries and summaries",
+        )}
         value={q}
         onChange={(e) => search(e.target.value)}
       />
@@ -92,18 +109,21 @@ export function Calendar({ today }: { today: string }) {
                   <div className="prose desktop">{raw}</div>
                   <p>
                     <span className="mobile">{raw.slice(0, 50)} · </span>
-                    {Array.from(raw).length} 字
+                    {Array.from(raw).length}
+                    {t(" 字 ", " characters ")}
                   </p>
                 </>
               ) : (
-                <p>这一天还没有记录。</p>
+                <p>{t(" 这一天还没有记录。 ", " No entry for this date. ")}</p>
               )}
               <div className="actions">
                 <Link className="btn primary" to={link}>
-                  {raw ? "继续编辑" : "写日记"}
+                  {raw
+                    ? t("继续编辑", "Continue editing")
+                    : t("写日记", "Write entry")}
                 </Link>
                 <Link className="btn soft mobile" to={link + "&summary=1"}>
-                  AI 总结
+                  {t(" AI 总结 ", " AI summary ")}
                 </Link>
               </div>
             </section>
@@ -125,7 +145,7 @@ export function CalendarPanel({
   records,
   set,
   changeMonth,
-  label = "月份",
+  label = t("月份", "Month"),
   busy = false,
 }: {
   today: string;
@@ -146,12 +166,12 @@ export function CalendarPanel({
           className="desktop"
           onClick={() => changeMonth(today.slice(0, 7))}
         >
-          回到今天
+          {t(" 回到今天 ", " Back to today ")}
         </button>
       </div>
       <div className="dates">
-        {[..."一二三四五六日"].map((w) => (
-          <span key={w}>{w}</span>
+        {[..."一二三四五六日"].map((w, i) => (
+          <span key={w}>{t(w, ["M", "T", "W", "T", "F", "S", "S"][i]!)}</span>
         ))}
         {Array.from(
           { length: Number(range(first, "month").to.slice(-2)) },
@@ -176,7 +196,7 @@ export function CalendarPanel({
                 {i + 1}
                 {p && (
                   <small>
-                    {d === today ? "今天 · " : ""}
+                    {d === today ? t("今天 · ", "Today · ") : ""}
                     {(p.entries[0]?.text || p.summary).slice(0, 12)}
                   </small>
                 )}

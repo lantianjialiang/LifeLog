@@ -1,3 +1,4 @@
+import { t } from "./language";
 import { useSearchParams, Link } from "react-router-dom";
 import { MobileEditor } from "./MobileEditor";
 import { discard } from "../infra/db/local";
@@ -51,12 +52,17 @@ export function Editor({
     return (
       <div className="journal sheet">
         <Link className="plain" to={"/calendar?day=" + day}>
-          ‹ 返回日历
+          {t(" ‹ 返回日历 ", " ‹ Calendar ")}
         </Link>
         <h2>{day} · AI 总结</h2>
-        <p>这一天还没有已保存的原文。</p>
+        <p>
+          {t(
+            " 这一天还没有已保存的原文。 ",
+            " There is no saved diary entry for this date. ",
+          )}
+        </p>
         <Link className="btn soft" to={"/today?day=" + day}>
-          写日记
+          {t(" 写日记 ", " Write entry ")}
         </Link>
       </div>
     );
@@ -77,7 +83,7 @@ export function Editor({
       {data?.day === day ? (
         <Form key={day} {...data} focus={focus} />
       ) : (
-        <p>加载中…</p>
+        <p>{t(" 加载中… ", " Loading… ")}</p>
       )}
     </>
   );
@@ -99,7 +105,11 @@ function Form({
   const [text, setText] = useState(saved?.text ?? original);
   const dirty = text !== original;
   const [info, msg] = useState(
-    saved ? "已恢复草稿" : original ? "已载入当天日记" : "",
+    saved
+      ? t("已恢复草稿", "Draft restored")
+      : original
+        ? t("已载入当天日记", "Entry loaded")
+        : "",
   );
   const [summaryError, setSummaryError] = useState(false);
   const [busy, lock] = useState(false);
@@ -119,7 +129,7 @@ function Form({
   function change(value: string) {
     setText(value);
     const draftText = value === original ? "" : value;
-    msg("正在保存草稿…");
+    msg(t("正在保存草稿…", "Saving draft…"));
     pending.current = () => {
       pending.current = undefined;
       queue.current = queue.current
@@ -136,7 +146,13 @@ function Form({
           );
           token.current = draftText ? next : undefined;
           if (!pending.current)
-            msg(draftText ? "草稿已保存" : value ? "已载入当天日记" : "");
+            msg(
+              draftText
+                ? t("草稿已保存", "Draft saved")
+                : value
+                  ? t("已载入当天日记", "Entry loaded")
+                  : "",
+            );
         })
         .catch(() => msg("草稿保存失败，请复制内容并检查空间或其他标签页。"));
     };
@@ -165,7 +181,7 @@ function Form({
       token.current = undefined;
       setBase(updated);
       setText(bodyOf(updated));
-      if (!summaryOnly) msg("本地已保存");
+      if (!summaryOnly) msg(t("本地已保存", "Saved locally"));
     } catch {
       if (summaryOnly) setSummaryError(true);
       else msg("保存失败，请保留输入，检查空间或其他标签页的修改。");
@@ -190,10 +206,10 @@ function Form({
     <>
       <section className="composer">
         <div className="checkIn">
-          <h2>今天过得怎么样？</h2>
+          <h2>{t(" 今天过得怎么样？ ", " How was your day? ")}</h2>
           {base && (
             <details className="more" style={{ marginLeft: "auto", order: 1 }}>
-              <summary aria-label="更多">⋯</summary>
+              <summary aria-label={t("更多", "More")}>⋯</summary>
               <div>
                 <button
                   className="danger"
@@ -205,12 +221,12 @@ function Form({
                         .catch(() => msg("删除失败，请刷新重试。"));
                   }}
                 >
-                  删除日记
+                  {t(" 删除日记 ", " Delete entry ")}
                 </button>
               </div>
             </details>
           )}
-          <div role="group" aria-label="心情" className="moods">
+          <div role="group" aria-label={t("心情", "Mood")} className="moods">
             {["开心", "平静", "疲惫", "烦躁"].map((value) => (
               <button
                 key={value}
@@ -224,17 +240,23 @@ function Form({
           </div>
         </div>
         <textarea
-          placeholder="写点什么都可以，一句话也算。"
+          placeholder={t(
+            "写点什么都可以，一句话也算。",
+            "Write anything, even a single sentence.",
+          )}
           ref={input}
-          aria-label="日记原文"
+          aria-label={t("日记原文", "Diary entry")}
           value={text}
           disabled={busy}
           onChange={(e) => change(e.target.value)}
         />
         <div className="bar">
           <span className="count">
-            <span role="status">{info || "内容会自动保存"}</span> ·{" "}
-            {Array.from(text).length} 字
+            <span role="status">
+              {info || t("内容会自动保存", "Autosaves")}
+            </span>{" "}
+            · {Array.from(text).length}
+            {t(" 字 ", " characters ")}
           </span>
           <button
             hidden={!dirty}
@@ -242,11 +264,13 @@ function Form({
             disabled={busy || !text.trim()}
             onClick={update}
           >
-            {original ? "保存修改" : "保存日记"}
+            {original
+              ? t("保存修改", "Save changes")
+              : t("保存日记", "Save entry")}
           </button>
           {original && dirty && (
             <button disabled={busy} onClick={() => change(original)}>
-              取消修改
+              {t(" 取消修改 ", " Discard changes ")}
             </button>
           )}
         </div>

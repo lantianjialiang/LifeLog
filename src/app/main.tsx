@@ -20,10 +20,28 @@ import { Month } from "./Month";
 import "./style.css";
 import "./journal.css";
 import { Trash } from "./Trash";
+import { t, language, setLanguage } from "./language";
 import { purge } from "../infra/db/local";
 function App() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+  const [lang, chooseLanguage] = useState(language);
+  useEffect(() => setLanguage(lang), [lang]);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const resize = () =>
+      document.documentElement.style.setProperty(
+        "--available-height",
+        viewport.height + "px",
+      );
+    resize();
+    viewport.addEventListener("resize", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      document.documentElement.style.removeProperty("--available-height");
+    };
+  }, []);
   const updates = useUpdates();
   const tap = useRef<React.Touch | null>(null);
   const page = pages.find(([id]) => pathname === "/" + id);
@@ -57,11 +75,18 @@ function App() {
   const backup = useBackup(data);
   if (!page) return <Navigate to="/today" replace />;
   const [id, label] = page;
+  const english = {
+    today: "Today",
+    calendar: "Calendar",
+    review: "Review",
+    settings: "Settings",
+  };
+  const weeklyForm = id === "review" && new URLSearchParams(search).has("mode");
   return (
-    <div className="layout">
+    <div className="layout" lang={lang === "en" ? "en" : "zh-CN"}>
       <aside>
         <strong>LifeLog</strong>
-        <nav aria-label="主导航">
+        <nav aria-label={t("主导航", "Main navigation")}>
           {pages.map(([key, name, path]) => (
             <NavLink
               key={key}
@@ -96,28 +121,33 @@ function App() {
               <svg aria-hidden viewBox="0 0 24 24">
                 <path d={path} />
               </svg>
-              <span>{name}</span>
+              <span>{t(name, english[key])}</span>
             </NavLink>
           ))}
         </nav>
         <footer>
           {id === "today" && backup.button}
-          日记只保存在此浏览器
+          {t(" 日记只保存在此浏览器 ", " Entries are stored in this browser ")}
         </footer>
       </aside>
       <main className={id}>
         <Status updates={updates}>{backup.notice}</Status>
         <h1
-          className={id === "today" ? "sr-only" : ""}
+          className={id === "today" || weeklyForm ? "sr-only" : ""}
           tabIndex={-1}
           ref={title}
         >
-          {label}
+          {t(label, english[id])}
         </h1>
         {data === undefined ? (
-          <p>正在打开本地日记…</p>
+          <p>{t(" 正在打开本地日记… ", " Opening your diary… ")}</p>
         ) : !data ? (
-          <p role="alert">无法打开浏览器存储，请检查可用空间和站点权限。</p>
+          <p role="alert">
+            {t(
+              " 无法打开浏览器存储，请检查可用空间和站点权限。 ",
+              " Cannot open browser storage. Check disk space and site permissions. ",
+            )}
+          </p>
         ) : id === "today" ? (
           <Editor
             key={search}
@@ -127,6 +157,28 @@ function App() {
           />
         ) : id === "settings" ? (
           <>
+            <section className="language">
+              <h2>语言 · Language</h2>
+              <div
+                className="segments languageSwitch"
+                role="group"
+                aria-label="Language"
+              >
+                {(["zh", "en"] as const).map((code, i) => (
+                  <button
+                    key={code}
+                    aria-label={["中文", "English"][i]}
+                    aria-pressed={lang === code}
+                    onClick={() => {
+                      setLanguage(code);
+                      chooseLanguage(code);
+                    }}
+                  >
+                    <span aria-hidden="true">{["中", "EN"][i]}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
             <div className="settingsGrid">
               <Model />
               <div className="stack">

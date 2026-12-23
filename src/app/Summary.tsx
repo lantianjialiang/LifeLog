@@ -1,3 +1,4 @@
+import { t } from "./language";
 import { useGrowingTextarea } from "./useGrowingTextarea";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -27,7 +28,7 @@ export function Summary({
   useEffect(() => () => controller.current?.abort(), []);
   async function generate() {
     lock(true);
-    msg("正在整理日记…");
+    msg(t("正在整理日记…", "Creating AI draft…"));
     const c = new AbortController();
     controller.current = c;
     const timer = setTimeout(() => c.abort("timeout"), 90000);
@@ -36,12 +37,17 @@ export function Summary({
         day: data.day,
         entries: data.entries.map((e) => e.text),
       });
-      setConnection("连接成功 · " + new Date().toLocaleTimeString("zh-CN"));
+      setConnection(
+        t("连接成功 · ", "Connected · ") +
+          new Date().toLocaleTimeString("zh-CN"),
+      );
       set(result);
-      msg("请核对预览，确认后保存总结。");
+      msg(
+        t("请核对预览，确认后保存总结。", "Review the preview before saving."),
+      );
     } catch (error) {
       if (!c.signal.aborted || c.signal.reason === "timeout")
-        setConnection("请检查连接");
+        setConnection(t("请检查连接", "Check connection"));
       msg(failure(error, c.signal));
     } finally {
       clearTimeout(timer);
@@ -56,27 +62,39 @@ export function Summary({
       />
       {!config.model ? (
         <Link className="btn soft" to="/settings">
-          连接 AI 模型
+          {t(" 连接 AI 模型 ", " Connect AI model ")}
         </Link>
       ) : busy ? (
-        <button onClick={() => controller.current?.abort()}>取消生成</button>
+        <button onClick={() => controller.current?.abort()}>
+          {t(" 取消生成 ", " Cancel generation ")}
+        </button>
       ) : (
         <button
           className="soft"
           disabled={disabled || !data.entries.length}
           onClick={() => void generate()}
         >
-          生成每日摘要
+          {t(" 生成每日摘要 ", " Generate daily summary ")}
         </button>
       )}
       {info && <p role="status">{info}</p>}
       {(data.entries.length > 0 || data.summary) && (
         <>
-          {data.stale && <p>原文已变化，请核对旧总结。</p>}
+          {data.stale && (
+            <p>
+              {t(
+                " 原文已变化，请核对旧总结。 ",
+                " The original changed. Review the previous summary. ",
+              )}
+            </p>
+          )}
           <textarea
             ref={input}
-            aria-label="AI 总结"
-            placeholder="在这里预览、编辑或粘贴 Markdown 总结"
+            aria-label={t("AI 总结", "AI summary")}
+            placeholder={t(
+              "在这里预览、编辑或粘贴 Markdown 总结",
+              "Preview, edit, or paste your Markdown summary",
+            )}
             disabled={busy || disabled}
             value={text}
             onChange={(e) => {
@@ -91,18 +109,20 @@ export function Summary({
               void commit({ ...data, summary: text, stale: false })
             }
           >
-            保存总结
+            {t(" 保存总结 ", " Save summary ")}
           </button>
           {saved ? (
             <p role="status" className="summarySaved">
-              ✓ AI 总结已保存
+              {t(" ✓ AI 总结已保存 ", " ✓ AI summary saved ")}
             </p>
           ) : saveFailed ? (
             <p role="alert">
               总结保存失败，内容仍在输入框中。请检查存储空间或其他页面的修改。
             </p>
           ) : text !== data.summary ? (
-            <p role="status">AI 总结尚未保存</p>
+            <p role="status">
+              {t(" AI 总结尚未保存 ", " AI summary not saved ")}
+            </p>
           ) : null}
         </>
       )}
@@ -114,8 +134,14 @@ function AIHead({ description }: { description?: string }) {
     <div className="aiHead">
       <i />
       <div>
-        <h3>AI 今日总结</h3>
-        <p>{description || "连接模型后，一键提炼要点和心情"}</p>
+        <h3>{t(" AI 今日总结 ", " Daily AI summary ")}</h3>
+        <p>
+          {description ||
+            t(
+              "连接模型后，一键提炼要点和心情",
+              "Connect an AI model to summarize your entry",
+            )}
+        </p>
       </div>
     </div>
   );
@@ -131,7 +157,7 @@ export function AICard({
     <section>
       <AIHead description={description} />
       <Link className="btn soft" to={to}>
-        AI 总结
+        {t(" AI 总结 ", " AI summary ")}
       </Link>
     </section>
   );

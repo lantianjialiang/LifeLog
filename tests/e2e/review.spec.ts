@@ -107,7 +107,7 @@ test("calendar opens the selected summary and returns to the same date", async (
   await page.getByLabel("更多").click();
   await page.getByText("编辑整理稿").click();
   await page.getByLabel("AI 总结").fill("闰日整理稿");
-  await page.getByText("保存整理稿").click();
+  await page.getByRole("button", { name: "完成" }).click();
   await expect(page.locator(".reading")).toHaveText("闰日整理稿");
   await page.getByText("‹ 返回").click();
   await expect(page.getByLabel(day)).toHaveAttribute("aria-pressed", "true");
@@ -168,5 +168,5 @@ test("full-width mobile reviews show real counts, streaks and distribution", asy
   await page.getByLabel("2024-02-29").click();
   await expect(page.getByLabel("日记原文")).toHaveValue("闰日记录");
   await page.goto("/#/settings");
-  await expect(page.getByLabel("模型名称")).toHaveCSS("width", "358px");
+  await expect(page.getByLabel("模型名称")).toHaveCSS("width", "322px");
 });

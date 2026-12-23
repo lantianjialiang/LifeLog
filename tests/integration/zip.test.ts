@@ -128,3 +128,26 @@ it("exports only portable settings and rejects invalid endpoints", async () => {
     pack([], { ...cloud, base: "http://external.example.org" }),
   ).rejects.toThrow();
 });
+
+it("round trips a weekly journal and all review levels", async () => {
+  const week = {
+    start: "2026-12-21",
+    text: "周记内容",
+    updated: "2026-12-23T00:00:00Z",
+  };
+  const reviews = ["2026-12", "2026", "all"].map((id) => ({
+    id,
+    text: id + " 总结",
+    revision: id,
+    source: "old",
+    generatedAt: Date.parse(week.updated),
+  }));
+  const blob = await pack([], undefined, { weeks: [week], reviews });
+  const archive = await unpack(blob);
+  expect(archive.extras).toEqual({ weeks: [week], reviews });
+  await restore(await inspectImport(archive.records, archive.extras), {});
+  expect(await db.weeks.get(week.start)).toEqual(week);
+  expect(await db.reviews.bulkGet(reviews.map((p) => p.id))).toEqual(reviews);
+  const again = await inspectImport(archive.records, archive.extras);
+  expect(again.extras).toEqual({ weeks: [], reviews: [] });
+});

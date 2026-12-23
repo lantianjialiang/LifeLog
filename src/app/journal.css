@@ -324,7 +324,7 @@
   font-size: 16px;
   color: var(--ink);
 }
-.byYear > .annualTitle + h2 {
+.byYear .annualTitle + h2 {
   margin-top: 10px;
 }
 .allAction {
@@ -496,4 +496,177 @@
 .missingDays summary {
   color: var(--blue);
   justify-content: space-between;
+}
+
+.mobileWeek {
+  display: flex;
+  align-items: center;
+  margin: 6px 0;
+  gap: 2px;
+}
+.mobileWeek > .plain {
+  min-width: 26px;
+  flex: none;
+  font-size: 20px;
+}
+.mobileWeek .seven {
+  flex: 1;
+  gap: 2px;
+}
+.mobileWeek .seven button {
+  height: 56px;
+  padding-bottom: 8px;
+  border-radius: 12px;
+}
+.mobileWeek .seven .has:after {
+  bottom: 4px;
+}
+.mobileWeek .seven button[aria-pressed="true"]:after {
+  background: white;
+}
+.fullEditor {
+  min-height: 0;
+  flex: 1;
+  gap: 12px;
+}
+.fullEditor textarea {
+  flex: 1;
+  min-height: 38dvh;
+  width: 100%;
+  field-sizing: fixed;
+  border: 0;
+  padding: 0;
+  font-size: 17px;
+  resize: none;
+  line-height: 1.75;
+}
+.fullEditor textarea:focus {
+  outline: none;
+}
+.fullEditor h2 {
+  margin: 0;
+}
+.language {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.languageSwitch {
+  flex-shrink: 0;
+}
+.languageSwitch button {
+  flex: 0 0 48px;
+  width: 48px;
+  min-height: 44px;
+  padding: 0;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-weight: 700;
+}
+.periodContent {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.periodContent > :not(.footnote) {
+  flex-shrink: 0;
+}
+.weeklyReview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.weeklyReview strong {
+  padding: 0;
+  text-align: center;
+  font-size: clamp(12px, 3.8vw, 17px);
+}
+.weeklyReview .stats section {
+  background: white;
+}
+.weeklyReview .sheetActions,
+.weeklyPreview .sheetActions {
+  padding-top: 0;
+}
+.weekExcerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.weekDistribution {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+}
+.weekDistribution a {
+  color: var(--muted);
+  font-size: 13px;
+}
+.weekDistribution a:before {
+  content: "";
+  display: block;
+  height: 30px;
+  background: var(--pale);
+  border-radius: 6px;
+  margin-bottom: 7px;
+}
+.weekDistribution a.filled:before {
+  background: var(--blue);
+}
+.weeklyPreview {
+  border: 1px solid var(--line);
+}
+.backupActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+@media (max-width: 880px) {
+  main.review:has(.weekRecap),
+  main.settings {
+    background: var(--bg);
+  }
+  main.review:has(.weekRecap) .recap {
+    background: transparent;
+  }
+  .settingsGrid,
+  .settingsGrid > .stack {
+    gap: 12px;
+  }
+  .settingsGrid section,
+  .settingsGrid section.model {
+    padding: 18px;
+    border: 0;
+    border-radius: 20px;
+  }
+  .reviewTabs button {
+    padding-inline: 6px;
+  }
+  .layout:has(.weeklyEditor) main.review {
+    padding-top: 12px;
+  }
+}
+
+@media (max-width: 880px) {
+  .layout:has(.fullEditor) {
+    height: var(--available-height, 100dvh);
+  }
+  .recap:has(.weeklyEditor) {
+    background: white;
+  }
+  main.review:has(.weeklyEditor) {
+    background: white;
+  }
+  .fullEditor textarea {
+    min-height: clamp(
+      72px,
+      calc(var(--available-height, 100dvh) - 260px),
+      38dvh
+    );
+  }
 }

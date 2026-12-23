@@ -38,7 +38,7 @@ type Node = {
   saved: Review | undefined;
   stale: boolean;
 };
-function source(node: Omit<Node, "stale">) {
+export function source(node: Omit<Node, "stale">) {
   return JSON.stringify(
     node.id.length === 7
       ? ["daily", ...node.days.map((p) => [p.day, p.version, p.updated])]

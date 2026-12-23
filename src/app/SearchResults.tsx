@@ -1,3 +1,4 @@
+import { t } from "./language";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { literal, searchPages, type Hit } from "../infra/db/search";
@@ -35,13 +36,26 @@ export function SearchResults({ query }: { query: string }) {
   const hits = result?.hits ?? [];
   return (
     <section className="searchResults">
-      {status === "loading" && <p role="status">正在搜索…</p>}
-      {status === "error" && <p role="alert">搜索失败，请重新输入关键词。</p>}
+      {status === "loading" && (
+        <p role="status">{t(" 正在搜索… ", " Searching… ")}</p>
+      )}
+      {status === "error" && (
+        <p role="alert">
+          {t(
+            " 搜索失败，请重新输入关键词。 ",
+            " Search failed. Try entering the query again. ",
+          )}
+        </p>
+      )}
       {status === "done" &&
         (hits.length ? (
           <>
             <p className="searchSummary" role="status">
-              命中 {result!.days} 天 · {hits.length} 条结果
+              {t(" 命中 ", " Found ")}
+              {result!.days}
+              {t(" 天 · ", " days · ")}
+              {hits.length}
+              {t(" 条结果 ", " results ")}
             </p>
             {hits.slice(0, limit).map((hit, i) => (
               <Link
@@ -61,7 +75,7 @@ export function SearchResults({ query }: { query: string }) {
             )}
           </>
         ) : (
-          <p>没有找到日记。</p>
+          <p>{t(" 没有找到日记。 ", " No entries found. ")}</p>
         ))}
     </section>
   );

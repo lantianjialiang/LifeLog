@@ -6,7 +6,7 @@ import {
   Uint8ArrayReader,
 } from "@zip.js/zip.js";
 import { z } from "zod";
-import { content, type Content } from "../db/local";
+import { content, type Content, type Review, type Weekly } from "../db/local";
 import { endpoint } from "../ai/local";
 const cloudSettings = z.strictObject({
   base: z
@@ -29,10 +29,22 @@ const cloudSettings = z.strictObject({
 export type CloudSettings = z.infer<typeof cloudSettings>;
 const limit = 64 * 1024 * 1024;
 const separator = "\n\n---\n\n";
+const weekMeta = z.strictObject({
+  start: z.iso.date().refine((day) => new Date(day).getUTCDay() === 1),
+  updated: z.iso.datetime(),
+});
+const reviewMeta = z.strictObject({
+  id: z.string().regex(/^(?:all|\d{4}(?:-(?:0[1-9]|1[0-2]))?)$/),
+  source: z.string(),
+  revision: z.string().min(1),
+  generatedAt: z.number().finite().nonnegative().optional(),
+});
 const index = z
   .strictObject({
-    format: z.enum(["LifeLog-local-1", "LifeLog-local-2"]),
+    format: z.enum(["LifeLog-local-1", "LifeLog-local-2", "LifeLog-local-3"]),
     cloud: cloudSettings.optional(),
+    weeks: z.array(weekMeta).max(20000).optional(),
+    reviews: z.array(reviewMeta).max(20000).optional(),
     days: z
       .array(
         z.strictObject({
@@ -50,7 +62,13 @@ const index = z
       )
       .max(20000),
   })
-  .refine((data) => data.days.length > 0 || !!data.cloud);
+  .refine(
+    (data) =>
+      data.days.length > 0 ||
+      !!data.cloud ||
+      !!data.weeks?.length ||
+      !!data.reviews?.length,
+  );
 function path(day: string) {
   return day.slice(0, 7) + "/" + day + "-";
 }
@@ -74,7 +92,12 @@ function heading(at: string, offset: number) {
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error("归档格式或大小无效");
 }
-export async function pack(records: Content[], cloud?: CloudSettings) {
+export type Extras = { weeks: Weekly[]; reviews: Review[] };
+export async function pack(
+  records: Content[],
+  cloud?: CloudSettings,
+  extras?: Extras,
+) {
   const writer = new ZipWriter(new BlobWriter("application/zip"), {
     useWebWorkers: false,
   });
@@ -108,11 +131,24 @@ export async function pack(records: Content[], cloud?: CloudSettings) {
     );
     if (summary) await add(path(day) + "AI总结.md", summary);
   }
+  for (const week of extras?.weeks ?? [])
+    await add("周记/" + week.start + ".md", week.text);
+  for (const review of extras?.reviews ?? [])
+    await add("总结/" + review.id + ".md", review.text);
   await add(
     "index.json",
     JSON.stringify(
       index.parse({
-        format: "LifeLog-local-2",
+        format: extras ? "LifeLog-local-3" : "LifeLog-local-2",
+        weeks: extras?.weeks.map(({ start, updated }) => ({ start, updated })),
+        reviews: extras?.reviews.map(
+          ({ id, source, revision, generatedAt }) => ({
+            id,
+            source,
+            revision,
+            generatedAt,
+          }),
+        ),
         days,
         cloud: cloud && {
           base: cloud.base,
@@ -140,9 +176,9 @@ export async function unpack(blob: Blob) {
       check(
         !item.directory &&
           !item.encrypted &&
-          files.size < 40001 &&
+          files.size < 80001 &&
           !files.has(name) &&
-          /^(index\.json|(?:\d{4}-\d\d-\d\d\/|\d{4}-\d\d\/\d{4}-\d\d-\d\d-)(原始日记|AI总结)\.md)$/.test(
+          /^(index\.json|(?:\d{4}-\d\d-\d\d\/|\d{4}-\d\d\/\d{4}-\d\d-\d\d-)(原始日记|AI总结)\.md|周记\/\d{4}-\d{2}-\d{2}\.md|总结\/(?:all|\d{4}(?:-\d{2})?)\.md)$/.test(
             name,
           ),
       );
@@ -178,7 +214,7 @@ export async function unpack(blob: Blob) {
   }
   const manifest = index.parse(JSON.parse(take("index.json")));
   const result = manifest.days.map(({ day, entries, summary, stale }) => {
-    const monthly = manifest.format === "LifeLog-local-2";
+    const monthly = manifest.format !== "LifeLog-local-1";
     const prefix = monthly ? path(day) : day + "/";
     const raw = take(prefix + "原始日记.md");
     let pos = 0;
@@ -202,6 +238,26 @@ export async function unpack(blob: Blob) {
     check(!summary || value.trim());
     return content.parse({ day, entries: items, summary: value, stale });
   });
+  check(
+    manifest.format === "LifeLog-local-3" ||
+      (!manifest.weeks && !manifest.reviews),
+  );
+  const weeks = (manifest.weeks ?? []).map((meta) => {
+    const text = take("周记/" + meta.start + ".md");
+    check(text.trim());
+    return { ...meta, text };
+  });
+  const reviews = (manifest.reviews ?? []).map((meta) => {
+    const text = take("总结/" + meta.id + ".md");
+    check(text.trim());
+    return { ...meta, text };
+  });
   check(!files.size);
-  return { records: result, cloud: manifest.cloud };
+  return {
+    records: result,
+    cloud: manifest.cloud,
+    ...(manifest.format === "LifeLog-local-3"
+      ? { extras: { weeks, reviews } }
+      : {}),
+  };
 }

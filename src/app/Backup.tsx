@@ -1,3 +1,5 @@
+import { t } from "./language";
+import { build } from "../features/review/reviews";
 import { useEffect, useState } from "react";
 import {
   db,
@@ -66,16 +68,27 @@ export function useBackup(
     msg("");
     try {
       const exported = Date.now();
-      const days = await db.pages
-        .reverse()
-        .filter((p) => !!(p.entries.length || p.summary))
-        .toArray();
-      const drafts = await db.drafts.count();
+      const { days, weeks, reviews, drafts } = await db.transaction(
+        "r",
+        [db.pages, db.weeks, db.reviews, db.drafts],
+        async () => ({
+          days: (await db.pages.toArray()).filter(
+            (p) => p.entries.length || p.summary,
+          ),
+          weeks: await db.weeks.toArray(),
+          reviews: await db.reviews.toArray(),
+          drafts: await db.drafts.count(),
+        }),
+      );
       if (
         !confirm(
           "导出 " +
             days.length +
-            " 天的明文日记和总结。最近删除、未保存预览和 " +
+            " 天的明文日记、" +
+            weeks.length +
+            " 篇周记和 " +
+            reviews.length +
+            " 份回顾总结。最近删除、未保存预览和 " +
             drafts +
             " 份草稿不包含在内。" +
             (config.model
@@ -90,6 +103,26 @@ export function useBackup(
       const file = await pack(
         days.map(snapshot),
         config.model ? config : undefined,
+        {
+          weeks,
+          reviews: reviews.map((review) => {
+            if (review.id.length !== 7) return review;
+            const records = days.filter(
+              (p) => p.entries.length && p.day.startsWith(review.id),
+            );
+            const node = build(
+              review.id,
+              records,
+              new Map([[review.id, review]]),
+            );
+            return node.stale
+              ? review
+              : {
+                  ...review,
+                  source: "zip:" + JSON.stringify(records.map((p) => p.day)),
+                };
+          }),
+        },
       );
       const link = document.createElement("a");
       link.href = URL.createObjectURL(file);
@@ -110,12 +143,15 @@ export function useBackup(
       disabled={busy || (!oldest && !config.model)}
       onClick={() => void download()}
     >
-      {busy ? "正在导出…" : "导出备份"}
+      {busy ? t("正在导出…", "Exporting…") : t("导出备份", "Export backup")}
     </button>
   );
   const notice = pending ? (
     <div className="notice">
-      请检查下载目录，确认 ZIP 已保存。
+      {t(
+        " 请检查下载目录，确认 ZIP 已保存。 ",
+        " Check your downloads and confirm the ZIP was saved. ",
+      )}
       <button
         onClick={() => {
           localStorage.setItem("backup-confirmed", String(pending));
@@ -123,14 +159,14 @@ export function useBackup(
           tick(Date.now());
         }}
       >
-        已保存备份
+        {t(" 已保存备份 ", " Backup saved ")}
       </button>
-      <button onClick={() => ask(0)}>未保存</button>
+      <button onClick={() => ask(0)}>{t(" 未保存 ", " Not saved ")}</button>
     </div>
   ) : message ? (
     <div className="notice">
       {message}
-      <button onClick={() => msg("")}>关闭</button>
+      <button onClick={() => msg("")}>{t(" 关闭 ", " Close ")}</button>
     </div>
   ) : due ? (
     <div className="notice">
@@ -141,7 +177,7 @@ export function useBackup(
           tick(Date.now());
         }}
       >
-        明天提醒
+        {t(" 明天提醒 ", " Remind me tomorrow ")}
       </button>
     </div>
   ) : null;
@@ -183,11 +219,11 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
     preview(undefined);
     choose({});
     setIncludeCloud(false);
-    msg("正在检查归档…");
+    msg(t("正在检查归档…", "Checking archive…"));
     try {
       const { unpack } = await import("../infra/export/archive");
-      const { records: entries, cloud } = await unpack(file);
-      preview({ ...(await inspectImport(entries)), cloud });
+      const { records: entries, cloud, extras } = await unpack(file);
+      preview({ ...(await inspectImport(entries, extras)), cloud });
       msg("已校验 " + entries.length + " 天，尚未写入。");
     } catch {
       msg(
@@ -205,7 +241,10 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
       if (includeCloud && p.cloud) {
         try {
           restoreCloud(p.cloud);
-          result = "已恢复云端模型配置。";
+          result = t(
+            "已恢复云端模型配置。",
+            "Cloud model configuration restored.",
+          );
         } catch {
           result = "云端模型配置保存失败，请检查浏览器存储空间。";
         }
@@ -220,7 +259,11 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
             p.drafts.length +
             p.identical -
             n) +
-          " 天。" +
+          " 天。已导入 " +
+          (p.extras?.weeks.length ?? 0) +
+          " 篇周记和 " +
+          (p.extras?.reviews.length ?? 0) +
+          " 份回顾总结。" +
           result,
       );
     } catch {
@@ -232,28 +275,43 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
   }
   return (
     <section className="backups">
-      <h2>数据与备份</h2>
-      <p>日记保存在此浏览器，清除浏览数据会丢失。</p>
+      <h2>{t(" 数据与备份 ", " Data and backups ")}</h2>
+      <p>
+        {t(
+          " 日记保存在此浏览器，清除浏览数据会丢失。 ",
+          " Your diary is stored in this browser. Back it up before clearing browser data. ",
+        )}
+      </p>
       <p role="status">{backup.persistence}</p>
       {backup.last > 0 && (
-        <p>最近确认备份 · {new Date(backup.last).toLocaleString()}</p>
+        <p>
+          {t(" 最近确认备份 · ", " Last confirmed backup · ")}
+          {new Date(backup.last).toLocaleString()}
+        </p>
       )}
-      <p>备份包含已保存的云端模型配置，不含 API Key。</p>
-      {backup.button}
-      <label className="file btn">
-        导入备份
-        <input
-          aria-label="选择 ZIP"
-          type="file"
-          accept=".zip,application/zip"
-          disabled={busy}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = "";
-            if (f) void read(f);
-          }}
-        />
-      </label>
+      <p>
+        {t(
+          " 备份包含已保存的云端模型配置，不含 API Key。 ",
+          " Backups include model settings and exclude API keys. ",
+        )}
+      </p>
+      <div className="backupActions">
+        {backup.button}
+        <label className="file btn">
+          {t(" 导入备份 ", " Import backup ")}
+          <input
+            aria-label={t("选择 ZIP", "Choose ZIP")}
+            type="file"
+            accept=".zip,application/zip"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void read(f);
+            }}
+          />
+        </label>
+      </div>
       {info && <p role="status">{info}</p>}
       {plan && (
         <div className="plan">
@@ -261,14 +319,25 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
             可新增 {plan.fresh.length} 天，重复 {plan.identical} 天，冲突{" "}
             {plan.conflicts.length} 天。
           </p>
+          {plan.extras && (
+            <p>
+              可新增 {plan.extras.weeks.length} 篇周记和{" "}
+              {plan.extras.reviews.length}{" "}
+              份回顾总结。同周或同周期已有记录时保留本地。
+            </p>
+          )}
           {plan.cloud && (
             <fieldset disabled={busy}>
-              <legend>备份中的云端模型</legend>
+              <legend>
+                {t(" 备份中的云端模型 ", " Cloud model in backup ")}
+              </legend>
               <p>
                 {plan.cloud.model} · {plan.cloud.base}
               </p>
               <details>
-                <summary>查看系统提示词</summary>
+                <summary>
+                  {t(" 查看系统提示词 ", " View system prompts ")}
+                </summary>
                 <div className="prose">
                   {[
                     plan.cloud.prompt,
@@ -292,7 +361,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
                   checked={includeCloud}
                   onChange={(e) => setIncludeCloud(e.target.checked)}
                 />
-                恢复云端模型配置
+                {t(" 恢复云端模型配置 ", " Restore cloud model settings ")}
               </label>
             </fieldset>
           )}
@@ -310,19 +379,23 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
           {plan.conflicts.map(({ local, incoming }) => (
             <fieldset key={local.day} disabled={busy}>
               <legend>{local.day}</legend>
-              <Compare title="本地" data={local} />
-              <Compare title="备份" data={incoming} />
+              <Compare title={t("本地", "Local")} data={local} />
+              <Compare title={t("备份", "Backup")} data={incoming} />
               <select
-                aria-label={local.day + " 冲突处理"}
+                aria-label={local.day + t(" 冲突处理", " Resolve conflict")}
                 value={choices[local.day] ?? ""}
                 onChange={(e) =>
                   choose({ ...choices, [local.day]: e.target.value as Choice })
                 }
               >
-                <option value="">请选择处理方式</option>
-                <option value="local">保留本地</option>
-                <option value="both">合并两份</option>
-                <option value="incoming">采用备份</option>
+                <option value="">
+                  {t(" 请选择处理方式 ", " Choose an option ")}
+                </option>
+                <option value="local">{t(" 保留本地 ", " Keep local ")}</option>
+                <option value="both">{t(" 合并两份 ", " Merge both ")}</option>
+                <option value="incoming">
+                  {t(" 采用备份 ", " Use backup ")}
+                </option>
               </select>
             </fieldset>
           ))}
@@ -331,20 +404,24 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
             disabled={
               busy ||
               plan.conflicts.some((c) => !choices[c.local.day]) ||
-              (!plan.fresh.length && !plan.conflicts.length && !includeCloud)
+              (!plan.fresh.length &&
+                !plan.conflicts.length &&
+                !plan.extras?.weeks.length &&
+                !plan.extras?.reviews.length &&
+                !includeCloud)
             }
             onClick={() => void apply(plan)}
           >
-            确认导入
+            {t(" 确认导入 ", " Confirm import ")}
           </button>
           <button
             disabled={busy}
             onClick={() => {
               preview(undefined);
-              msg("已取消");
+              msg(t("已取消", "Cancelled"));
             }}
           >
-            取消
+            {t(" 取消 ", " Cancel ")}
           </button>
         </div>
       )}

@@ -30,12 +30,14 @@ export type Review = {
   revision: string;
   generatedAt?: number;
 };
+export type Weekly = { start: string; text: string; updated: string };
 export type Deleted = {
   id: string;
   page: Page;
   expires: number;
 };
 export const db = new Dexie("LifeLogLocal") as Dexie & {
+  weeks: Table<Weekly, string>;
   reviews: Table<Review, string>;
   trash: Table<Deleted, string>;
   pages: Table<Page, string>;
@@ -65,6 +67,7 @@ db.version(6)
       .toCollection()
       .modify({ history: undefined, "page.bodyVersion": undefined });
   });
+db.version(7).stores({ weeks: "start" });
 export const bodyOf = (p: Content) => p.entries[0]?.text ?? "";
 export function withBody(p: Content, text: string): Content {
   const at = p.entries[0]?.at ?? new Date().toISOString();
@@ -85,9 +88,14 @@ export async function backupDates() {
       .filter((p) => !!(p.entries.length || p.summary));
   const first = await records().first();
   const last = await records().reverse().first();
+  const times = [
+    ...(await db.weeks.toArray()).map((p) => Date.parse(p.updated)),
+    ...(await db.reviews.toArray()).map((p) => p.generatedAt ?? 0),
+    ...[first, last].flatMap((p) => (p ? [Date.parse(p.updated)] : [])),
+  ].filter((n) => n > 0);
   return {
-    first: first ? Date.parse(first.updated) : 0,
-    last: last ? Date.parse(last.updated) : 0,
+    first: times.length ? Math.min(...times) : 0,
+    last: times.length ? Math.max(...times) : 0,
   };
 }
 

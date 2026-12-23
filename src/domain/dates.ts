@@ -39,3 +39,18 @@ export function range(day: string, unit: "week" | "month" | "year") {
   else d.setUTCMonth(11, 31);
   return { from, to: isoDay(d) };
 }
+
+export function shiftDay(day: string, delta: number) {
+  const d = parseDay(day);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return isoDay(d);
+}
+export function weekNumber(start: string) {
+  const thursday = parseDay(shiftDay(start, 3));
+  return Math.ceil(
+    (thursday.getTime() -
+      parseDay(thursday.toISOString().slice(0, 4) + "-01-01").getTime() +
+      86400000) /
+      (7 * 86400000),
+  );
+}
