@@ -162,3 +162,61 @@ test("persistence request and offline license", async ({ page }) => {
   await page.getByText("开源许可").click();
   await expect(page.locator(".about details p")).toContainText("MIT License");
 });
+test("English today shows a valid month in the header", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await page.getByRole("link", { name: "Today" }).click();
+  await expect(page.locator(".headMonth")).toHaveText(/^[A-Z][a-z]{2} \d{4}$/);
+});
+test("review word counts stay on one line on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByLabel("日记原文").fill("数字");
+  await expect(page.getByText(/已自动保存/)).toBeVisible();
+  await page.goto("/#/review");
+  const words = page.locator('.figure[data-key="words"] b');
+  await words.evaluate((el) => {
+    el.textContent = "4628 · 1849";
+  });
+  expect(
+    await words.evaluate((el) => el.getBoundingClientRect().height),
+  ).toBeLessThan(26);
+  expect(
+    await page
+      .locator('.figure[data-key="words"] small')
+      .evaluate((el) => el.getBoundingClientRect().height),
+  ).toBeLessThan(20);
+});
+test("appearance toggle switches dark mode and status bar color", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "深色", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+    "content",
+    "#111318",
+  );
+  await expect(
+    page.locator('meta[name="apple-mobile-web-app-status-bar-style"]'),
+  ).toHaveAttribute("content", "black-translucent");
+  await expect(page.locator("main.settings")).toHaveCSS(
+    "background-color",
+    "rgb(26, 29, 37)",
+  );
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.getByRole("button", { name: "跟随系统", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(
+    page.locator('meta[name="apple-mobile-web-app-status-bar-style"]'),
+  ).toHaveAttribute("content", "black-translucent");
+  await page.getByRole("button", { name: "浅色", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(
+    page.locator('meta[name="apple-mobile-web-app-status-bar-style"]'),
+  ).toHaveAttribute("content", "default");
+});

@@ -1,19 +1,65 @@
 @import "tailwindcss";
 :root {
-  color-scheme: only light;
+  color-scheme: light;
   --bg: #f5f6fa;
-  --ink: #1b2a47;
-  --muted: #55617a;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
   --line: #e2e6ef;
-  --blue: #2f5597;
-  --pale: #e7edf9;
-  --orange: #f8a866;
+  --text: #1b2a47;
+  --text-2: #55617a;
+  --text-disabled: #818ba1;
+  --accent: #2f5597;
+  --accent-fill: #2f5597;
+  --accent-soft: #e7edf9;
+  --on-accent: #ffffff;
+  --dot: #f8a866;
+  --heat-0: #e7edf9;
+  --heat-1: #c6d6f2;
+  --heat-1-hover: #adc5ee;
+  --heat-2: #7ea4e6;
+  --heat-3: #2f5597;
+  --input-border: #8290ab;
+  --notice-bg: #fff5e8;
+  --notice-border: #edbf96;
+  --notice-ink: #824615;
+  --danger: #ad3535;
+  --mark: #ffebc5;
+  --shadow: 0 4px 24px #1b2a4733;
+  --menu-shadow: 0 4px 18px #1b2a4715;
   font:
     14px/1.42 "Noto Sans SC",
     "Microsoft YaHei",
     sans-serif;
   background: var(--bg);
-  color: var(--ink);
+  color: var(--text);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111318; /* 页面背景 */
+  --surface: #1a1d25; /* 卡片、底部导航 */
+  --surface-raised: #2a303d; /* 分段控件选中项、弹层 */
+  --line: #2a2f3a;
+  --text: #e8eaf0;
+  --text-2: #a3aab9; /* 说明文字 */
+  --text-disabled: #697183; /* 未来日期 */
+  --accent: #93b4f8; /* 链接、图标、选中文字 */
+  --accent-fill: #3d63b8; /* 主按钮、选中日期，配白字 */
+  --accent-soft: #202b45; /* 次要按钮、导航选中底 */
+  --on-accent: #ffffff;
+  --dot: #f5a867; /* 有日记的小点 */
+  --heat-0: #1a1d25;
+  --heat-1: #243252;
+  --heat-1-hover: #2f4677;
+  --heat-2: #2f4677;
+  --heat-3: #3d63b8;
+  --input-border: #465873;
+  --notice-bg: #332819;
+  --notice-border: #6b4b26;
+  --notice-ink: #f3c68f;
+  --danger: #f08a8a;
+  --mark: #5a4a22;
+  --shadow: 0 4px 24px #00000066;
+  --menu-shadow: 0 4px 18px #00000055;
 }
 .mobile {
   display: none;
@@ -48,7 +94,7 @@ time,
 .count,
 .ticks,
 small {
-  color: var(--muted);
+  color: var(--text-2);
   font-size: 13px;
 }
 p {
@@ -67,7 +113,7 @@ summary {
   padding: 0 16px;
   font-size: 13px;
   font-weight: 500;
-  background: white;
+  background: var(--surface);
 }
 button:disabled {
   cursor: default;
@@ -77,8 +123,8 @@ button:enabled:hover,
 summary:hover,
 .row:hover,
 nav a:hover {
-  background: var(--pale);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .primary,
 .soft {
@@ -89,12 +135,12 @@ nav a:hover {
 .primary:enabled:hover,
 button[aria-pressed="true"],
 button[aria-pressed="true"]:hover {
-  color: white;
-  background: var(--blue);
+  color: var(--on-accent);
+  background: var(--accent-fill);
 }
 .soft {
-  background: var(--pale);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .primary:disabled {
   opacity: 0.58;
@@ -111,11 +157,11 @@ select {
   min-width: 0;
   padding: 0 14px;
   border-radius: 12px;
-  border: 1px solid #8290ab;
+  border: 1px solid var(--input-border);
   height: 46px;
   font-weight: 400;
   font-size: 16px;
-  background: white;
+  background: var(--surface);
 }
 textarea {
   padding: 12px;
@@ -124,13 +170,13 @@ textarea {
   min-height: 155px;
 }
 ::placeholder {
-  color: var(--muted);
+  color: var(--text-2);
   opacity: 1;
 }
 :focus-visible,
 .file:focus-within,
 .picker:focus-within {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .layout {
@@ -146,7 +192,7 @@ aside {
   flex-direction: column;
   gap: 12px;
   padding: 28px 16px;
-  background: white;
+  background: var(--surface);
   border-right: 1px solid var(--line);
   z-index: 5;
 }
@@ -171,7 +217,7 @@ section,
 }
 footer {
   margin-top: auto;
-  color: var(--muted);
+  color: var(--text-2);
   font-size: 12px;
 }
 nav {
@@ -184,7 +230,7 @@ nav a {
   gap: 14px;
   min-height: 48px;
   padding: 0 14px;
-  color: var(--muted);
+  color: var(--text-2);
   border-radius: 14px;
 }
 .navDot {
@@ -193,11 +239,11 @@ nav a {
   height: 7px;
   margin-left: auto;
   border-radius: 50%;
-  background: var(--orange);
+  background: var(--dot);
 }
 nav a.active {
-  color: var(--blue);
-  background: var(--pale);
+  color: var(--accent);
+  background: var(--accent-soft);
   font-weight: 700;
 }
 nav svg {
@@ -233,7 +279,7 @@ main > div[role="status"]:empty {
 }
 section,
 .notice {
-  background: white;
+  background: var(--surface);
   border-radius: 20px;
   padding: 18px;
 }
@@ -242,8 +288,9 @@ section,
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  border: 1px solid #edbf96;
-  color: #824615;
+  border: 1px solid var(--notice-border);
+  background: var(--notice-bg);
+  color: var(--notice-ink);
 }
 .notice.slim {
   padding: 6px 12px;
@@ -291,7 +338,7 @@ section,
   margin-left: 10px;
   font-size: 13px;
   font-weight: 500;
-  color: var(--muted);
+  color: var(--text-2);
   vertical-align: 2px;
 }
 .head h1 button {
@@ -443,13 +490,13 @@ section,
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--blue);
+  background: var(--dot);
 }
 .has[aria-pressed="true"]:after {
-  background: var(--orange);
+  background: var(--on-accent);
 }
 .future {
-  color: #818ba1;
+  color: var(--text-disabled);
 }
 .composer {
   grid-row: 3/5;
@@ -503,7 +550,7 @@ section,
 }
 .aiHead i {
   flex: none;
-  background: var(--orange);
+  background: var(--dot);
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -555,7 +602,7 @@ time {
   grid-auto-rows: 1fr;
 }
 .dates > span {
-  color: var(--muted);
+  color: var(--text-2);
   font-size: 13px;
   text-align: center;
 }
@@ -569,7 +616,7 @@ time {
   border-radius: 12px;
 }
 .dates button.future:not([aria-pressed="true"]) {
-  color: var(--muted);
+  color: var(--text-2);
 }
 .dates small {
   color: inherit;
@@ -765,8 +812,8 @@ summary {
     font-size: 15px;
   }
   .dates button[aria-pressed="true"] {
-    background: var(--blue);
-    color: white;
+    background: var(--accent-fill);
+    color: var(--on-accent);
   }
   .dates small {
     display: none;
@@ -777,7 +824,7 @@ summary {
     bottom: 7px;
   }
   .dates button[aria-pressed="true"]:after {
-    background: white;
+    background: var(--on-accent);
   }
   .calDetail > section,
   .past {
@@ -802,8 +849,8 @@ summary {
 }
 .seven button[aria-pressed="true"],
 .dates button[aria-pressed="true"] {
-  background: var(--blue);
-  color: white;
+  background: var(--accent-fill);
+  color: var(--on-accent);
 }
 @media (min-width: 881px) {
   .mobile {
@@ -833,7 +880,7 @@ summary {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  color: var(--muted);
+  color: var(--text-2);
   font-size: 13px;
 }
 .identity {
@@ -858,7 +905,7 @@ summary {
   justify-content: space-between;
 }
 .about summary span {
-  color: var(--muted);
+  color: var(--text-2);
 }
 .about details p {
   margin-top: 12px;
@@ -874,13 +921,13 @@ summary {
   border-bottom: 1px solid var(--line);
 }
 .searchResults mark {
-  background: #ffebc5;
-  color: var(--ink);
+  background: var(--mark);
+  color: var(--text);
   border-radius: 3px;
 }
 .searchResults p {
   font-size: 15px;
-  color: var(--ink);
+  color: var(--text);
 }
 .searchResults small {
   margin-left: 10px;
@@ -893,15 +940,15 @@ summary {
   left: 50%;
   transform: translateX(-50%);
   width: min(440px, calc(100% - 32px));
-  background: white;
+  background: var(--surface-raised);
   padding: 16px;
   border-radius: 16px;
-  box-shadow: 0 4px 24px #1b2a4733;
+  box-shadow: var(--shadow);
   justify-content: flex-end;
 }
 .updateNotice p {
   width: 100%;
-  color: var(--ink);
+  color: var(--text);
 }
 .restoreCloud {
   display: flex;
@@ -913,7 +960,7 @@ summary {
   width: 18px;
   height: 18px;
   padding: 0;
-  accent-color: var(--blue);
+  accent-color: var(--accent);
 }
 .checkIn,
 .moods {
@@ -936,11 +983,11 @@ summary {
   font-size: 12px;
   font-weight: 400;
   border-radius: 18px;
-  color: var(--blue);
+  color: var(--accent);
 }
 .moods button[aria-pressed="true"] {
-  background: var(--pale);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .composer textarea::placeholder {
   font-size: 14px;

@@ -21,12 +21,17 @@ import "./style.css";
 import "./journal.css";
 import { Trash } from "./Trash";
 import { t, language, setLanguage } from "./language";
+import { theme, setTheme, applyTheme, watchTheme } from "./theme";
 import { purge } from "../infra/db/local";
+applyTheme();
 function App() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const [lang, chooseLanguage] = useState(language);
+  const [mode, chooseTheme] = useState(theme);
   useEffect(() => setLanguage(lang), [lang]);
+  useEffect(() => setTheme(mode), [mode]);
+  useEffect(() => watchTheme(), []);
   useEffect(() => {
     const menus = () =>
       document.querySelectorAll<HTMLDetailsElement>("details.more[open]");
@@ -106,10 +111,10 @@ function App() {
   const weeklyForm = id === "review" && new URLSearchParams(search).has("mode");
   const month = editing
     ? lang === "en"
-      ? new Date(editing + "-01").toLocaleDateString("en", {
-          month: "short",
-          timeZone: "UTC",
-        }) +
+      ? new Date(editing.slice(0, 7) + "-01T00:00:00Z").toLocaleDateString(
+          "en",
+          { month: "short", timeZone: "UTC" },
+        ) +
         " " +
         editing.slice(0, 4)
       : editing.slice(0, 4) +
@@ -245,6 +250,30 @@ function App() {
                         }}
                       >
                         <span aria-hidden="true">{["中", "EN"][i]}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+                <section className="language themeRow">
+                  <h2>{t("外观", "Appearance")}</h2>
+                  <div
+                    className="segments themeSwitch"
+                    role="group"
+                    aria-label={t("外观", "Appearance")}
+                  >
+                    {(["system", "light", "dark"] as const).map((code, i) => (
+                      <button
+                        key={code}
+                        aria-pressed={mode === code}
+                        onClick={() => {
+                          setTheme(code);
+                          chooseTheme(code);
+                        }}
+                      >
+                        {t(
+                          ["跟随系统", "浅色", "深色"][i]!,
+                          ["System", "Light", "Dark"][i]!,
+                        )}
                       </button>
                     ))}
                   </div>

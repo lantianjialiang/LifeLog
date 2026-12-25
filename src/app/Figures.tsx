@@ -14,10 +14,12 @@ export type Row = {
 export type Figure = { key: string; value: string; label: string; rows: Row[] };
 
 export function compact(n: number) {
+  if (language() === "en") {
+    if (n < 1000) return String(n);
+    return Number((n / 1000).toFixed(1)) + "k";
+  }
   if (n < 10000) return String(n);
-  return language() === "en"
-    ? Number((n / 1000).toFixed(1)) + "k"
-    : Number((n / 10000).toFixed(1)) + "万";
+  return Number((n / 10000).toFixed(1)) + "万";
 }
 
 export function chars(page: Page) {
@@ -95,6 +97,7 @@ export function Figures({ items }: { items: Figure[] }) {
             <button
               key={item.key}
               className="figure"
+              data-key={item.key}
               aria-expanded={open === item.key}
               onClick={() => setOpen(open === item.key ? null : item.key)}
             >
@@ -102,7 +105,7 @@ export function Figures({ items }: { items: Figure[] }) {
               <small>{item.label} ›</small>
             </button>
           ) : (
-            <div key={item.key} className="figure">
+            <div key={item.key} className="figure" data-key={item.key}>
               <b>{item.value}</b>
               <small>{item.label}</small>
             </div>

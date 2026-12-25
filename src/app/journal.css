@@ -23,7 +23,7 @@
   font-weight: 400;
 }
 .lineRow span {
-  color: var(--muted);
+  color: var(--text-2);
 }
 .lineRow button,
 .between button {
@@ -32,7 +32,7 @@
 .segments {
   padding: 3px;
   border-radius: 14px;
-  background: var(--pale);
+  background: var(--accent-soft);
   gap: 0;
 }
 .segments button,
@@ -40,14 +40,14 @@
   flex: 1;
 }
 .segments button {
-  color: var(--muted);
+  color: var(--text-2);
   background: transparent;
   border: none;
   font-size: 15px;
 }
 .segments button[aria-pressed="true"] {
-  background: white;
-  color: var(--blue);
+  background: var(--surface-raised);
+  color: var(--accent);
   font-weight: 700;
 }
 .journal .soft,
@@ -102,12 +102,12 @@
 }
 .statusBar span[role="status"] {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--text-2);
 }
 .statusBar .staleHint {
   width: 100%;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--text-2);
 }
 .statusBar .soft {
   min-height: 36px;
@@ -138,8 +138,8 @@
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: white;
-  box-shadow: 0 4px 18px #1b2a4715;
+  background: var(--surface-raised);
+  box-shadow: var(--menu-shadow);
 }
 .more button {
   width: 100%;
@@ -147,11 +147,11 @@
   white-space: nowrap;
 }
 .danger {
-  color: #ad3535;
+  color: var(--danger);
 }
 .plain,
 .more summary {
-  color: var(--blue);
+  color: var(--accent);
   font-size: 15px;
   border: none;
   padding: 0;
@@ -162,7 +162,7 @@
 }
 .reading p,
 .journal .prose {
-  color: var(--ink);
+  color: var(--text);
   font-size: 16px;
   line-height: 1.75;
   margin: 10px 0;
@@ -179,10 +179,10 @@
   flex-wrap: wrap;
 }
 .chips span {
-  background: var(--pale);
+  background: var(--accent-soft);
   border-radius: 24px;
   padding: 6px 12px;
-  color: var(--blue);
+  color: var(--accent);
   font-size: 14px;
 }
 .sheetActions {
@@ -190,7 +190,7 @@
   padding-top: 28px;
 }
 .recap {
-  background: white;
+  background: var(--surface);
   padding: 24px;
   max-width: 760px;
   border-radius: 20px;
@@ -213,20 +213,20 @@
   min-width: 40px;
   padding: 0;
   flex: none;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
   font-size: 17px;
   font-weight: 400;
-  color: var(--ink);
+  color: var(--text);
 }
 .period > button:enabled:hover {
-  background: var(--pale);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .period > button:disabled {
   background: var(--bg);
-  color: var(--muted);
+  color: var(--text-2);
   border-color: var(--line);
   opacity: 0.7;
 }
@@ -247,7 +247,7 @@
 .rhythmCaption {
   margin: 0;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--text-2);
 }
 .rhythmGrid {
   display: grid;
@@ -255,7 +255,7 @@
 }
 .rhythmHead {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-2);
   text-align: center;
 }
 .rhythmCell {
@@ -272,32 +272,32 @@
   text-decoration: none;
 }
 .rhythmCell.l0 {
-  background: var(--pale);
-  color: var(--muted);
+  background: var(--heat-0);
+  color: var(--text-2);
 }
 .rhythmCell.l1 {
-  background: color-mix(in srgb, var(--blue) 30%, white);
-  color: var(--ink);
+  background: var(--heat-1);
+  color: var(--text);
 }
 .rhythmCell.l2 {
-  background: color-mix(in srgb, var(--blue) 60%, white);
-  color: white;
+  background: var(--heat-2);
+  color: var(--on-accent);
 }
 .rhythmCell.l3 {
-  background: var(--blue);
-  color: white;
+  background: var(--heat-3);
+  color: var(--on-accent);
 }
 .rhythm .rhythmCell.l0:hover {
-  background: var(--pale);
+  background: var(--heat-1);
 }
 .rhythm .rhythmCell.l1:hover {
-  background: color-mix(in srgb, var(--blue) 40%, white);
+  background: var(--heat-1-hover);
 }
 .rhythm .rhythmCell.l2:hover {
-  background: color-mix(in srgb, var(--blue) 70%, white);
+  background: var(--heat-3);
 }
 .rhythm .rhythmCell.l3:hover {
-  background: var(--blue);
+  background: var(--heat-3);
   filter: brightness(0.92);
 }
 .figures {
@@ -321,7 +321,7 @@
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: white;
+  background: var(--surface);
   text-align: left;
 }
 .figure b {
@@ -332,7 +332,8 @@
 }
 .figure small {
   font-size: 12px;
-  color: var(--blue);
+  color: var(--accent);
+  white-space: nowrap;
 }
 .figurePanel {
   border-top: 1px solid var(--line);
@@ -347,14 +348,14 @@
   padding: 6px 12px;
   border: 0;
   border-radius: 24px;
-  background: var(--pale);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 14px;
   font-weight: 400;
 }
 .chips button[aria-pressed="true"] {
-  background: var(--blue);
-  color: white;
+  background: var(--accent-fill);
+  color: var(--on-accent);
 }
 .chips small {
   margin-left: 4px;
@@ -388,7 +389,7 @@
 }
 .ready {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--text-2);
 }
 .recap .reading {
   margin-top: 12px;
@@ -410,22 +411,31 @@
   padding-top: 40px;
 }
 @media (max-width: 880px) {
+  .figureRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .figure[data-key="words"] b {
+    font-size: clamp(12px, 3.4vw, 15px);
+  }
+  .figure small {
+    font-size: 11px;
+  }
   .layout:has(.sheet) aside {
     display: none;
   }
   main.today {
-    background: white;
+    background: var(--surface);
     padding-top: 12px;
     gap: 10px;
   }
   :root,
   .layout {
-    background: white;
+    background: var(--bg);
   }
   main.calendar,
   main.review,
   main.settings {
-    background: white;
+    background: var(--surface);
     padding-top: 16px;
     padding-bottom: 14px;
   }
@@ -518,7 +528,7 @@
 }
 @media (min-width: 881px) {
   .today > .journal.sheet {
-    background: white;
+    background: var(--surface);
     border-radius: 20px;
     padding: 24px;
     margin: auto;
@@ -571,7 +581,7 @@
   bottom: 4px;
 }
 .mobileWeek .seven button[aria-pressed="true"]:after {
-  background: white;
+  background: var(--on-accent);
 }
 .fullEditor {
   min-height: 0;
@@ -613,6 +623,17 @@
   white-space: nowrap;
   overflow-wrap: normal;
   font-weight: 700;
+}
+.themeSwitch {
+  flex-shrink: 0;
+}
+.themeSwitch button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 0 10px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: 13px;
 }
 .periodContent {
   display: flex;
@@ -666,7 +687,7 @@
   margin: 0;
   font-size: 13px;
   font-weight: 700;
-  color: var(--muted);
+  color: var(--text-2);
 }
 .weekDayView .original {
   margin: 0;
@@ -708,10 +729,10 @@
     height: var(--available-height, 100dvh);
   }
   .recap:has(.weeklyEditor) {
-    background: white;
+    background: var(--surface);
   }
   main.review:has(.weeklyEditor) {
-    background: white;
+    background: var(--surface);
   }
   .fullEditor textarea {
     min-height: clamp(
