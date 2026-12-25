@@ -1,4 +1,6 @@
-import { type Page } from "../infra/db/local";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { bodyOf, type Page } from "../infra/db/local";
 import { t } from "./language";
 export function sections(text: string) {
   return text
@@ -37,19 +39,66 @@ export function tagsOf(text: string) {
   ];
   return [...new Set(list.filter((t) => t && t.length <= 20))];
 }
-export function themes(days: Page[]) {
-  const counts = new Map<string, number>();
+export function tagDays(days: Page[]) {
+  const map = new Map<string, Page[]>();
   for (const page of days)
-    if (!page.stale)
-      for (const tag of tagsOf(page.summary))
-        counts.set(tag, (counts.get(tag) ?? 0) + 1);
-  return [...counts]
-    .filter(([, n]) => n >= 2)
-    .sort((a, b) => b[1] - a[1])
-    .map(
-      ([tag, n]) =>
-        tag + " · " + t(n + " 天", n + (n === 1 ? " day" : " days")),
-    );
+    if (!page.stale && page.summary.trim())
+      for (const tag of tagsOf(page.summary)) {
+        const list = map.get(tag);
+        if (list) list.push(page);
+        else map.set(tag, [page]);
+      }
+  return [...map].sort(
+    (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
+  );
+}
+
+export function Themes({
+  days,
+  min = 1,
+  limit = 10,
+}: {
+  days: Page[];
+  min?: number;
+  limit?: number;
+}) {
+  const [tag, pick] = useState<string | null>(null);
+  const groups = tagDays(days)
+    .filter(([, list]) => list.length >= min)
+    .slice(0, limit);
+  if (!groups.length) return null;
+  const active = groups.find(([name]) => name === tag);
+  return (
+    <section className="themes">
+      <h3>{t("主题", "Themes")}</h3>
+      <div className="chips">
+        {groups.map(([name, list]) => (
+          <button
+            key={name}
+            aria-pressed={name === tag}
+            onClick={() => pick(name === tag ? null : name)}
+          >
+            #{name}
+            <small>{list.length}</small>
+          </button>
+        ))}
+      </div>
+      {active && (
+        <div className="themeDays">
+          {active[1].map((page) => (
+            <Link
+              className="lineRow"
+              key={page.day}
+              to={"/today?day=" + page.day}
+            >
+              {page.day} · {bodyOf(page).slice(0, 30)}
+              <span>›</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </section>
+  );
 }
 export function Chips({ items }: { items: string[] }) {
   return (

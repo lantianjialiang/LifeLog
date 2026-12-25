@@ -46,9 +46,13 @@ test("weekly journal previews AI, autosaves and changes UI language", async ({
     ),
   );
   await page.goto("/#/today?day=2026-12-23");
+  const diary = page.getByLabel("日记原文");
+  await expect(diary).toBeFocused();
   await expect(page.locator(".mobileWeek .seven button")).toHaveCount(7);
-  await page.getByLabel("日记原文").fill("仅保存在原文");
-  await page.getByRole("button", { name: "AI 总结" }).click();
+  await diary.fill("仅保存在原文");
+  await expect(page.locator(".mobileWeek .seven button")).toHaveCount(7);
+  await diary.blur();
+  await page.getByRole("button", { name: /整理这一篇/ }).click();
   await expect(page.getByText("每日整理")).toBeVisible();
   await page.goto("/#/review?tab=week&week=2026-12-21");
   await page.getByRole("button", { name: "写周记", exact: true }).click();

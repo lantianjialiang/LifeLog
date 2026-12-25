@@ -178,6 +178,7 @@ nav {
   gap: 6px;
 }
 nav a {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -185,6 +186,14 @@ nav a {
   padding: 0 14px;
   color: var(--muted);
   border-radius: 14px;
+}
+.navDot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--orange);
 }
 nav a.active {
   color: var(--blue);
@@ -236,6 +245,18 @@ section,
   border: 1px solid #edbf96;
   color: #824615;
 }
+.notice.slim {
+  padding: 6px 12px;
+  border-radius: 14px;
+  gap: 6px 8px;
+  font-size: 13px;
+}
+.notice.slim button {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 12px;
+}
 .today {
   padding: 32px;
   display: grid;
@@ -244,19 +265,63 @@ section,
   gap: 0 24px;
   align-content: start;
 }
+.today > .head,
 .today > .dateHeader,
 .today > .composer {
   grid-column: 1;
+}
+.today > .head {
+  grid-column: 1/-1;
 }
 .today > .week,
 .today > .summaryCard {
   grid-column: 2;
 }
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+.head h1 {
+  font-size: 26px;
+}
+.headMonth {
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  vertical-align: 2px;
+}
+.head h1 button {
+  display: inline;
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.head h1 button:enabled:hover {
+  background: none;
+  color: inherit;
+}
+.today:has(.sheet) > .head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .dateHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  grid-row: 1;
+  grid-row: 2;
   min-height: 56px;
 }
 .dateHeader p {
@@ -290,12 +355,36 @@ section,
   grid-row: 1;
   margin-bottom: 12px;
 }
-.today:has(> .notice, > div[role="status"]:not(:empty)) .dateHeader {
+.today > .head {
+  grid-row: 1;
+}
+.today > .week {
+  grid-row: 3;
+}
+.today > .composer {
+  grid-row: 3/5;
+}
+.today > .summaryCard {
+  grid-row: 4;
+}
+.today:has(> .notice, > div[role="status"]:not(:empty)) > .head {
   grid-row: 2;
+}
+.today:has(> .notice, > div[role="status"]:not(:empty)) > .dateHeader {
+  grid-row: 3;
+}
+.today:has(> .notice, > div[role="status"]:not(:empty)) > .week {
+  grid-row: 4;
+}
+.today:has(> .notice, > div[role="status"]:not(:empty)) > .composer {
+  grid-row: 4/6;
+}
+.today:has(> .notice, > div[role="status"]:not(:empty)) > .summaryCard {
+  grid-row: 5;
 }
 .week {
   padding: 16px;
-  grid-row: 2;
+  grid-row: 3;
   align-self: start;
   margin-top: 10px;
 }
@@ -363,7 +452,7 @@ section,
   color: #818ba1;
 }
 .composer {
-  grid-row: 2/4;
+  grid-row: 3/5;
   margin-top: 12px;
   align-self: start;
 }
@@ -401,25 +490,16 @@ section,
 .summaryCard {
   align-self: start;
   margin-top: 12px;
-  grid-row: 3;
+  grid-row: 4;
 }
 .summaryCard textarea {
   min-height: clamp(220px, 30svh, 320px);
 }
 .today {
-  grid-template-rows: max-content max-content minmax(0, 1fr);
+  grid-template-rows: max-content max-content max-content minmax(0, 1fr);
 }
 .today:has(> .notice, > div[role="status"]:not(:empty)) {
-  grid-template-rows: auto max-content max-content 1fr;
-}
-.today:has(> .notice, > div[role="status"]:not(:empty)) .composer {
-  grid-row: 3/5;
-}
-.today:has(> .notice, > div[role="status"]:not(:empty)) .week {
-  grid-row: 3;
-}
-.today:has(> .notice, > div[role="status"]:not(:empty)) .summaryCard {
-  grid-row: 4;
+  grid-template-rows: auto max-content max-content max-content 1fr;
 }
 .aiHead i {
   flex: none;
@@ -513,51 +593,6 @@ time {
 }
 .reviewMain {
   gap: 16px;
-}
-.stats {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr);
-  --stat-size: 34px;
-  gap: 12px;
-}
-.stats section,
-.stats h2 {
-  display: block;
-  font-size: 13px;
-  color: var(--muted);
-  font-weight: 400;
-}
-.stats b {
-  display: block;
-  color: var(--ink);
-  font-size: 34px;
-  line-height: 1.34;
-}
-.progress {
-  height: 8px;
-  background: var(--pale);
-  border-radius: 6px;
-}
-.progress div {
-  background: var(--blue);
-  height: 100%;
-  border-radius: inherit;
-}
-.monthly .soft {
-  align-self: start;
-}
-.track {
-  display: flex;
-  gap: 4px;
-}
-.track i {
-  flex: 1;
-  background: var(--pale);
-  height: 48px;
-  border-radius: 5px;
-}
-.track i.filled {
-  background: var(--blue);
 }
 .ticks {
   font-size: 12px;
@@ -752,31 +787,8 @@ summary {
   .calDetail h2 {
     font-size: 16px;
   }
-  .stats {
-    --stat-size: 28px;
-    gap: 8px;
-  }
-  .stats section {
-    padding: 12px;
-  }
-  .stats b {
-    font-size: 28px;
-  }
   .reviewMain {
     gap: 12px;
-  }
-  .monthly .soft {
-    align-self: stretch;
-  }
-  .distribution {
-    padding: 16px;
-  }
-  .track {
-    gap: 2px;
-  }
-  .track i {
-    height: 36px;
-    border-radius: 4px;
   }
 }
 @media (max-width: 360px) {
@@ -786,9 +798,6 @@ summary {
 
   .seven {
     gap: 2px;
-  }
-  .stats section {
-    padding: 10px 6px;
   }
 }
 .seven button[aria-pressed="true"],
@@ -817,28 +826,6 @@ summary {
 }
 .model details[open] summary::after {
   transform: rotate(90deg);
-}
-.wordStats {
-  container-type: inline-size;
-}
-.stats .wordStats b {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  column-gap: 0.2em;
-  font-variant-numeric: tabular-nums;
-  min-height: calc(var(--stat-size) * 1.34);
-}
-.wordStats b span {
-  white-space: nowrap;
-}
-.wordStats b span + span {
-  color: var(--blue);
-}
-@media (max-width: 380px) {
-  .stats section {
-    padding-inline: 6px;
-  }
 }
 
 .updateNotice {
@@ -883,8 +870,8 @@ summary {
 .searchResults {
   gap: 0;
 }
-.searchResults .row + .row {
-  border-top: 1px solid var(--line);
+.searchResults .row {
+  border-bottom: 1px solid var(--line);
 }
 .searchResults mark {
   background: #ffebc5;

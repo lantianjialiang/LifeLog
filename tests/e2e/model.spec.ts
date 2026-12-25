@@ -105,7 +105,7 @@ test.describe("mobile cloud configuration", () => {
     await page.goto("/");
     await page.getByLabel("日记原文").fill("用来测试的日记");
     await expect(page.getByText(/已自动保存/)).toBeVisible();
-    await page.getByLabel("日记原文").tap();
+    await page.getByLabel("日记原文").blur();
     for (const name of ["日历", "回顾", "今日", "设置"]) {
       const link = page.getByRole("link", { name, exact: true });
       await link.tap({ position: { x: 6, y: 20 } });
@@ -125,7 +125,7 @@ test.describe("mobile cloud configuration", () => {
     await page.close();
     const reopened = await context.newPage();
     await reopened.goto("/");
-    await reopened.getByText("AI 总结").tap();
+    await reopened.getByRole("button", { name: /整理这一篇/ }).tap();
     await expect(reopened.locator(".reading")).toHaveText("测试成功");
     await reopened.getByText("‹ 返回").tap();
     expect(auth).toEqual(["Bearer synthetic-only", "Bearer synthetic-only"]);

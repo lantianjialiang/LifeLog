@@ -23,10 +23,12 @@ export function Editor({
   initial,
   today,
   focus,
+  onDay,
 }: {
   initial: string | null;
   today: string;
   focus?: boolean;
+  onDay?: (day: string) => void;
 }) {
   const [day, set] = useState(z.iso.date().safeParse(initial).data ?? today);
   const [mobile, resize] = useState(
@@ -46,6 +48,9 @@ export function Editor({
     }),
     [day],
   );
+  useEffect(() => {
+    onDay?.(day);
+  }, [day, onDay]);
   const [params] = useSearchParams();
   const summary = params.has("summary");
   if (summary && data?.day === day && !data.page)

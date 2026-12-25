@@ -106,12 +106,16 @@ export function Calendar({ today }: { today: string }) {
               </h2>
               {raw ? (
                 <>
-                  <div className="prose desktop">{raw}</div>
-                  <p>
-                    <span className="mobile">{raw.slice(0, 50)} · </span>
-                    {Array.from(raw).length}
-                    {t(" 字 ", " characters ")}
-                  </p>
+                  <div className="lineRow calExcerpt">
+                    <span className="desktop">{raw}</span>
+                    <span className="mobile">{raw.slice(0, 50)}</span>
+                  </div>
+                  <div className="lineRow">
+                    <span>
+                      {Array.from(raw).length}
+                      {t(" 字 ", " characters ")}
+                    </span>
+                  </div>
                 </>
               ) : (
                 <p>{t(" 这一天还没有记录。 ", " No entry for this date. ")}</p>

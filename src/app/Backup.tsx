@@ -193,33 +193,35 @@ export function useBackup(
       {message}
       <button onClick={() => msg("")}>{t(" 关闭 ", " Close ")}</button>
     </div>
-  ) : due ? (
-    <div className="notice">
-      {t(
-        "已有 " + age + " 天未确认备份，建议导出日记。",
-        "It has been " +
-          age +
-          (age === 1 ? " day" : " days") +
-          " since your last confirmed backup. Export your diary.",
-      )}
-      {button}
-      <button
-        onClick={() => {
-          localStorage.setItem("backup-later", String(Date.now() + DAY));
-          tick(Date.now());
-        }}
-      >
-        {t(" 明天提醒 ", " Remind me tomorrow ")}
-      </button>
-    </div>
   ) : null;
+  const later = Number(localStorage.getItem("backup-later")) > now;
+  const reminder =
+    due && !later ? (
+      <div className="notice slim">
+        {t(
+          "已有 " + age + " 天未确认备份。",
+          "It has been " +
+            age +
+            (age === 1 ? " day" : " days") +
+            " since your last confirmed backup.",
+        )}
+        {button}
+        <button
+          onClick={() => {
+            localStorage.setItem("backup-later", String(Date.now() + DAY));
+            tick(Date.now());
+          }}
+        >
+          {t(" 明天提醒 ", " Remind me tomorrow ")}
+        </button>
+      </div>
+    ) : null;
   return {
     button,
     persistence,
-    notice:
-      !pending && !message && Number(localStorage.getItem("backup-later")) > now
-        ? null
-        : notice,
+    due: due && !later,
+    notice,
+    reminder,
     last,
   };
 }

@@ -69,7 +69,15 @@
 .journal > p {
   margin: 4px 0;
 }
+.journal:not(.sheet) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 6px;
+}
 .journal:not(.sheet) textarea {
+  flex: 1 0 auto;
   font-size: 17px;
   line-height: 1.75;
   border: 0;
@@ -78,15 +86,37 @@
   padding: 0;
   field-sizing: content;
   height: auto;
-  min-height: calc(100dvh - 175px);
+  min-height: 120px;
   border-radius: 0;
 }
-.journal .backToday {
-  display: inline;
-  color: var(--blue);
-  border: none;
-  padding: 0 8px 0 0;
-  min-height: 30px;
+.statusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  border-top: 1px solid var(--line);
+  padding: 8px 0 4px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.statusBar span[role="status"] {
+  font-size: 13px;
+  color: var(--muted);
+}
+.statusBar .staleHint {
+  width: 100%;
+  font-size: 12px;
+  color: var(--muted);
+}
+.statusBar .soft {
+  min-height: 36px;
+  padding: 0 14px;
+}
+.journal.typing .statusBar {
+  min-height: 0;
+  padding: 2px 0;
+  border-top: 0;
 }
 .sheet {
   display: flex;
@@ -208,166 +238,157 @@
   font-size: inherit;
   white-space: nowrap;
 }
-.recap .stats {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.92fr) minmax(0, 1fr);
-  gap: 8px;
-  --stat-size: 28px;
-}
-.byMonth .stats {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
-}
-.recap .stats section {
+.rhythm {
   display: flex;
-  justify-content: center;
-  gap: 4px;
-  padding: 10px;
-  background: white;
-  border-radius: 14px;
-  box-shadow: 0 2px 8px #1b2a4712;
-  min-height: 80px;
-  font-size: 12px;
-  white-space: nowrap;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
 }
-.recap .stats h2 {
+.rhythmCaption {
   margin: 0;
   font-size: 12px;
-  line-height: 1.42;
-  white-space: normal;
+  color: var(--muted);
+}
+.rhythmGrid {
+  display: grid;
+  gap: 4px;
+}
+.rhythmHead {
+  font-size: 11px;
+  color: var(--muted);
   text-align: center;
-  text-wrap: balance;
 }
-.recap .stats h2 b {
-  margin-bottom: 4px;
+.rhythmCell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 400;
+  text-decoration: none;
 }
-.recap .stats b {
-  font-size: clamp(21px, 7.2vw, 28px);
+.rhythmCell.l0 {
+  background: var(--pale);
+  color: var(--muted);
 }
-.recap .wordStats b {
+.rhythmCell.l1 {
+  background: color-mix(in srgb, var(--blue) 30%, white);
+  color: var(--ink);
+}
+.rhythmCell.l2 {
+  background: color-mix(in srgb, var(--blue) 60%, white);
+  color: white;
+}
+.rhythmCell.l3 {
+  background: var(--blue);
+  color: white;
+}
+.rhythm .rhythmCell.l0:hover {
+  background: var(--pale);
+}
+.rhythm .rhythmCell.l1:hover {
+  background: color-mix(in srgb, var(--blue) 40%, white);
+}
+.rhythm .rhythmCell.l2:hover {
+  background: color-mix(in srgb, var(--blue) 70%, white);
+}
+.rhythm .rhythmCell.l3:hover {
+  background: var(--blue);
+  filter: brightness(0.92);
+}
+.figures {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.figureRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
   min-width: 0;
-  line-height: 1.15;
-  row-gap: 2px;
+  min-height: 54px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  text-align: left;
+}
+.figure b {
+  max-width: 100%;
+  font-size: 17px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.figure small {
+  font-size: 12px;
+  color: var(--blue);
+}
+.figurePanel {
+  border-top: 1px solid var(--line);
+}
+.next h3,
+.themes h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+}
+.chips button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--pale);
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 400;
+}
+.chips button[aria-pressed="true"] {
+  background: var(--blue);
+  color: white;
+}
+.chips small {
+  margin-left: 4px;
+  color: inherit;
+  opacity: 0.75;
 }
 .recap .soft,
 .recap .primary {
   font-weight: 700;
 }
-.monthly,
-.distribution,
-.allAction {
+.summaryBlock {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-.monthly,
-.distribution {
-  padding: 18px 0;
+  gap: 8px;
+  padding: 14px 0;
+  border: 0;
   border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
 }
-.monthly .soft {
-  align-self: stretch;
-}
-.monthly h2,
-.annualTitle h2 {
+.summaryBlock h2 {
   font-size: 19px;
   margin: 0;
 }
-.monthly .progress {
-  margin: 1px 0;
-}
-.distribution .bars {
-  display: flex;
-}
-.bars a {
-  flex: 1;
-  padding: 0 1px;
-}
-.bars a:before {
-  content: "";
-  display: block;
-  height: 36px;
-  border-radius: 4px;
-  background: var(--pale);
-}
-.bars a.filled:before,
-.bars a:hover:before {
-  background: var(--blue);
-}
-.ticks {
-  display: flex;
-  justify-content: space-between;
-}
-.recap .anniversary {
+.summaryBlock p {
   margin: 0;
 }
-.monthGrid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 8px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 8px;
+.summaryBlock > .soft,
+.summaryBlock > .primary {
+  align-self: stretch;
 }
-.monthGrid button {
-  font-size: 14px;
-  position: relative;
-  color: var(--muted);
-  padding: 0;
-  border: 0;
-}
-.monthGrid .marked {
-  color: var(--ink);
-}
-.monthGrid button[aria-pressed="true"] {
-  color: white;
-  background: var(--blue);
-}
-.monthGrid .marked:after {
-  content: "";
-  position: absolute;
-  bottom: 5px;
-  width: 5px;
-  height: 5px;
-  background: currentColor;
-  border-radius: 50%;
-}
-.monthDetail,
-.annualTitle {
-  margin-top: 8px;
-}
-.recap :is(.monthDetail, .annualTitle) > :is(button, .btn) {
-  width: auto;
-  min-width: 116px;
-  flex: none;
-  white-space: nowrap;
-  justify-content: flex-start;
-  text-align: left;
-  padding-inline: 12px;
-}
-.recap :is(.monthDetail, .annualTitle) {
-  flex-wrap: wrap;
-}
-.recap :is(.monthDetail, .annualTitle) > :first-child {
-  min-width: 0;
-}
-.monthDetail {
-  color: var(--muted);
+.ready {
   font-size: 13px;
-}
-.monthDetail strong {
-  padding: 0;
-  font-size: 16px;
-  color: var(--ink);
-}
-.byYear .annualTitle + h2 {
-  margin-top: 10px;
-}
-.allAction {
-  gap: 7px;
-  margin-top: 8px;
-}
-.allAction button {
-  min-height: 48px;
-  font-size: 16px;
+  color: var(--muted);
 }
 .recap .reading {
   margin-top: 12px;
@@ -382,9 +403,7 @@
   margin-bottom: 0;
 }
 .reviewMore {
-  position: absolute;
-  right: 0;
-  top: -54px;
+  flex: none;
 }
 .recap .footnote {
   margin-top: auto;
@@ -445,10 +464,6 @@
   .settingsGrid .copyright {
     padding-top: 12px;
   }
-  .reviewMore {
-    top: -49px;
-  }
-
   .recap .segments,
   .recap .between,
   .recap .lineRow {
@@ -457,6 +472,12 @@
   nav a {
     max-width: 60px;
     min-height: 48px;
+  }
+  .navDot {
+    position: absolute;
+    top: 5px;
+    left: calc(50% + 9px);
+    margin: 0;
   }
   nav svg {
     width: 20px;
@@ -524,18 +545,10 @@
   }
 }
 
-.missingDays {
-  margin: 10px 0;
-}
-.missingDays summary {
-  color: var(--blue);
-  justify-content: space-between;
-}
-
 .mobileWeek {
   display: flex;
   align-items: center;
-  margin: 6px 0;
+  margin: 2px 0;
   gap: 2px;
 }
 .mobileWeek > .plain {
@@ -548,8 +561,10 @@
   gap: 2px;
 }
 .mobileWeek .seven button {
-  height: 56px;
-  padding-bottom: 8px;
+  height: 48px;
+  padding: 0 0 11px;
+  line-height: 1.15;
+  gap: 1px;
   border-radius: 12px;
 }
 .mobileWeek .seven .has:after {
@@ -670,27 +685,6 @@
   overflow: hidden;
   white-space: pre-wrap;
 }
-.weekDistribution {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-  text-align: center;
-}
-.weekDistribution a {
-  color: var(--muted);
-  font-size: 13px;
-}
-.weekDistribution a:before {
-  content: "";
-  display: block;
-  height: 30px;
-  background: var(--pale);
-  border-radius: 6px;
-  margin-bottom: 7px;
-}
-.weekDistribution a.filled:before {
-  background: var(--blue);
-}
 .weeklyPreview {
   border: 1px solid var(--line);
 }
@@ -700,19 +694,6 @@
   gap: 8px;
 }
 @media (max-width: 880px) {
-  main.settings {
-    background: var(--bg);
-  }
-  .settingsGrid,
-  .settingsGrid > .stack {
-    gap: 12px;
-  }
-  .settingsGrid section,
-  .settingsGrid section.model {
-    padding: 18px;
-    border: 0;
-    border-radius: 20px;
-  }
   .reviewTabs button {
     padding-inline: 6px;
   }
@@ -722,6 +703,7 @@
 }
 
 @media (max-width: 880px) {
+  .layout:has(.journal),
   .layout:has(.fullEditor) {
     height: var(--available-height, 100dvh);
   }

@@ -54,6 +54,7 @@ export function MobileEditor({
   const [editing, edit] = useState<string | null>(null);
   const [status, tell] = useState("");
   const [busy, lock] = useState(false);
+  const [typing, type] = useState(false);
   const ctrl = useRef<AbortController | null>(null);
   const queue = useRef(Promise.resolve());
   const pending = useRef<(() => void) | null>(null);
@@ -61,6 +62,7 @@ export function MobileEditor({
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.closest("main")?.scrollTo(0, 0);
+    type(false);
   }, [mode]);
   useEffect(() => {
     if (focus) {
@@ -209,77 +211,42 @@ export function MobileEditor({
           e.currentTarget.closest("details")?.removeAttribute("open")
         }
       >
-        <button
-          disabled={
-            busy ||
-            hasDraft ||
-            (mode === "write" && !!text.trim() && text !== bodyOf(base))
-          }
-          onClick={() => {
-            view("summary");
-            tell("");
-            edit(base.summary);
-          }}
-        >
-          {t(" 编辑整理稿 ", " Edit AI draft ")}
-        </button>
-        <button
-          className="danger"
-          disabled={
-            busy ||
-            hasDraft ||
-            (mode === "write" && !!text.trim() && text !== bodyOf(base))
-          }
-          onClick={() => {
-            if (
-              confirm(
-                t(
-                  "将当天日记移至最近删除？30 天内可以恢复。",
-                  "Move this day's entry to Recently Deleted? You can restore it within 30 days.",
-                ),
-              )
-            )
-              void discard(base)
-                .then(() => {
-                  current.current = undefined;
-                  setBase(undefined);
-                  setText("");
-                  view("write");
-                  edit(null);
-                  msg(t("已移至最近删除", "Moved to Recently Deleted"));
-                  if (fromCalendar) void navigate(back, { replace: true });
-                })
-                .catch(() =>
-                  (mode === "write" ? msg : tell)(
-                    t(
-                      "删除失败，请刷新重试。",
-                      "Delete failed. Refresh and try again.",
-                    ),
-                  ),
-                );
-          }}
-        >
+        <button className="danger" disabled={busy || hasDraft} onClick={remove}>
           {t(" 删除日记 ", " Delete entry ")}
         </button>
       </div>
     </details>
   );
+  function remove() {
+    if (!base) return;
+    if (
+      !confirm(
+        t(
+          "将当天日记移至最近删除？30 天内可以恢复。",
+          "Move this day's entry to Recently Deleted? You can restore it within 30 days.",
+        ),
+      )
+    )
+      return;
+    void discard(base)
+      .then(() => {
+        current.current = undefined;
+        setBase(undefined);
+        setText("");
+        view("write");
+        edit(null);
+        msg(t("已移至最近删除", "Moved to Recently Deleted"));
+        if (fromCalendar) void navigate(back, { replace: true });
+      })
+      .catch(() =>
+        (mode === "write" ? msg : tell)(
+          t("删除失败，请刷新重试。", "Delete failed. Refresh and try again."),
+        ),
+      );
+  }
   if (mode === "write" || !base)
     return (
-      <div ref={root} className="journal">
-        <div className="between">
-          <h2 className="dateTitle">{dateName(day)}</h2>
-          <div className="journalActions">
-            <button
-              className="soft"
-              disabled={busy}
-              onClick={() => void open()}
-            >
-              {t(" AI 总结 ", " AI summary ")}
-            </button>
-            {menu}
-          </div>
-        </div>
+      <div ref={root} className={typing ? "journal typing" : "journal"}>
         <div className="mobileWeek">
           <button
             className="plain"
@@ -297,16 +264,6 @@ export function MobileEditor({
             ›
           </button>
         </div>
-        <p role="status">
-          {day !== today && (
-            <button className="backToday" onClick={() => select(today)}>
-              {day.slice(0, 4)}
-              {t(" · 回今天 ", " · Today ")}
-            </button>
-          )}
-          {info} · {Array.from(text).length}
-          {t(" 字 ", " characters ")}
-        </p>
         <textarea
           aria-label={t("日记原文", "Diary entry")}
           ref={input}
@@ -315,8 +272,35 @@ export function MobileEditor({
             "写点什么都可以，一句话也算。",
             "Write anything, even a single sentence.",
           )}
+          onFocus={() => type(true)}
+          onBlur={() => type(false)}
           onChange={(e) => change(e.target.value)}
         />
+        <div className="statusBar">
+          <span role="status">
+            {info} · {Array.from(text).length}
+            {t(" 字 ", " characters ")}
+          </span>
+          {base?.summary && base.stale && (
+            <span className="staleHint">
+              {t(
+                "原文已修改 · 整理稿可更新",
+                "Entry changed · Draft can be updated",
+              )}
+            </span>
+          )}
+          {!typing && text.trim() && (
+            <button
+              className="soft"
+              disabled={busy}
+              onClick={() => void open()}
+            >
+              {base?.summary
+                ? t(" 查看整理稿 › ", " View AI draft › ")
+                : t(" 整理这一篇 › ", " Summarize this entry › ")}
+            </button>
+          )}
+        </div>
       </div>
     );
   if (editing !== null)
@@ -430,6 +414,17 @@ export function MobileEditor({
                 {t(" 连接 AI 模型 ", " Connect AI model ")}
               </Link>
             )}
+            <button
+              className="soft"
+              disabled={busy || hasDraft}
+              onClick={() => {
+                view("summary");
+                tell("");
+                edit(base.summary);
+              }}
+            >
+              {t(" 编辑 ", " Edit ")}
+            </button>
             {base.summary && (
               <button
                 className="soft"

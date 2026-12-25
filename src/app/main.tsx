@@ -85,6 +85,8 @@ function App() {
     title.current?.parentElement?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   }, [pathname]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [home, setHome] = useState(0);
   const data = useLiveQuery(async () => {
     try {
       return await backupDates();
@@ -102,6 +104,40 @@ function App() {
     settings: "Settings",
   };
   const weeklyForm = id === "review" && new URLSearchParams(search).has("mode");
+  const month = editing
+    ? lang === "en"
+      ? new Date(editing + "-01").toLocaleDateString("en", {
+          month: "short",
+          timeZone: "UTC",
+        }) +
+        " " +
+        editing.slice(0, 4)
+      : editing.slice(0, 4) +
+        t("年", " ") +
+        Number(editing.slice(5, 7)) +
+        t("月", " ")
+    : null;
+  function goHome() {
+    if (!editing || editing === today) return;
+    setHome((n) => n + 1);
+    void navigate("/today");
+  }
+  const heading = (
+    <h1 className={weeklyForm ? "sr-only" : ""} tabIndex={-1} ref={title}>
+      {id === "today" ? (
+        <button
+          className="headHome"
+          onClick={goHome}
+          title={t("回到今天", "Back to today")}
+        >
+          {t(label, english[id])}
+        </button>
+      ) : (
+        t(label, english[id])
+      )}
+      {id === "today" && month && <span className="headMonth">{month}</span>}
+    </h1>
+  );
   return (
     <div className="layout" lang={lang === "en" ? "en" : "zh-CN"}>
       <aside>
@@ -111,6 +147,9 @@ function App() {
             <NavLink
               key={key}
               to={"/" + key}
+              aria-describedby={
+                key === "settings" && backup.due ? "backup-due" : undefined
+              }
               onTouchStart={(event) => {
                 tap.current =
                   event.touches.length === 1 ? event.touches[0]! : null;
@@ -142,23 +181,28 @@ function App() {
                 <path d={path} />
               </svg>
               <span>{t(name, english[key])}</span>
+              {key === "settings" && backup.due && (
+                <i className="navDot" aria-hidden="true" />
+              )}
             </NavLink>
           ))}
         </nav>
+        {backup.due && (
+          <span id="backup-due" className="sr-only">
+            {t("有备份提醒", "Backup reminder")}
+          </span>
+        )}
         <footer>
           {id === "today" && backup.button}
           {t(" 日记只保存在此浏览器 ", " Entries are stored in this browser ")}
         </footer>
       </aside>
       <main className={id}>
-        <Status updates={updates}>{backup.notice}</Status>
-        <h1
-          className={id === "today" || weeklyForm ? "sr-only" : ""}
-          tabIndex={-1}
-          ref={title}
-        >
-          {t(label, english[id])}
-        </h1>
+        <Status updates={updates}>
+          {backup.notice}
+          {id === "today" && backup.reminder}
+        </Status>
+        {id === "today" ? <div className="head">{heading}</div> : heading}
         {data === undefined ? (
           <p>{t(" 正在打开本地日记… ", " Opening your diary… ")}</p>
         ) : !data ? (
@@ -170,40 +214,41 @@ function App() {
           </p>
         ) : id === "today" ? (
           <Editor
-            key={search}
+            key={search + "#" + home}
             initial={new URLSearchParams(search).get("day")}
             today={today}
             focus={new URLSearchParams(search).has("day")}
+            onDay={setEditing}
           />
         ) : id === "settings" ? (
           <>
-            <section className="language">
-              <h2>语言 · Language</h2>
-              <div
-                className="segments languageSwitch"
-                role="group"
-                aria-label="Language"
-              >
-                {(["zh", "en"] as const).map((code, i) => (
-                  <button
-                    key={code}
-                    aria-label={["中文", "English"][i]}
-                    aria-pressed={lang === code}
-                    onClick={() => {
-                      setLanguage(code);
-                      chooseLanguage(code);
-                    }}
-                  >
-                    <span aria-hidden="true">{["中", "EN"][i]}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
             <div className="settingsGrid">
               <Model />
               <div className="stack">
-                <Trash />
                 <Backup backup={backup} />
+                <Trash />
+                <section className="language">
+                  <h2>语言 · Language</h2>
+                  <div
+                    className="segments languageSwitch"
+                    role="group"
+                    aria-label="Language"
+                  >
+                    {(["zh", "en"] as const).map((code, i) => (
+                      <button
+                        key={code}
+                        aria-label={["中文", "English"][i]}
+                        aria-pressed={lang === code}
+                        onClick={() => {
+                          setLanguage(code);
+                          chooseLanguage(code);
+                        }}
+                      >
+                        <span aria-hidden="true">{["中", "EN"][i]}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
                 <About updates={updates} />
               </div>
             </div>

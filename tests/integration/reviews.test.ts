@@ -10,7 +10,7 @@ import {
   purge,
   nextPage,
 } from "../../src/infra/db/local";
-import { themes } from "../../src/app/Reading";
+import { tagDays } from "../../src/app/Reading";
 import { build, plan } from "../../src/features/review/reviews";
 it("restores deleted pages without overwriting a replacement and expires trash after 30 days", async () => {
   const day = "2025-01-01";
@@ -41,7 +41,11 @@ it("counts each current tag once per day and skips stale summaries", () => {
   ].map((summary, i) =>
     nextPage({ ...blank("2026-01-0" + (i + 1)), summary, stale: i === 2 }),
   );
-  expect(themes(days)).toEqual(["家人 · 2 天"]);
+  expect(
+    tagDays(days)
+      .filter(([, list]) => list.length >= 2)
+      .map(([tag, list]) => tag + " · " + list.length + " 天"),
+  ).toEqual(["家人 · 2 天"]);
 });
 it("rebuilds only affected branches", () => {
   const days = ["2025-01-01", "2026-02-01", "2026-03-01"].map((day) =>

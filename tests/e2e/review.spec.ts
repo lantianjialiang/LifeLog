@@ -29,7 +29,8 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   );
   await page.goto("/#/today?day=2026-12-22");
   await page.getByLabel("日记原文").fill("私密原文");
-  await page.getByText("AI 总结").click();
+  await page.getByLabel("日记原文").blur();
+  await page.getByRole("button", { name: /整理这一篇/ }).click();
   await expect(page.locator(".reading")).toContainText("整理正文");
   await page.getByText("‹ 返回").click();
   await expect(page.getByLabel("日记原文")).toHaveValue("私密原文");
@@ -63,7 +64,8 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await expect(page.getByText("月度记录")).toBeVisible();
   await page.getByLabel("2026-12-22").click();
   await page.getByLabel("日记原文").fill("改过原文");
-  await page.getByText("AI 总结").click();
+  await page.getByLabel("日记原文").blur();
+  await page.getByRole("button", { name: /查看整理稿/ }).click();
   await expect(page.getByText(/整理稿可更新/)).toBeVisible();
   await page.getByLabel("更多").click();
   page.once("dialog", (d) => void d.accept());
@@ -91,9 +93,6 @@ test("calendar opens the selected summary and returns to the same date", async (
   await page.goto("/#/today?day=" + day);
   await page.getByLabel("日记原文").fill("闰日");
   await expect(page.getByText(/已自动保存/)).toBeVisible();
-  const ai = await page.getByRole("button", { name: "AI 总结" }).boundingBox();
-  const more = await page.getByLabel("更多").boundingBox();
-  expect(more!.x - ai!.x - ai!.width).toBe(12);
   await page.goto("/#/calendar");
   await expect(page.locator("main.calendar")).toHaveCSS(
     "background-color",
@@ -109,8 +108,10 @@ test("calendar opens the selected summary and returns to the same date", async (
   await expect(page.locator("details.more[open]")).toHaveCount(1);
   await page.locator("h2.dateTitle").click();
   await expect(page.locator("details.more[open]")).toHaveCount(0);
-  await page.getByLabel("更多").click();
-  await page.getByText("编辑整理稿").click();
+  await expect(
+    page.getByRole("button", { name: "编辑", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "编辑", exact: true }).click();
   await page.getByLabel("AI 总结").fill("闰日整理稿");
   await page.getByRole("button", { name: "完成" }).click();
   await expect(page.locator(".reading")).toHaveText("闰日整理稿");
@@ -133,7 +134,7 @@ test("calendar opens the selected summary and returns to the same date", async (
   }
 });
 
-test("full-width mobile reviews show real counts, streaks and distribution", async ({
+test("full-width mobile reviews show rhythm, figures and drill-down", async ({
   page,
 }) => {
   for (const day of ["2024-02-01", "2024-02-28", "2024-02-29"]) {
@@ -148,43 +149,25 @@ test("full-width mobile reviews show real counts, streaks and distribution", asy
   await expect(page.getByText("本周还没写。")).toBeVisible();
   await page.getByText("月", { exact: true }).click();
   await page.getByLabel("回顾月份").fill("2024-02");
-  await expect(page.locator(".stats section b")).toHaveText([
-    "3",
-    "12+ 0",
-    "2",
+  await expect(page.locator(".figure b")).toHaveText([
+    "3 天",
+    "12 · 0",
+    "2 天",
   ]);
-  await expect(page.locator(".bars a")).toHaveCount(29);
-  await expect(page.locator(".bars .filled")).toHaveCount(3);
-  await expect(page.locator(".stats")).toHaveCSS("width", "358px");
-  await page.getByText("年", { exact: true }).click();
-  const viewMonth = page.getByRole("button", { name: /查看月总结/ });
-  const connect = page.getByRole("link", { name: "连接 AI 模型" });
-  for (const control of [viewMonth, connect]) {
-    const inset = await control.evaluate((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      return (
-        range.getBoundingClientRect().left - el.getBoundingClientRect().left
-      );
-    });
-    expect(inset).toBeCloseTo(12, 0);
-    await expect(control).toHaveCSS("padding-left", "12px");
-  }
-  expect((await viewMonth.boundingBox())?.x).toEqual(
-    (await connect.boundingBox())?.x,
-  );
-  await expect(page.locator(".monthGrid .marked")).toHaveText("2月");
+  await expect(page.locator(".rhythmCell")).toHaveCount(29);
+  await expect(page.locator(".rhythmCell:not(.l0)")).toHaveCount(3);
   await page.getByText("全部", { exact: true }).click();
   await expect(page.getByText("2024 年至今")).toBeVisible();
   const prev = page.getByRole("button", { name: "上一周期" });
   const next = page.getByRole("button", { name: "下一周期" });
   await expect(prev).toBeDisabled();
   await expect(next).toBeDisabled();
-  await expect(prev).toHaveCSS("background-color", "rgb(245, 246, 250)");
   await page.getByText("年", { exact: true }).click();
-  await page.getByText("查看月总结", { exact: false }).click();
+  await expect(page.locator(".rhythmCell")).toHaveCount(12);
+  await page.getByLabel("2024年2月").click();
+  await expect(page.locator(".rhythmCell")).toHaveCount(29);
   await page.getByLabel("2024-02-29").click();
   await expect(page.getByLabel("日记原文")).toHaveValue("闰日记录");
   await page.goto("/#/settings");
-  await expect(page.getByLabel("模型名称")).toHaveCSS("width", "322px");
+  await expect(page.getByLabel("模型名称")).toHaveCSS("width", "358px");
 });

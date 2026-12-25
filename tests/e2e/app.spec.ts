@@ -9,7 +9,7 @@ for (const width of [320, 1440])
       await link.focus();
       await page.keyboard.press("Enter");
       await expect(
-        page.getByRole("heading", { name, exact: true }),
+        page.getByRole("heading", { name: new RegExp("^" + name) }),
       ).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
@@ -21,8 +21,16 @@ for (const width of [390, 1280])
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
     if (width === 390) {
-      await expect(page.getByText("AI 总结")).toBeVisible();
+      await expect(page.getByText("内容会自动保存")).toBeVisible();
       await expect(page.getByLabel("日记原文")).toBeEditable();
+      await expect(page.locator(".statusBar button")).toHaveCount(0);
+      const diary = page.getByLabel("日记原文");
+      await diary.fill("今天写了一句。");
+      await expect(page.getByText(/已自动保存/)).toBeVisible();
+      await diary.blur();
+      await expect(
+        page.getByRole("button", { name: /整理这一篇/ }),
+      ).toBeVisible();
     } else {
       const selected = page.locator(".seven [aria-pressed=true]");
       await expect(selected).toHaveCSS("background-color", "rgb(47, 85, 151)");
@@ -62,6 +70,7 @@ test.describe("mobile tab activation", () => {
     ).toBeLessThanOrEqual(1);
     await diary.fill("短日记");
     expect(await diary.evaluate((el) => el.clientHeight)).toBeGreaterThan(480);
+    await diary.blur();
     await page.getByRole("link", { name: "设置" }).tap();
     const advanced = page.getByText(/高级设置/);
     await expect(page.getByLabel("API Key")).toBeHidden();
@@ -84,6 +93,7 @@ test.describe("mobile tab activation", () => {
   }) => {
     await page.goto("/");
     await page.getByLabel("日记原文").fill("测试草稿");
+    await page.getByLabel("日记原文").blur();
     await page.evaluate(() => {
       document.querySelector("nav")!.addEventListener(
         "click",
@@ -115,10 +125,13 @@ test.describe("mobile tab activation", () => {
     const diary = page.getByLabel("日记原文");
     await diary.fill("原文");
     const summary = page.getByLabel("AI 总结");
+    const open = page.getByRole("button", {
+      name: /(整理这一篇|查看整理稿)/,
+    });
     for (const content of ["日记总结内容。".repeat(80), "修改后的总结"]) {
-      await page.getByText("AI 总结").tap();
-      await page.getByLabel("更多").tap();
-      await page.getByText("编辑整理稿").tap();
+      await diary.blur();
+      await open.tap();
+      await page.getByRole("button", { name: "编辑", exact: true }).tap();
       await summary.fill(content);
       await page.getByRole("button", { name: "完成" }).tap();
       await expect(page.locator(".reading")).toHaveText(content);
@@ -126,7 +139,8 @@ test.describe("mobile tab activation", () => {
       await expect(diary).toHaveValue("原文");
     }
     await diary.fill("新原文");
-    await page.getByText("AI 总结").tap();
+    await diary.blur();
+    await open.tap();
     await expect(page.getByText(/整理稿可更新/)).toBeVisible();
     await expect(page.locator(".reading")).toHaveText("修改后的总结");
     await page.getByText("原文", { exact: true }).tap();

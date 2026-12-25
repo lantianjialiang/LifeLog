@@ -2,14 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { z } from "zod";
-import { db, bodyOf, type Weekly as Note } from "../infra/db/local";
+import { db, bodyOf, type Page, type Weekly as Note } from "../infra/db/local";
 import { range, shiftDay, weekNumber } from "../domain/dates";
 import { usable } from "../features/review/reviews";
 import { endpoint, request, weekPrompt, failure } from "../infra/ai/local";
 import { dateName } from "./DayHeader";
 import { config } from "./Model";
-import { Stats } from "./Stats";
-import { Reading } from "./Reading";
+import { Rhythm, levelOf } from "./Rhythm";
+import {
+  Figures,
+  Next,
+  chars,
+  compact,
+  measure,
+  streakRow,
+  topDays,
+  unrecorded,
+} from "./Figures";
+import { Reading, Themes } from "./Reading";
 import { t } from "./language";
 
 export function Weekly({ today }: { today: string }) {
@@ -33,7 +43,9 @@ export function Weekly({ today }: { today: string }) {
   );
   if (data?.start !== start)
     return <p>{t("正在读取周记…", "Loading weekly journal…")}</p>;
-  return <Week key={start} {...data} end={end} mode={mode} go={go} />;
+  return (
+    <Week key={start} {...data} end={end} today={today} mode={mode} go={go} />
+  );
 }
 
 function Week({
@@ -41,12 +53,14 @@ function Week({
   end,
   pages,
   note,
+  today,
   mode,
   go,
 }: {
   start: string;
   end: string;
-  pages: Parameters<typeof Stats>[0]["days"];
+  today: string;
+  pages: Page[];
   note?: Note;
   mode: string | null;
   go: (day: string, mode?: string) => void;
@@ -58,6 +72,10 @@ function Week({
   const [openDay, showDay] = useState<string | null>(null);
   const [busy, lock] = useState(false);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    root.current?.closest("main")?.scrollTo(0, 0);
+  }, [start]);
   const base = useRef(note);
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const queue = useRef(Promise.resolve(true));
@@ -322,8 +340,62 @@ function Week({
         />
       </div>
     );
+  const recorded = new Set(pages.map((p) => p.day));
+  const m = measure(pages);
+  const maxChars = Math.max(0, ...pages.map(chars));
+  const cells = Array.from({ length: 7 }, (_, i) => {
+    const day = shiftDay(start, i);
+    const page = pages.find((p) => p.day === day);
+    return {
+      key: day,
+      label: String(Number(day.slice(-2))),
+      title: day,
+      name: dateName(day),
+      level: levelOf(page ? chars(page) : 0, maxChars),
+      to: "/today?day=" + day,
+    };
+  });
+  const figures = [
+    {
+      key: "days",
+      value: pages.length + t(" 天", " days"),
+      label: t("记录", "Recorded"),
+      rows: unrecorded(start, end < today ? end : today, recorded).map(
+        (day) => ({
+          key: day,
+          text: dateName(day),
+          hint: t("补写 ›", "Write ›"),
+          to: "/today?day=" + day,
+        }),
+      ),
+    },
+    {
+      key: "words",
+      value: compact(m.original) + " · " + compact(m.summary),
+      label: t("原文·整理稿", "Entry·draft"),
+      rows: topDays(pages),
+    },
+    {
+      key: "streak",
+      value: m.longest + t(" 天", " days"),
+      label: t("连续", "Streak"),
+      rows: [streakRow(m)],
+    },
+  ];
+  const toTidy = pages.filter((p) => !usable(p));
+  const ready = t(
+    "本周 " +
+      pages.length +
+      " 天有记录 · " +
+      sources.length +
+      " 天有可用整理稿",
+    pages.length +
+      " days recorded · " +
+      sources.length +
+      " with a usable AI draft",
+  );
   return (
-    <div className="weeklyReview">
+    <div className="weeklyReview" ref={root}>
       <div className="between period">
         <button
           aria-label={t("上一周", "Previous week")}
@@ -341,9 +413,17 @@ function Week({
           ›
         </button>
       </div>
-      <Stats days={pages} monthly />
-      <section>
+      <Figures key={start} items={figures} />
+      <Rhythm
+        caption={t(
+          "节奏 · 深浅 = 当天字数，点格子进入当天",
+          "Rhythm · shade shows characters that day; tap a cell to open it",
+        )}
+        cells={cells}
+      />
+      <section className="summaryBlock">
         <h2>{t("我的周记", "My weekly journal")}</h2>
+        <p className="ready">{ready}</p>
         <p className="weekExcerpt">
           {note?.text || t("本周还没写。", "No journal for this week yet.")}
         </p>
@@ -368,27 +448,21 @@ function Week({
           )}
         </div>
       </section>
-      <section>
-        <h2>{t("记录分布", "Diary activity")}</h2>
-        <div className="weekDistribution">
-          {Array.from({ length: 7 }, (_, i) => {
-            const day = shiftDay(start, i);
-            return (
-              <Link
-                key={day}
-                aria-label={day}
-                to={"/today?day=" + day}
-                className={pages.some((p) => p.day === day) ? "filled" : ""}
-              >
-                {t(
-                  "一二三四五六日"[i]!,
-                  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]!,
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      </section>
+      <Themes days={pages} limit={6} />
+      <Next
+        title={t(
+          "下一步 · " + toTidy.length + " 天待整理",
+          "Next · " + toTidy.length + " days to tidy",
+        )}
+        rows={toTidy.map((p) => ({
+          key: p.day,
+          text: p.day,
+          hint:
+            (p.summary.trim() ? t("更新", "Update") : t("生成", "Create")) +
+            t(" 整理稿 ›", " draft ›"),
+          to: "/today?day=" + p.day + "&summary=1",
+        }))}
+      />
     </div>
   );
 }
