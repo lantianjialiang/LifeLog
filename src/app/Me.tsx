@@ -5,8 +5,11 @@ import { version } from "../../package.json";
 import { MedalLink, useWritingStats } from "./Medals";
 import { Backup, type useBackup } from "./Backup";
 import { Model, useConfig } from "./Model";
-import { About, CheckForUpdates, type useUpdates } from "./Status";
+import license from "../../LICENSE?raw";
+import { CheckForUpdates, type useUpdates } from "./Status";
 import { Trash } from "./Trash";
+import { ActionIcon } from "./ActionIcon";
+import "./settings-detail.css";
 import { t, locale, type Language } from "./language";
 import type { InterfaceStyle, Theme } from "./theme";
 
@@ -26,7 +29,7 @@ const icons = {
     "M12 3a9 9 0 1 0 0 18c1.4 0 2-1.4 1.5-2.7-.5-1.2.1-2.3 1.4-2.3H18c1.7 0 3-1.4 3-3.5A9.4 9.4 0 0 0 12 3ZM7 10h.1m2.8-3h.1m4 0h.1m3 3h.1",
 };
 type IconName = keyof typeof icons;
-type Panel = "model" | "backup" | "trash" | "about" | "medals" | "profile";
+type Panel = "model" | "backup" | "trash" | "medals" | "profile";
 
 export function mePanel(search: string): Panel | undefined {
   const value = new URLSearchParams(search).get("panel");
@@ -34,7 +37,6 @@ export function mePanel(search: string): Panel | undefined {
     value === "model" ||
     value === "backup" ||
     value === "trash" ||
-    value === "about" ||
     value === "medals" ||
     value === "profile"
   )
@@ -297,17 +299,21 @@ export function Me({
           />
         </div>
         <div className="meAboutRow">
-          <Link className="mePreference" to="/settings?panel=about">
+          <div className="mePreference">
             <Icon name="about" />
-            <span className="mePreferenceName">{t("关于", "About")}</span>
-            <small>
-              v{version} <span aria-hidden="true">›</span>
-            </small>
-          </Link>
+            <span className="mePreferenceName">{t("版本", "Version")}</span>
+            <small>v{version}</small>
+          </div>
           <CheckForUpdates updates={updates} />
         </div>
       </div>
-      <p className="copyright">© 2026 lantianjialiang · MIT</p>
+      <details className="licenseInfo">
+        <summary>
+          <span className="copyright">© 2026 lantianjialiang</span>
+          <span>{t("开源许可", "License")} · MIT</span>
+        </summary>
+        <p lang="en">{license}</p>
+      </details>
     </div>
   );
 }
@@ -320,14 +326,14 @@ export function MePanel({
   backup: BackupState;
 }) {
   return (
-    <div className="mePanel">
+    <div className="mePanel settingsDetail">
       <Link className="meBack" to="/settings">
-        <span aria-hidden="true">‹</span> {t("返回我", "Back to Me")}
+        <ActionIcon kind="back" />
+        {t("返回我", "Back to Me")}
       </Link>
       {panel === "model" && <Model />}
       {panel === "backup" && <Backup backup={backup} />}
       {panel === "trash" && <Trash />}
-      {panel === "about" && <About />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { generateDailySummary, mockDailySummary } from "./mock-daily-summary";
 for (const width of [320, 1440])
   test("navigation " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
@@ -8,9 +9,20 @@ for (const width of [320, 1440])
       const link = page.getByRole("link", { name });
       await link.focus();
       await page.keyboard.press("Enter");
-      await expect(
-        page.getByRole("heading", { name: new RegExp("^" + name) }),
-      ).toBeVisible();
+      if (width === 1440 && name === "今日") {
+        await expect(page.locator(".dateHeader label")).toHaveText(
+          /^\d{4}年\d{1,2}月\d{1,2}日 星期[日一二三四五六]今天$/,
+        );
+        await expect(page.locator(".headHome")).toHaveCount(0);
+      } else if (name === "今日") {
+        await expect(
+          page.locator(".mobileJournal").getByRole("heading", { name }),
+        ).toBeVisible();
+      } else {
+        await expect(
+          page.getByRole("heading", { name: new RegExp("^" + name) }),
+        ).toBeVisible();
+      }
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
@@ -21,24 +33,36 @@ for (const width of [390, 1280])
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
     if (width === 390) {
-      await expect(page.getByText("内容会自动保存")).toBeVisible();
+      await expect(page.getByText("停笔后自动保存日记")).toBeVisible();
       await expect(page.getByLabel("日记原文")).toBeEditable();
       await expect(page.locator(".statusBar button")).toHaveCount(0);
       const diary = page.getByLabel("日记原文");
       await diary.fill("今天写了一句。");
-      await expect(page.getByText(/已自动保存/)).toBeVisible();
+      await expect(page.getByText("日记已保存")).toBeVisible();
       await diary.blur();
       await expect(page.getByRole("button", { name: /AI 总结/ })).toBeVisible();
     } else {
       const selected = page.locator(".seven [aria-pressed=true]");
       await expect(selected).toHaveCSS("background-color", "rgb(47, 85, 151)");
-      await expect(page.locator(".composer h2")).toHaveText("今天过得怎么样？");
       await expect(page.locator(".topics")).toHaveCount(0);
-      await page.getByText("开心", { exact: true }).click();
-      await page.getByText("平静", { exact: true }).click();
+      const mood = page.locator(".moodPicker summary");
+      const calm = page.getByRole("button", { name: "平静", exact: true });
+      await expect(calm).toBeHidden();
+      await mood.click();
+      await page.getByRole("button", { name: "开心", exact: true }).click();
+      await expect(page.getByLabel("日记原文")).toHaveValue("心情：开心\n");
+      await calm.click();
       await expect(page.getByLabel("日记原文")).toHaveValue("心情：平静\n");
-      await page.getByText("平静", { exact: true }).click();
+      await calm.click();
       await expect(page.getByLabel("日记原文")).toHaveValue("");
+      const date = page.getByLabel("日记日期");
+      const today = await date.inputValue();
+      await date.fill("2024-02-29");
+      await expect(page.locator(".dateHeader label")).toContainText(
+        "2024年2月29日 星期四",
+      );
+      await page.getByRole("button", { name: "回到今天" }).click();
+      await expect(date).toHaveValue(today);
     }
     await page.getByRole("link", { name: "日历" }).click();
     await expect(page.locator(".dates [aria-pressed=true]")).toHaveCSS(
@@ -71,9 +95,9 @@ test.describe("mobile tab activation", () => {
     await diary.blur();
     await page.getByRole("link", { name: "我" }).tap();
     await page.getByText("AI 模型", { exact: true }).tap();
-    const advanced = page.getByText(/高级设置/);
-    await expect(page.getByLabel("API Key")).toBeHidden();
-    await advanced.tap();
+    await expect(page.getByLabel("API Key")).toBeVisible();
+    await expect(page.getByLabel("系统提示词")).toBeHidden();
+    await page.getByText("提示词", { exact: true }).tap();
     for (const label of ["模型名称", "API Base URL", "API Key", "系统提示词"]) {
       const field = page.getByLabel(label);
       await field.tap();
@@ -120,6 +144,7 @@ test.describe("mobile tab activation", () => {
   test("read and edit a saved summary without cancelling the original", async ({
     page,
   }) => {
+    await mockDailySummary(page, "初版整理稿");
     await page.goto("/");
     const diary = page.getByLabel("日记原文");
     await diary.fill("原文");
@@ -127,12 +152,17 @@ test.describe("mobile tab activation", () => {
     const open = page.getByRole("button", {
       name: /AI 总结/,
     });
+    await diary.blur();
+    await open.tap();
+    await generateDailySummary(page);
+    await page.getByRole("button", { name: /返回/ }).tap();
     for (const content of ["日记总结内容。".repeat(80), "修改后的总结"]) {
       await diary.blur();
       await open.tap();
-      await page.getByRole("button", { name: "编辑", exact: true }).tap();
+      await page.getByRole("button", { name: "编辑总结", exact: true }).tap();
       await summary.fill(content);
-      const done = page.getByRole("button", { name: "完成" });
+      const done = page.getByRole("button", { name: "保存总结" });
+      await done.scrollIntoViewIfNeeded();
       await expect(done).toBeInViewport();
       expect((await done.boundingBox())!.y).toBeGreaterThan(
         (await summary.boundingBox())!.y,
@@ -145,7 +175,7 @@ test.describe("mobile tab activation", () => {
     await diary.fill("新原文");
     await diary.blur();
     await open.tap();
-    await expect(page.getByText(/整理稿可更新/)).toBeVisible();
+    await expect(page.getByText("原文已变化，请核对旧总结。")).toBeVisible();
     await expect(page.locator(".reading")).toHaveText("修改后的总结");
     await page.getByText("原文", { exact: true }).tap();
     await expect(page.locator(".prose")).toHaveText("新原文");
@@ -163,10 +193,11 @@ test("persistence request and offline license", async ({ page }) => {
   await page.goto("/#/settings");
   await page.getByText("数据与备份", { exact: true }).click();
   await expect(page.getByText(/已启用持久化存储/)).toBeVisible();
-  await page.goto("/#/settings?panel=about");
+  await page.goto("/#/settings");
+  await expect(page.locator(".meAboutRow a")).toHaveCount(0);
   await expect(page.locator(".copyright")).toContainText("lantianjialiang");
   await page.getByText("开源许可").click();
-  await expect(page.locator(".about details p")).toContainText("MIT License");
+  await expect(page.locator(".licenseInfo p")).toContainText("MIT License");
 });
 test("English today shows a valid month in the header", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -181,11 +212,13 @@ test("review word counts stay on one line on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByLabel("日记原文").fill("数字");
-  await expect(page.getByText(/已自动保存/)).toBeVisible();
+  await expect(page.getByText("日记已保存")).toBeVisible();
   await page.goto("/#/review");
+  await page.getByRole("button", { name: "月", exact: true }).click();
   const words = page.locator('.figure[data-key="words"] b');
+  await expect(words).toHaveText("原文 2 字");
   await words.evaluate((el) => {
-    el.textContent = "4628 · 1849";
+    el.textContent = "原文 4628 字";
   });
   expect(
     await words.evaluate((el) => el.getBoundingClientRect().height),
@@ -286,7 +319,7 @@ test("long diary keeps save status and actions above the writing area", async ({
   const diary = page.getByLabel("日记原文");
   await diary.fill("日记长文。".repeat(400));
   const status = page.locator(".statusBar");
-  await expect(status).toContainText("已自动保存");
+  await expect(status).toContainText("日记已保存");
   await expect(status).toContainText("2000");
   const main = page.locator("main");
   await main.evaluate((el) => (el.scrollTop = 0));
@@ -314,7 +347,7 @@ test("deleting during autosave keeps the latest original in trash", async ({
   await page.goto("/#/today?day=2026-12-23");
   const diary = page.getByLabel("日记原文");
   await diary.fill("原文");
-  await expect(page.locator(".statusBar")).toContainText("已自动保存");
+  await expect(page.locator(".statusBar")).toContainText("日记已保存");
   await diary.fill("最后一次修改");
   await page.getByLabel("更多").click();
   page.once("dialog", (d) => void d.accept());

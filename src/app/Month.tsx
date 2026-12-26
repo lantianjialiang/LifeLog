@@ -1,3 +1,4 @@
+import { ConnectModel } from "./Summary";
 import { ActionIcon } from "./ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -53,8 +54,13 @@ export function Month({ today }: { today: string }) {
   const mode = params.get("mode");
   const tab = Math.max(0, ["month", "year", "all"].indexOf(tabParam ?? ""));
   const [busy, lock] = useState(false);
-  function switchTab(index: number) {
-    setParams({ tab: ["month", "year", "all"][index]! });
+  const requestedMonth = params.get("month");
+  const month =
+    requestedMonth && /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)
+      ? requestedMonth
+      : today.slice(0, 7);
+  function switchTab(index: number, nextMonth = month) {
+    setParams({ tab: ["month", "year", "all"][index]!, month: nextMonth });
   }
   function choose(index: number) {
     if (index === -1) setParams({ tab: "week" });
@@ -90,6 +96,7 @@ export function Month({ today }: { today: string }) {
         <Periods
           today={today}
           tab={tab}
+          month={month}
           switchTab={switchTab}
           busy={busy}
           lock={lock}
@@ -134,17 +141,18 @@ function MonthJournals({ month }: { month: string }) {
 function Periods({
   today,
   tab,
+  month,
   switchTab,
   busy,
   lock,
 }: {
   today: string;
   tab: number;
-  switchTab: (i: number) => void;
+  month: string;
+  switchTab: (i: number, month?: string) => void;
   busy: boolean;
   lock: (busy: boolean) => void;
 }) {
-  const [month, set] = useState(today.slice(0, 7));
   const year = month.slice(0, 4),
     id = [month, year, "all"][tab]!;
   const data = useLiveQuery(async () => ({
@@ -170,11 +178,13 @@ function Periods({
     .filter((p) => p.day < today && p.day.slice(5) === today.slice(5))
     .reverse();
   const n = days.length;
+  const monthStart = month + "-01";
+  const monthEnd = range(monthStart, "month").to;
   function shift(delta: number) {
     const d = new Date(month + "-01");
     d.setUTCMonth(d.getUTCMonth() + delta * (tab ? 12 : 1));
     if (d.getUTCFullYear() > 0 && d.getUTCFullYear() <= 9999)
-      set(d.toISOString().slice(0, 7));
+      switchTab(tab, d.toISOString().slice(0, 7));
   }
   const tasks = plan(node);
   const pendingDays = tasks
@@ -339,10 +349,9 @@ function Periods({
       <p>{t(" 暂无记录 ", " No entries ")}</p>
     )
   ) : !config.model ? (
-    <Link className="btn soft" to="/settings?panel=model">
-      <ActionIcon kind="connect" />
-      {t(" 连接 AI 模型 ", " Connect AI model ")}
-    </Link>
+    <div className="summaryChoices">
+      <ConnectModel />
+    </div>
   ) : (
     <button
       aria-label={
@@ -414,9 +423,8 @@ function Periods({
     header: string[] | undefined,
     caption = "";
   if (!tab) {
-    const firstDay = month + "-01";
-    const last = Number(range(firstDay, "month").to.slice(-2));
-    blanks = (new Date(firstDay).getUTCDay() + 6) % 7;
+    const last = Number(monthEnd.slice(-2));
+    blanks = (new Date(monthStart).getUTCDay() + 6) % 7;
     const values = Array.from({ length: last }, (_, i) => {
       const page = byDay.get(month + "-" + pad(i + 1));
       return page ? chars(page) : 0;
@@ -430,13 +438,13 @@ function Periods({
         title: day,
         name: dateName(day),
         level: levelOf(value, max),
-        to: "/today?day=" + day,
+        to: day <= today || byDay.has(day) ? "/today?day=" + day : undefined,
       };
     });
     header = weekdays();
     caption = t(
-      "节奏 · 深浅 = 当天字数，点格子进入当天",
-      "Rhythm · shade shows characters that day; tap a cell to open it",
+      "节奏 · 深浅表示原文字数，点选日期进入当天",
+      "Rhythm · shade shows entry length. Select a date to open it.",
     );
   } else if (tab === 1) {
     const values = months.map(sumOf);
@@ -452,10 +460,7 @@ function Periods({
       ),
       title: periodText(key),
       level: levelOf(values[i]!, max),
-      onClick: () => {
-        set(key);
-        switchTab(0);
-      },
+      onClick: () => switchTab(0, key),
     }));
     columns = 6;
     caption = t(
@@ -473,10 +478,7 @@ function Periods({
         title: key,
         name: t(key + "年", key),
         level: levelOf(values[i]!, max),
-        onClick: () => {
-          set(lastDay.day.slice(0, 7));
-          switchTab(1);
-        },
+        onClick: () => switchTab(1, lastDay.day.slice(0, 7)),
       };
     });
     columns = 4;
@@ -492,10 +494,8 @@ function Periods({
           value: n + t(" 天", " days"),
           label: t("记录", "Recorded"),
           rows: unrecorded(
-            month + "-01",
-            range(month + "-01", "month").to < today
-              ? range(month + "-01", "month").to
-              : today,
+            monthStart,
+            monthEnd < today ? monthEnd : today,
             recorded,
           ).map((day) => ({
             key: day,
@@ -508,7 +508,7 @@ function Periods({
         {
           key: "streak",
           value: m.longest + t(" 天", " days"),
-          label: t("连续", "Streak"),
+          label: t("最长连续", "Longest run"),
           rows: [streakRow(m)],
         },
       ]
@@ -531,10 +531,7 @@ function Periods({
                   key,
                   text: periodText(key),
                   hint: count + t(" 天 ›", " days ›"),
-                  onClick: () => {
-                    set(key);
-                    switchTab(0);
-                  },
+                  onClick: () => switchTab(0, key),
                 };
               }),
             ],
@@ -560,10 +557,7 @@ function Periods({
                 c.days.length +
                 t(" 天", " days"),
               hint: "›",
-              onClick: () => {
-                set(c.days.at(-1)!.day.slice(0, 7));
-                switchTab(1);
-              },
+              onClick: () => switchTab(1, c.days.at(-1)!.day.slice(0, 7)),
             })),
           },
           wordFigure(m, days),
@@ -653,6 +647,15 @@ function Periods({
       )}
     </section>
   );
+  const rhythm = (
+    <Rhythm
+      cells={cells}
+      caption={caption}
+      columns={columns}
+      header={header}
+      blanks={blanks}
+    />
+  );
   return (
     <div className="periodContent" ref={top}>
       {tab !== 2 && (
@@ -683,7 +686,7 @@ function Periods({
               aria-label={t("回顾月份", "Review month")}
               value={month}
               onChange={(e) => {
-                if (/^\d{4}-\d\d$/.test(e.target.value)) set(e.target.value);
+                if (e.target.value) switchTab(tab, e.target.value);
               }}
             />
           </label>
@@ -714,17 +717,9 @@ function Periods({
         </div>
       )}
       {n > 0 && <Figures key={id} items={figures} />}
-      {n > 0 && (
-        <Rhythm
-          cells={cells}
-          caption={caption}
-          columns={columns}
-          header={header}
-          blanks={blanks}
-        />
-      )}
-      {summary}
+      {(tab === 0 || n > 0) && rhythm}
       {tab === 0 && !busy && <MonthJournals month={month} />}
+      {summary}
       <Next
         title={t(
           "下一步 · " + skipped.length + " 天待整理",
@@ -779,10 +774,7 @@ function Periods({
                   className="lineRow"
                   key={i}
                   disabled={busy}
-                  onClick={() => {
-                    set(m);
-                    switchTab(0);
-                  }}
+                  onClick={() => switchTab(0, m)}
                 >
                   {line}
                   <span>›</span>
@@ -812,10 +804,7 @@ function Periods({
               className="lineRow"
               key={c.id}
               disabled={busy}
-              onClick={() => {
-                set(c.days.at(-1)!.day.slice(0, 7));
-                switchTab(1);
-              }}
+              onClick={() => switchTab(1, c.days.at(-1)!.day.slice(0, 7))}
             >
               {linesOf(part("人生阶段")).find((line) => line.includes(c.id)) ??
                 t(c.id + "年", c.id)}

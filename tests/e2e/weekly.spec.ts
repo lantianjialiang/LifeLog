@@ -3,25 +3,51 @@ test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
 test("weekly editor previews diary inline and returns without leaving", async ({
   page,
 }) => {
+  await page.goto("/#/today?day=2026-12-21");
+  await page.getByLabel("日记原文").fill("周一的长日记。".repeat(100));
+  await expect(page.getByText("日记已保存")).toBeVisible();
   await page.goto("/#/today?day=2026-12-23");
   await page.getByLabel("日记原文").fill("本周某天原文");
-  await expect(page.getByText(/已自动保存/)).toBeVisible();
+  await expect(page.getByText("日记已保存")).toBeVisible();
   await page.goto("/#/review?tab=week&week=2026-12-21&mode=write");
+  const editor = page.getByLabel("周记正文");
+  await editor.fill("这周的草稿");
+  await editor.evaluate((el: HTMLTextAreaElement) =>
+    el.setSelectionRange(2, 2),
+  );
   await page.getByRole("button", { name: "本周日记" }).click();
+  await expect(page.locator(".weekDayView")).toContainText("本周某天原文");
+  await expect(page.getByRole("button", { name: /12月22日/ })).toBeDisabled();
+  await page.getByRole("button", { name: /12月21日/ }).click();
+  await expect(page.locator(".weekDayView")).toContainText("周一的长日记");
+  expect(
+    await page
+      .locator(".weekDayView")
+      .evaluate((el) => el.scrollHeight > el.clientHeight),
+  ).toBe(true);
   await page.getByRole("button", { name: /12月23日/ }).click();
   await expect(page.locator(".weekDayView")).toContainText("本周某天原文");
   await expect(page).toHaveURL(/mode=write/);
   await page.getByRole("button", { name: "返回周记" }).click();
   await expect(page.locator(".weekDayView")).toHaveCount(0);
-  await expect(page.getByLabel("周记正文")).toBeVisible();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue("这周的草稿");
+  await expect(editor).toHaveJSProperty("selectionStart", 2);
 });
-test("weekly journal previews AI, autosaves and changes UI language", async ({
+test("weekly journal confirms replacement, saves AI output and changes UI language", async ({
   page,
 }) => {
   const requests: Record<string, unknown>[] = [];
   await page.route("https://api.example.com/**", async (route) => {
     const messages = route.request().postDataJSON().messages;
     requests.push(JSON.parse(messages[1].content));
+    if (requests.length === 2) {
+      await route.fulfill({
+        status: 500,
+        headers: { "access-control-allow-origin": "*" },
+      });
+      return;
+    }
     await route.fulfill({
       headers: { "access-control-allow-origin": "*" },
       json: {
@@ -53,22 +79,44 @@ test("weekly journal previews AI, autosaves and changes UI language", async ({
   await expect(page.locator(".mobileWeek .seven button")).toHaveCount(7);
   await diary.blur();
   await page.getByRole("button", { name: /AI 总结/ }).click();
+  page.on("dialog", async (dialog) => {
+    if (!dialog.message().includes("替换现有周记")) await dialog.accept();
+  });
+  await page.getByRole("button", { name: "生成总结", exact: true }).click();
   await expect(page.getByText("每日整理")).toBeVisible();
   await page.goto("/#/review?tab=week&week=2026-12-21");
   await page.getByRole("button", { name: "写周记", exact: true }).click();
   await page.getByLabel("周记正文").fill("我写的周记");
   await page.getByRole("button", { name: "‹ 回顾" }).click();
   await expect(page.getByText("我写的周记")).toBeVisible();
+  const draftWithAI = page.getByRole("button", {
+    name: "用 AI 起稿",
+    exact: true,
+  });
+  page.once("dialog", (dialog) => {
+    expect(dialog.message()).toContain("替换现有周记");
+    void dialog.dismiss();
+  });
+  await draftWithAI.click();
+  const journal = page.getByLabel("周记正文");
+  await expect(journal).toHaveValue("我写的周记");
+  expect(requests).toHaveLength(1);
+  const generate = page.getByRole("button", { name: "AI 起稿", exact: true });
   page.once("dialog", (dialog) => {
     expect(dialog.message()).toContain("1 天的 AI 整理稿");
     void dialog.accept();
   });
-  await page.getByRole("button", { name: "用 AI 起稿", exact: true }).click();
-  await expect(page.getByText("周记起稿", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("周记正文")).toHaveValue("我写的周记");
-  expect(JSON.stringify(requests[1])).toContain("每日整理");
-  expect(JSON.stringify(requests[1])).not.toContain("仅保存在原文");
-  await page.getByRole("button", { name: "追加到周记" }).click();
+  await generate.click();
+  await expect(page.locator(".weeklyEditor [role=status]")).toContainText(
+    "500",
+  );
+  await expect(journal).toHaveValue("我写的周记");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await generate.click();
+  await expect(journal).toHaveValue("周记起稿");
+  await expect(page.getByText("周记已保存")).toBeVisible();
+  expect(JSON.stringify(requests[2])).toContain("每日整理");
+  expect(JSON.stringify(requests[2])).not.toContain("仅保存在原文");
   await page.getByRole("button", { name: "‹ 回顾" }).click();
   await expect(page.locator(".weekExcerpt")).toContainText("周记起稿");
   await page.reload();
@@ -101,7 +149,7 @@ test("monthly journal rows open their week and the selected entry", async ({
 }) => {
   await page.goto("/#/today?day=2026-12-23");
   await page.getByLabel("日记原文").fill("散步");
-  await expect(page.locator(".statusBar")).toContainText("已自动保存");
+  await expect(page.locator(".statusBar")).toContainText("日记已保存");
   await page.goto("/#/review?tab=month");
   await page.getByLabel("回顾月份").fill("2026-12");
   await page
@@ -109,6 +157,13 @@ test("monthly journal rows open their week and the selected entry", async ({
     .getByText(/第52周/)
     .click();
   await expect(page).toHaveURL(/week=2026-12-21/);
-  await page.locator(".weekEntries").getByText("散步").click();
+  await expect(page.locator(".weekEntries")).toHaveCount(0);
+  await expect(page.locator(".next .lineRow")).toBeHidden();
+  await page.locator(".next summary").click();
+  await expect(page.locator(".next .lineRow")).toBeVisible();
+  await page
+    .locator(".rhythm")
+    .getByRole("link", { name: "2026-12-23", exact: true })
+    .click();
   await expect(page.getByLabel("日记原文")).toHaveValue("散步");
 });

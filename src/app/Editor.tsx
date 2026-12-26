@@ -1,13 +1,21 @@
+import { EntryMenu } from "./EntryMenu";
 import { registerEditor } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { useSearchParams, Link } from "react-router-dom";
-import { MobileEditor } from "./MobileEditor";
+import {
+  MobileEditor,
+  draftSaved,
+  entrySaved,
+  unsavedEntry,
+  type EditorSnapshot,
+  type ResizePreparation,
+} from "./MobileEditor";
 import { discard } from "../infra/db/local";
 import { useGrowingTextarea } from "./useGrowingTextarea";
 import { DayHeader } from "./DayHeader";
 import { Summary } from "./Summary";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { z } from "zod";
 import {
@@ -21,27 +29,45 @@ import {
   type Content,
   type Draft,
 } from "../infra/db/local";
+
 export function Editor({
   initial,
   today,
   focus,
-  onDay,
 }: {
   initial: string | null;
   today: string;
   focus?: boolean;
-  onDay?: (day: string) => void;
 }) {
   const [day, set] = useState(z.iso.date().safeParse(initial).data ?? today);
   const [mobile, resize] = useState(
     () => matchMedia("(max-width:880px)").matches,
   );
+  const prepareResize = useRef<ResizePreparation["current"]>(null);
+  const [handoff, setHandoff] = useState<EditorSnapshot>();
   useEffect(() => {
     const media = matchMedia("(max-width:880px)");
-    const change = () => resize(media.matches);
+    let active = true;
+    let pending = false;
+    async function change() {
+      if (pending || media.matches === mobile) return;
+      pending = true;
+      try {
+        const snapshot = await prepareResize.current?.();
+        if (!active || media.matches === mobile) return;
+        setHandoff(snapshot);
+        resize(media.matches);
+      } finally {
+        pending = false;
+      }
+    }
     media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
-  }, []);
+    void change();
+    return () => {
+      active = false;
+      media.removeEventListener("change", change);
+    };
+  }, [day, mobile]);
   const data = useLiveQuery(
     async () => ({
       page: await db.pages.get(day),
@@ -50,11 +76,13 @@ export function Editor({
     }),
     [day],
   );
-  useEffect(() => {
-    onDay?.(day);
-  }, [day, onDay]);
   const [params] = useSearchParams();
   const summary = params.has("summary");
+  const editorData = handoff?.day === day ? handoff : data;
+  function select(next: string) {
+    if (next !== day) setHandoff(undefined);
+    set(next);
+  }
   if (day > today)
     return (
       <section className="journal sheet">
@@ -94,21 +122,27 @@ export function Editor({
       </div>
     );
   if (mobile || summary)
-    return data?.day === day ? (
+    return editorData?.day === day ? (
       <MobileEditor
         key={day}
-        {...data}
+        {...editorData}
         today={today}
-        select={set}
+        select={select}
         fromCalendar={summary}
         focus={focus && !summary}
+        prepareResize={prepareResize}
       />
     ) : null;
   return (
     <>
-      <DayHeader day={day} today={today} set={set} />
-      {data?.day === day ? (
-        <Form key={day} {...data} focus={focus} />
+      <DayHeader day={day} today={today} set={select} />
+      {editorData?.day === day ? (
+        <Form
+          key={day}
+          {...editorData}
+          focus={focus}
+          prepareResize={prepareResize}
+        />
       ) : (
         <p>{t(" 加载中… ", " Loading… ")}</p>
       )}
@@ -119,29 +153,38 @@ function Form({
   day,
   page,
   saved,
+  unsaved,
   focus,
+  prepareResize,
 }: {
   day: string;
   page?: Page;
   saved?: Draft;
+  unsaved?: string;
   focus?: boolean;
+  prepareResize: ResizePreparation;
 }) {
   const [base, setBase] = useState(page);
   const data = base ?? blank(day);
   const original = bodyOf(data);
-  const [text, setText] = useState(saved?.text ?? original);
+  const [text, setText] = useState(unsaved ?? saved?.text ?? original);
   const dirty = text !== original;
   const [info, msg] = useState(
-    saved
-      ? t("已恢复草稿", "Draft restored")
-      : original
-        ? t("已载入当天日记", "Entry loaded")
-        : "",
+    unsaved !== undefined
+      ? unsavedEntry()
+      : saved
+        ? draftSaved()
+        : original
+          ? entrySaved()
+          : "",
   );
-  const [summaryError, setSummaryError] = useState(false);
   const [busy, lock] = useState(false);
-  const token = useRef(saved?.token);
+  const [resizing, setResizing] = useState(false);
+  const [bodyRevision, reviseBody] = useState(0);
+  const current = useRef(page);
+  const currentDraft = useRef(saved);
   const queue = useRef(Promise.resolve());
+  const persisted = useRef(saved?.text ?? original);
   const pending = useRef<(() => void) | undefined>(undefined);
   const input = useGrowingTextarea(text);
   const version = base?.version ?? 0;
@@ -161,25 +204,21 @@ function Form({
       pending.current = undefined;
       queue.current = queue.current
         .then(async () => {
-          const next = crypto.randomUUID();
-          await draft(
-            {
-              day,
-              base: version,
-              text: draftText,
-              token: next,
-            },
-            token.current,
-          );
-          token.current = draftText ? next : undefined;
-          if (!pending.current)
-            msg(
-              draftText
-                ? t("草稿已保存", "Draft saved")
-                : value
-                  ? t("已载入当天日记", "Entry loaded")
-                  : "",
-            );
+          const draftId = crypto.randomUUID();
+          const next = {
+            day,
+            base: version,
+            text: draftText,
+            token: draftId,
+          };
+          await draft(next, currentDraft.current?.token);
+          currentDraft.current = draftText ? next : undefined;
+          persisted.current = draftText || original;
+          if (!pending.current) {
+            if (draftText) msg(draftSaved());
+            else if (value !== original) msg(unsavedEntry());
+            else msg(value ? entrySaved() : "");
+          }
         })
         .catch(() =>
           msg(
@@ -210,30 +249,52 @@ function Form({
       document.removeEventListener("visibilitychange", flush);
     };
   }, []);
-  async function commit(next: Content, summaryOnly = false) {
-    setSummaryError(false);
+  function commit(next: Content, summaryOnly = false) {
     lock(true);
     pending.current = undefined;
-    try {
-      await queue.current;
-      const updated = await save(next, version, token.current);
-      token.current = undefined;
+    const write = queue.current.then(async () => {
+      const updated = await save(next, version, currentDraft.current?.token);
+      currentDraft.current = undefined;
+      current.current = updated;
       setBase(updated);
       setText(bodyOf(updated));
-      if (!summaryOnly) msg(t("本地已保存", "Saved locally"));
-    } catch {
-      if (summaryOnly) setSummaryError(true);
-      else
-        msg(
-          t(
-            "保存失败，请保留输入，检查空间或其他标签页的修改。",
-            "Save failed. Keep your text and check storage or changes in other tabs.",
-          ),
-        );
-    } finally {
-      lock(false);
-    }
+      persisted.current = bodyOf(updated);
+      if (!summaryOnly) {
+        reviseBody((revision) => revision + 1);
+        msg(entrySaved());
+      }
+    });
+    queue.current = write
+      .catch(() => {
+        if (!summaryOnly)
+          msg(
+            t(
+              "保存失败，请复制原文并检查空间或其他标签页。",
+              "Save failed. Copy your entry and check storage or other tabs.",
+            ),
+          );
+      })
+      .finally(() => lock(false));
+    return summaryOnly ? write : queue.current;
   }
+  useLayoutEffect(() => {
+    prepareResize.current = async () => {
+      setResizing(true);
+      pending.current?.();
+      await queue.current;
+      const unsaved = persisted.current !== text ? text : undefined;
+      setResizing(false);
+      return {
+        day,
+        page: current.current,
+        saved: currentDraft.current,
+        unsaved,
+      };
+    };
+    return () => {
+      prepareResize.current = null;
+    };
+  }, [day, prepareResize, text]);
   function update() {
     if (new TextEncoder().encode(text).byteLength > 400 * 1024) {
       msg(
@@ -268,58 +329,63 @@ function Form({
         : t("心情：", "Mood: ") + t(value, english) + "\n" + body,
     );
   }
-  const inactive = busy || dirty;
+  const inactive = busy || resizing || dirty;
   return (
     <>
       <section className="composer">
         <div className="checkIn">
-          <h2>{t(" 今天过得怎么样？ ", " How was your day? ")}</h2>
           {base && (
-            <details className="more" style={{ marginLeft: "auto", order: 1 }}>
-              <summary aria-label={t("更多", "More")}>⋯</summary>
-              <div>
-                <button
-                  className="danger"
-                  disabled={inactive}
-                  onClick={() => {
-                    if (
-                      confirm(
-                        t(
-                          "移至最近删除？30 天内可恢复。",
-                          "Move to Recently Deleted? You can restore it within 30 days.",
-                        ),
-                      )
-                    )
-                      void discard(base)
-                        .then(() => location.reload())
-                        .catch(() =>
-                          msg(
-                            t(
-                              "删除失败，请刷新重试。",
-                              "Delete failed. Refresh and try again.",
-                            ),
-                          ),
-                        );
-                  }}
-                >
-                  <ActionIcon kind="trash" />
-                  {t(" 删除日记 ", " Delete entry ")}
-                </button>
-              </div>
-            </details>
-          )}
-          <div role="group" aria-label={t("心情", "Mood")} className="moods">
-            {moods.map(([value, label]) => (
+            <EntryMenu>
               <button
-                key={value}
-                disabled={busy}
-                aria-pressed={active === value}
-                onClick={() => selectMood(value)}
+                className="danger"
+                disabled={inactive}
+                onClick={() => {
+                  if (
+                    confirm(
+                      t(
+                        "移至最近删除？30 天内可恢复。",
+                        "Move to Recently Deleted? You can restore it within 30 days.",
+                      ),
+                    )
+                  )
+                    void discard(base)
+                      .then(() => location.reload())
+                      .catch(() =>
+                        msg(
+                          t(
+                            "删除失败，请刷新重试。",
+                            "Delete failed. Refresh and try again.",
+                          ),
+                        ),
+                      );
+                }}
               >
-                {t(value, label)}
+                <ActionIcon kind="trash" />
+                {t(" 删除日记 ", " Delete entry ")}
               </button>
-            ))}
-          </div>
+            </EntryMenu>
+          )}
+          <details className="moodPicker">
+            <summary>
+              {t("心情", "Mood")}
+              {active
+                ? " · " + t(active, moods.find(([zh]) => zh === active)![1])
+                : ""}
+              <span aria-hidden="true">⌄</span>
+            </summary>
+            <div role="group" aria-label={t("心情", "Mood")} className="moods">
+              {moods.map(([value, label]) => (
+                <button
+                  key={value}
+                  disabled={busy}
+                  aria-pressed={active === value}
+                  onClick={() => selectMood(value)}
+                >
+                  {t(value, label)}
+                </button>
+              ))}
+            </div>
+          </details>
         </div>
         <textarea
           placeholder={t(
@@ -329,13 +395,14 @@ function Form({
           ref={input}
           aria-label={t("日记原文", "Diary entry")}
           value={text}
+          readOnly={resizing}
           disabled={busy}
           onChange={(e) => change(e.target.value)}
         />
         <div className="bar">
           <span className="count">
             <span role="status">
-              {info || t("内容会自动保存", "Autosaves")}
+              {info || t("自动存草稿", "Drafts save automatically")}
             </span>{" "}
             · {Array.from(text).length}
             {t(" 字 ", " characters ")}
@@ -343,7 +410,7 @@ function Form({
           <button
             hidden={!dirty}
             className="primary actionFill"
-            disabled={busy || !text.trim()}
+            disabled={busy || resizing || !text.trim()}
             onClick={update}
           >
             <ActionIcon kind="save" />
@@ -352,7 +419,10 @@ function Form({
               : t("保存日记", "Save entry")}
           </button>
           {original && dirty && (
-            <button disabled={busy} onClick={() => change(original)}>
+            <button
+              disabled={busy || resizing}
+              onClick={() => change(original)}
+            >
               <ActionIcon kind="cancel" />
               {t(" 取消修改 ", " Discard changes ")}
             </button>
@@ -360,11 +430,9 @@ function Form({
         </div>
       </section>
       <Summary
-        key={version}
+        key={bodyRevision}
         data={data}
         disabled={inactive}
-        saveFailed={summaryError}
-        onEdit={() => setSummaryError(false)}
         commit={(next) => commit(next, true)}
       />
     </>

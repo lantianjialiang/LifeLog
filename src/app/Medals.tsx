@@ -10,6 +10,7 @@ import {
 } from "./medalStats";
 import { t, locale } from "./language";
 import { MedalArt } from "./MedalArt";
+import { ActionIcon } from "./ActionIcon";
 import "./medals.css";
 
 const wall = "/settings?panel=medals";
@@ -269,44 +270,47 @@ export function Medals() {
           }
         }}
       >
-        ‹ {active ? t("返回", "Back") : t("我", "Me")}
+        <ActionIcon kind="back" />
+        {active ? t("返回", "Back") : t("我", "Me")}
       </Link>
       {active ? (
         <div className="medalDetail">
           <Art m={active} />
-          <h1 tabIndex={-1}>{description(active.id).name}</h1>
-          <p>{description(active.id).rule}</p>
-          {active.day ? (
-            <small>
-              {t("已获得 · ", "Earned · ")}
-              {active.id === "weekly" || active.id.startsWith("weeks")
-                ? t("周记起始日 ", "Week of ")
-                : t("记录日期 ", "Entry date ")}
-              {new Date(active.day).toLocaleDateString(locale(), {
-                timeZone: "UTC",
-                dateStyle: "long",
-              })}
-            </small>
-          ) : (
-            <>
+          <div className="medalDetailText">
+            <h1 tabIndex={-1}>{description(active.id).name}</h1>
+            <p>{description(active.id).rule}</p>
+            {active.day ? (
               <small>
-                {t("未获得", "Locked")} ·{" "}
-                {active.id.startsWith("chars")
-                  ? active.progress.toLocaleString(locale()) +
-                    " / " +
-                    active.goal.toLocaleString(locale()) +
-                    t(" 字", " chars")
-                  : progress(active)}
+                {t("已获得 · ", "Earned · ")}
+                {active.id === "weekly" || active.id.startsWith("weeks")
+                  ? t("周记起始日 ", "Week of ")
+                  : t("记录日期 ", "Entry date ")}
+                {new Date(active.day).toLocaleDateString(locale(), {
+                  timeZone: "UTC",
+                  dateStyle: "long",
+                })}
               </small>
-              {active.goal > 1 && (
-                <progress
-                  aria-label={t("解锁进度", "Progress")}
-                  value={active.progress}
-                  max={active.goal}
-                />
-              )}
-            </>
-          )}
+            ) : (
+              <>
+                <small>
+                  {t("未获得", "Locked")} ·{" "}
+                  {active.id.startsWith("chars")
+                    ? active.progress.toLocaleString(locale()) +
+                      " / " +
+                      active.goal.toLocaleString(locale()) +
+                      t(" 字", " chars")
+                    : progress(active)}
+                </small>
+                {active.goal > 1 && (
+                  <progress
+                    aria-label={t("解锁进度", "Progress")}
+                    value={active.progress}
+                    max={active.goal}
+                  />
+                )}
+              </>
+            )}
+          </div>
         </div>
       ) : (
         <>

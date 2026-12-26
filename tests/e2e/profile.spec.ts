@@ -34,7 +34,7 @@ test("nickname validation and local persistence, medal wall and detail navigatio
   await expect(page.locator(".copyright")).not.toContainText("@");
   await page.goto("/#/today?day=2026-12-23");
   await page.getByLabel("日记原文").fill("你好");
-  await expect(page.locator(".statusBar")).toContainText("已自动保存");
+  await expect(page.locator(".statusBar")).toContainText("日记已保存");
   await page.goto("/#/settings");
   await page.locator(".medalLink").click();
   await expect(page.locator(".medalGrid a")).toHaveCount(24);
@@ -61,7 +61,7 @@ test("equal compact review cards with real five-digit totals", async ({
 }) => {
   await page.goto("/#/today");
   await page.getByLabel("日记原文").fill("字".repeat(12345));
-  await expect(page.locator(".statusBar")).toContainText("已自动保存");
+  await expect(page.locator(".statusBar")).toContainText("日记已保存");
   await page.goto("/#/review");
   const heights = [];
   for (const tab of ["周", "月", "年", "全部"]) {
@@ -84,19 +84,37 @@ test("equal compact review cards with real five-digit totals", async ({
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1);
 });
 
-test("all five prompt reset buttons have breathing room", async ({ page }) => {
+test("each prompt can be edited and reset independently", async ({ page }) => {
   await page.goto("/#/settings?panel=model");
-  await page.getByText(/高级设置/).click();
-  const fields = page.locator(".model details textarea");
-  await expect(fields).toHaveCount(5);
-  for (const input of await fields.all()) {
-    expect(
-      await input.evaluate(
-        (el) =>
-          el.closest("label")!.nextElementSibling!.getBoundingClientRect().top -
-          el.getBoundingClientRect().bottom,
-      ),
-    ).toBeGreaterThanOrEqual(10);
+  const section = page.locator(".model");
+  await expect(section.locator("textarea")).toBeHidden();
+  await section.getByText("提示词", { exact: true }).click();
+  const purpose = section.getByRole("group", { name: "提示词用途" });
+  await expect(purpose.getByRole("button")).toHaveCount(5);
+  expect(
+    await purpose.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  const input = section.locator("textarea");
+  const reset = section.getByRole("button", { name: "恢复默认提示词" });
+  const defaults = new Map<string, string>();
+
+  for (const key of ["日记整理", "周总结", "月总结", "年总结", "全部总结"]) {
+    await purpose.getByRole("button", { name: key, exact: true }).click();
+    await expect(input).toHaveCount(1);
+    const original = await input.inputValue();
+    expect(original).not.toBe("");
+    defaults.set(key, original);
+    await input.fill("custom " + key);
+    const textarea = (await input.boundingBox())!;
+    const button = (await reset.boundingBox())!;
+    expect(button.y - textarea.y - textarea.height).toBeGreaterThanOrEqual(10);
+  }
+
+  for (const [key, original] of defaults) {
+    await purpose.getByRole("button", { name: key, exact: true }).click();
+    await expect(input).toHaveValue("custom " + key);
+    await reset.click();
+    await expect(input).toHaveValue(original);
   }
 });
 

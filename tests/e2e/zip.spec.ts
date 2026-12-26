@@ -1,16 +1,16 @@
 import { test, expect } from "@playwright/test";
+import { generateDailySummary, mockDailySummary } from "./mock-daily-summary";
 test("download offline, restore in clean browser and reject duplicate", async ({
   page,
   browser,
   context,
   baseURL,
 }) => {
+  await mockDailySummary(page, "合成总结");
   await page.goto("/#/today?day=2024-02-29");
   await page.getByLabel("日记原文").fill("测试原文 ☀\n第二行");
   await page.getByText("保存日记").click();
-  await page.getByLabel("AI 总结").fill("合成总结");
-  await page.getByText("保存总结").click();
-  await expect(page.getByText(/AI 总结已保存/)).toBeVisible();
+  await generateDailySummary(page);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
@@ -39,10 +39,10 @@ test("download offline, restore in clean browser and reject duplicate", async ({
     await expect(other.getByLabel("日记原文")).toHaveValue(
       "测试原文 ☀\n第二行",
     );
-    await expect(other.getByLabel("AI 总结")).toHaveValue("合成总结");
+    await expect(other.locator(".summaryCard .reading")).toHaveText("合成总结");
     await other.getByLabel("日记原文").fill("新增");
     await other.getByText("保存修改").click();
-    await expect(other.getByText("本地已保存")).toBeVisible();
+    await expect(other.getByText("日记已保存")).toBeVisible();
     await expect(other.getByLabel("日记原文")).toHaveValue("新增");
     await expect(other.locator(".entry")).toHaveCount(0);
     await other.goto("/#/settings?panel=backup");
@@ -61,7 +61,7 @@ test("reminds after seven days with changes and snoozes", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("日记原文").fill("测试");
   await page.getByText("保存日记").click();
-  await expect(page.getByText("本地已保存")).toBeVisible();
+  await expect(page.getByText("日记已保存")).toBeVisible();
   await page.evaluate(() =>
     localStorage.setItem("backup-confirmed", String(Date.now() - 8 * 86400000)),
   );
@@ -75,7 +75,6 @@ test("cloud settings restore requires opt-in and never transfers a key to anothe
   page,
 }) => {
   await page.goto("/#/settings?panel=model");
-  await page.getByText(/高级设置/).click();
   const base = page.getByLabel("API Base URL");
   const key = page.getByLabel("API Key");
   const model = page.getByLabel("模型名称");
@@ -83,6 +82,7 @@ test("cloud settings restore requires opt-in and never transfers a key to anothe
   await model.fill("synthetic");
   await base.fill("https://example.org/v1");
   await key.fill("synthetic-only");
+  await page.getByText("提示词", { exact: true }).click();
   await prompt.fill("自定义摘要");
   await page.getByText("保存配置", { exact: true }).click();
   await expect(page.locator(".connection")).toContainText("已保存");
@@ -98,10 +98,10 @@ test("cloud settings restore requires opt-in and never transfers a key to anothe
     "https://another.example.org/v1",
   ]) {
     await page.goto("/#/settings?panel=model");
-    await page.getByText(/高级设置/).click();
     if ((await base.inputValue()) !== address) await base.fill(address);
     await model.fill("changed");
     await key.fill("existing-only");
+    await page.getByText("提示词", { exact: true }).click();
     await prompt.fill("不同的提示");
     await page.getByText("保存配置", { exact: true }).click();
     await expect(page.locator(".connection")).toContainText("已保存");
@@ -178,7 +178,7 @@ test("immediate export includes pending desktop draft and recoverable trash", as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/today?day=2024-03-03");
   await page.getByLabel("日记原文").fill("待恢复的记录");
-  await expect(page.locator(".statusBar")).toContainText("已自动保存");
+  await expect(page.locator(".statusBar")).toContainText("日记已保存");
   await page.getByLabel("更多").click();
   await page.getByText("删除日记", { exact: true }).click();
   await expect(page.getByLabel("日记原文")).toHaveValue("");

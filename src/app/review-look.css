@@ -1,6 +1,3 @@
-.figureIcon {
-  display: none;
-}
 .recap section.figures {
   padding: 0;
   background: transparent;
@@ -19,81 +16,38 @@
 .figures .figureRow .figure {
   align-items: center;
   justify-content: center;
-  min-height: 0;
-  height: 86px;
-  padding: 4px 2px;
+  min-height: 52px;
+  padding: 5px 2px;
   min-width: 0;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.figures .figureRow .figure b,
-.figures .figureRow .figure small {
-  white-space: nowrap;
-  overflow-wrap: normal;
-}
 .figures .figureRow [data-key="words"] b {
   font-size: clamp(11px, 3.6vw, 17px);
+}
+.figures .figureRow .figure small {
+  white-space: normal;
+  color: var(--text-2);
 }
 .figures .figurePanel .lineRow > span {
   flex: 0 0 auto;
   white-space: nowrap;
 }
-.monthJournals,
-.weekEntries {
+.monthJournals {
   padding: 12px 0;
 }
 .monthJournals h2 {
   font-size: 17px;
   margin: 0;
 }
-.monthJournals small,
-.weekEntries b {
+.monthJournals small {
   flex: none;
   color: var(--text-2);
 }
-.weekEntries .lineRow span {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text);
-  text-align: left;
-}
-[data-style="colorful"] .figureIcon {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  color: white;
-  background: linear-gradient(135deg, #76bffd, #347ed0);
-}
-[data-style="colorful"] .figure[data-key="days"] .figureIcon {
-  background: linear-gradient(135deg, #78debb, #22a37d);
-}
-[data-style="colorful"] .figure[data-key="streak"] .figureIcon {
-  background: linear-gradient(135deg, #ffb888, #ef7047);
-}
-[data-style="colorful"] .figureRow {
-  background: var(--surface);
-  border-radius: 16px;
-  gap: 0;
-}
-[data-style="colorful"] .figureRow .figure {
-  border: none;
-  gap: 4px;
-  padding-inline: 2px;
-}
-[data-style="colorful"] .figure small {
-  color: var(--text-2);
-}
-[data-style="colorful"] .figureRow button.figure:hover {
+.figureRow button.figure:hover {
   background: var(--accent-soft);
 }
-[data-style="colorful"] .summaryBlock h2::before,
-[data-style="colorful"] .calDetail h2::before,
-[data-style="colorful"] .monthJournals h2::before {
+[data-style="colorful"] .calDetail h2::before {
   content: "";
   display: inline-block;
   vertical-align: middle;
@@ -101,20 +55,6 @@
   height: 30px;
   border-radius: 50%;
   margin-inline-end: 8px;
-  background:
-    center/18px no-repeat
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z'/%3E%3C/svg%3E"),
-    linear-gradient(135deg, #97b2ff, #5368ca);
-}
-[data-style="colorful"]
-  :is(.weeklyReview .summaryBlock, .monthJournals)
-  h2::before {
-  background:
-    center/18px no-repeat
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'/%3E%3C/svg%3E"),
-    linear-gradient(135deg, #ffda65, #daa026);
-}
-[data-style="colorful"] .calDetail h2::before {
   background:
     center/18px no-repeat
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E"),
@@ -135,7 +75,6 @@
     :is(
       .summaryBlock,
       .monthJournals,
-      .weekEntries,
       .calDetail > section,
       .calendarPanel,
       .searchResults,
@@ -175,5 +114,133 @@
   }
   [data-style="colorful"] .summaryBlock .primary {
     border-radius: 24px;
+  }
+}
+
+.weekNote header,
+.weekTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.weeklyReview .weekNote {
+  gap: 0;
+}
+.weekNote header h2 {
+  margin: 0;
+  font-size: 20px;
+}
+main.review .weekNote .writeNote:has(> .actionIcon) {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  border: 0;
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.weekNote .writeNote:hover {
+  filter: brightness(0.92);
+}
+.weekNote .ready {
+  margin: 5px 0 12px;
+  font-size: 13px;
+}
+.weekNote .weekExcerpt {
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+}
+.weekNote .weekExcerpt.empty {
+  font-size: 15px;
+  color: var(--text-2);
+}
+.weekTools {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+  flex: none;
+}
+.weeklyEditor > .weekTools {
+  margin-top: auto;
+  justify-content: flex-end;
+}
+main.review
+  :is(.weekTools, .weeklyEditor .journalActions)
+  :is(button, a.btn):has(> .actionIcon) {
+  color: var(--accent);
+  font-weight: 500;
+  background: transparent;
+  padding: 6px 0;
+  border: 0;
+  font-size: 14px;
+  border-radius: 6px;
+  text-align: start;
+}
+main.review .weekTools .blogBtn:has(> .actionIcon) {
+  color: var(--text-2);
+}
+main.review
+  :is(.weekTools, .weeklyEditor .journalActions)
+  :is(button, a.btn):has(> .actionIcon):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+main.review
+  :is(.weekNote, .weeklyEditor)
+  :is(.writeNote, .weekTools > *, .journalActions > *)
+  > .actionIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  background: none;
+  color: inherit;
+}
+main.review :is(.weekNote, .weeklyEditor) .actionIcon svg {
+  width: 17px;
+  height: 17px;
+}
+.weeklyEditor .between,
+.weeklyEditor .journalActions {
+  flex-wrap: wrap;
+}
+.weeklyEditor .journalActions {
+  max-width: 100%;
+  column-gap: 18px;
+  row-gap: 0;
+}
+.weeklyEditor .journalActions [aria-expanded="true"] {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.weeklyEditor h2.dateTitle {
+  font-size: 22px;
+  margin: 12px 0 0;
+}
+.weeklyReview .summaryBlock .blogMsg {
+  color: var(--accent);
+}
+@media (max-width: 360px) {
+  .weekNote .weekTools {
+    column-gap: 8px;
+  }
+  main.review .weekNote .weekTools :is(button, a.btn):has(> .actionIcon) {
+    font-size: 13px;
+  }
+}
+@media (min-width: 881px) {
+  .weekNote .weekTools {
+    justify-content: flex-start;
+    gap: 24px;
+  }
+  .weekNote .weekExcerpt {
+    max-width: 40rem;
+    font-size: 17px;
   }
 }

@@ -7,7 +7,7 @@ import { db, bodyOf, type Page, type Weekly as Note } from "../infra/db/local";
 import { range, shiftDay, weekNumber } from "../domain/dates";
 import { usable } from "../features/review/reviews";
 import { endpoint, request, weekPrompt, failure } from "../infra/ai/local";
-import { dateName } from "./DayHeader";
+import { dateName, weekday } from "./DayHeader";
 import { config } from "./Model";
 import { Rhythm, levelOf } from "./Rhythm";
 import {
@@ -68,12 +68,19 @@ function Week({
 }) {
   const [value, setValue] = useState(note?.text ?? "");
   const [status, setStatus] = useState("");
-  const [preview, setPreview] = useState<string | null>(null);
   const [listing, list] = useState(false);
   const [openDay, showDay] = useState<string | null>(null);
+  const selectedEntry = pages.find((p) => p.day === openDay) ?? pages.at(-1);
   const [busy, lock] = useState(false);
   const [blogMsg, setBlogMsg] = useState("");
   const editor = useRef<HTMLTextAreaElement>(null);
+  function returnToWriting() {
+    list(false);
+    editor.current?.focus({ preventScroll: true });
+    requestAnimationFrame(() =>
+      editor.current?.scrollIntoView({ block: "nearest" }),
+    );
+  }
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.closest("main")?.scrollTo(0, 0);
@@ -127,6 +134,7 @@ function Week({
     };
   }, []); // The editor is keyed by its week.
   function change(text: string) {
+    if (ctrl.current) return;
     draft.current = text;
     setValue(text);
     setStatus(t("正在保存…", "Saving…"));
@@ -159,11 +167,17 @@ function Week({
             " Missing or outdated drafts are skipped.",
           )
         : "";
+    const replacement = draft.current.trim()
+      ? t(
+          "生成后将替换现有周记。",
+          "The result will replace the existing journal. ",
+        )
+      : t("生成后将自动保存周记。", "The result will be saved automatically. ");
     if (
       !confirm(
         t(
-          `将向 ${endpoint(config.base)} 发送 ${sources.length} 天的 AI 整理稿。${skip}起稿会先预览，继续吗？`,
-          `Send ${sources.length} daily AI drafts to ${endpoint(config.base)}?${skip} Review the result before using it.`,
+          `将向 ${endpoint(config.base)} 发送 ${sources.length} 天的 AI 整理稿。${skip}${replacement}继续吗？`,
+          `Send ${sources.length} daily AI drafts to ${endpoint(config.base)}? ${skip}${replacement}Continue?`,
         ),
       )
     )
@@ -172,26 +186,44 @@ function Week({
     ctrl.current = c;
     const timeout = setTimeout(() => c.abort("timeout"), 90000);
     lock(true);
-    setStatus(t("正在起稿…", "Drafting…"));
     try {
-      setPreview(
-        await request(
-          {
-            ...config,
-            prompt: (config.weekPrompt || weekPrompt).replace(
-              "{起止日期}",
-              start + " – " + end,
-            ),
-          },
-          c.signal,
-          {
-            day: start + " – " + end,
-            source: "每日 AI 整理稿",
-            entries: sources.map((p) => p.day + "\n" + p.summary),
-          },
-        ),
+      if (!(await flush())) return;
+      c.signal.throwIfAborted();
+      setStatus(t("正在起稿…", "Drafting…"));
+      const previous = base.current;
+      const text = await request(
+        {
+          ...config,
+          prompt: (config.weekPrompt || weekPrompt).replace(
+            "{起止日期}",
+            start + " – " + end,
+          ),
+        },
+        c.signal,
+        {
+          day: start + " – " + end,
+          source: "每日 AI 整理稿",
+          entries: sources.map((p) => p.day + "\n" + p.summary),
+        },
       );
-      setStatus("");
+      const next = { start, text, updated: new Date().toISOString() };
+      await db.transaction("rw", db.weeks, async () => {
+        const current = await db.weeks.get(start);
+        c.signal.throwIfAborted();
+        if (JSON.stringify(current) !== JSON.stringify(previous))
+          throw Error(
+            t(
+              "周记已在其他页面修改，请重新打开。",
+              "The journal changed elsewhere. Reopen it.",
+            ),
+          );
+        await db.weeks.put(next);
+        c.signal.throwIfAborted();
+      });
+      base.current = next;
+      draft.current = text;
+      setValue(text);
+      setStatus(t("周记已保存", "Weekly journal saved"));
     } catch (error) {
       setStatus(failure(error, c.signal));
     } finally {
@@ -240,7 +272,7 @@ function Week({
   }
   const ai = config.model ? (
     <button
-      className={busy ? "soft" : "soft actionFill"}
+      className="soft"
       onClick={() => (busy ? ctrl.current?.abort() : void generate())}
     >
       <ActionIcon kind={busy ? "cancel" : "ai"} />
@@ -264,9 +296,8 @@ function Week({
           <button
             className="plain"
             onClick={async () => {
+              ctrl.current?.abort();
               if (await flush()) {
-                ctrl.current?.abort();
-                setPreview(null);
                 list(false);
                 go(start);
               }
@@ -278,7 +309,7 @@ function Week({
             <button
               className="soft"
               aria-expanded={listing}
-              onClick={() => list(!listing)}
+              onClick={() => (listing ? returnToWriting() : list(true))}
             >
               <ActionIcon kind="book" />
               {t("本周日记", "This week")}
@@ -293,99 +324,79 @@ function Week({
           {dates} · {status || t("自动保存", "Autosaves")}
         </p>
         {listing && (
-          <div className="weekDays">
-            {pages.length ? (
-              pages.map((p) => {
-                const expanded = openDay === p.day;
-                return (
-                  <div key={p.day} className="weekDay">
-                    <button
-                      className="lineRow"
-                      aria-expanded={expanded}
-                      onClick={() => showDay(expanded ? null : p.day)}
-                    >
-                      {dateName(p.day)}
-                      <span className="weekDayToggle">
-                        {expanded ? t("收起", "Hide") : t("查看", "View")}
-                        <i
-                          aria-hidden="true"
-                          className={expanded ? "open" : ""}
-                        >
-                          ›
-                        </i>
-                      </span>
-                    </button>
-                    {expanded && (
-                      <section className="weekDayView">
-                        <h3>{t("日记原文", "Entry")}</h3>
-                        <p className="original">{bodyOf(p)}</p>
-                        {p.summary.trim() && (
-                          <>
-                            <h3>{t("AI 整理稿", "AI draft")}</h3>
-                            <Reading text={p.summary} daily />
-                          </>
-                        )}
-                        <button
-                          className="soft"
-                          onClick={() => {
-                            showDay(null);
-                            list(false);
-                            editor.current?.scrollIntoView({
-                              block: "center",
-                            });
-                          }}
-                        >
-                          <ActionIcon kind="back" />
-                          {t("返回周记", "Back to journal")}
-                        </button>
-                      </section>
-                    )}
-                  </div>
-                );
-              })
+          <div
+            className="weekDays"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") returnToWriting();
+            }}
+          >
+            {selectedEntry ? (
+              <>
+                <div
+                  className="weekPicker"
+                  role="group"
+                  aria-label={t("选择日记日期", "Choose a diary date")}
+                >
+                  {Array.from({ length: 7 }, (_, i) => {
+                    const day = shiftDay(start, i);
+                    const available = pages.some((p) => p.day === day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        aria-label={dateName(day) + " " + weekday(day)}
+                        disabled={!available}
+                        aria-pressed={selectedEntry.day === day}
+                        onClick={() => showDay(day)}
+                      >
+                        <span>{t("一二三四五六日"[i]!, "MTWTFSS"[i]!)}</span>
+                        {Number(day.slice(-2))}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="weekReferenceHeading">
+                  <h3 id="weekReferenceDate" aria-live="polite">
+                    {dateName(selectedEntry.day)} {weekday(selectedEntry.day)}
+                  </h3>
+                  <button className="plain" onClick={returnToWriting}>
+                    <ActionIcon kind="back" />
+                    {t("返回周记", "Back to journal")}
+                  </button>
+                </div>
+                <section
+                  key={selectedEntry.day}
+                  className="weekDayView"
+                  tabIndex={0}
+                  aria-labelledby="weekReferenceDate"
+                >
+                  <p className="original">{bodyOf(selectedEntry)}</p>
+                  {selectedEntry.summary.trim() && (
+                    <>
+                      <h3>{t("AI 整理稿", "AI draft")}</h3>
+                      <Reading text={selectedEntry.summary} daily />
+                    </>
+                  )}
+                </section>
+              </>
             ) : (
               <p>{t("本周暂无日记。", "No diary entries this week.")}</p>
             )}
           </div>
         )}
-        {preview !== null && (
-          <section className="weeklyPreview">
-            <h2>{t("起稿预览", "Draft preview")}</h2>
-            <div className="prose">{preview}</div>
-            <div className="sheetActions">
-              <button className="soft" onClick={() => setPreview(null)}>
-                <ActionIcon kind="cancel" />
-                {t("取消", "Cancel")}
-              </button>
-              <button
-                className="primary actionFill"
-                onClick={() => {
-                  change(
-                    value.trim() ? value.trimEnd() + "\n\n" + preview : preview,
-                  );
-                  setPreview(null);
-                }}
-              >
-                <ActionIcon kind="check" />
-                {value.trim()
-                  ? t("追加到周记", "Append to journal")
-                  : t("使用此稿", "Use this draft")}
-              </button>
-            </div>
-          </section>
-        )}
         <textarea
           ref={editor}
           aria-label={t("周记正文", "Weekly journal text")}
           value={value}
+          readOnly={busy}
           onChange={(e) => change(e.target.value)}
           placeholder={t(
             "写下这一周想记住的事。",
             "What would you like to remember from this week?",
           )}
         />
-        <div className="sheetActions">
-          <button className="soft" onClick={() => void copyBlog()}>
+        <div className="weekTools">
+          <button className="blogBtn" onClick={() => void copyBlog()}>
             <ActionIcon kind="copy" />
             {t("复制为博客 Markdown", "Copy as blog Markdown")}
           </button>
@@ -425,7 +436,7 @@ function Week({
     {
       key: "streak",
       value: m.longest + t(" 天", " days"),
-      label: t("连续", "Streak"),
+      label: t("最长连续", "Longest run"),
       rows: [streakRow(m)],
     },
   ];
@@ -468,32 +479,21 @@ function Week({
         )}
         cells={cells}
       />
-      {pages.length > 0 && (
-        <section className="weekEntries">
-          {pages.map((p) => (
-            <Link className="lineRow" key={p.day} to={"/today?day=" + p.day}>
-              <b>{dateName(p.day)}</b>
-              <span>{bodyOf(p).trim().slice(0, 80)}</span>›
-            </Link>
-          ))}
-        </section>
-      )}
-      <section className="summaryBlock">
-        <h2>{t("我的周记", "My weekly journal")}</h2>
-        <p className="ready">{ready}</p>
-        <p className="weekExcerpt">
-          {note?.text || t("本周还没写。", "No journal for this week yet.")}
-        </p>
-        <div className="sheetActions">
-          <button
-            className="primary actionFill"
-            onClick={() => go(start, "write")}
-          >
+      <section className="summaryBlock weekNote">
+        <header>
+          <h2>{t("我的周记", "My weekly journal")}</h2>
+          <button className="writeNote" onClick={() => go(start, "write")}>
             <ActionIcon kind="edit" />
             {note
               ? t("编辑周记", "Edit journal")
               : t("写周记", "Write journal")}
           </button>
+        </header>
+        <p className="ready">{ready}</p>
+        <p className={"weekExcerpt" + (note?.text ? "" : " empty")}>
+          {note?.text || t("本周还没写。", "No journal for this week yet.")}
+        </p>
+        <div className="weekTools">
           {config.model ? (
             <button
               className="soft"
@@ -508,11 +508,11 @@ function Week({
           ) : (
             ai
           )}
+          <button className="blogBtn" onClick={() => void copyBlog()}>
+            <ActionIcon kind="copy" />
+            {t("复制为博客 Markdown", "Copy as blog Markdown")}
+          </button>
         </div>
-        <button className="soft blogBtn" onClick={() => void copyBlog()}>
-          <ActionIcon kind="copy" />
-          {t("复制为博客 Markdown", "Copy as blog Markdown")}
-        </button>
         {blogMsg && (
           <p role="status" className="blogMsg">
             {blogMsg}
@@ -521,6 +521,7 @@ function Week({
       </section>
       <Themes days={pages} limit={6} />
       <Next
+        collapsed
         title={t(
           "下一步 · " + toTidy.length + " 天待整理",
           "Next · " + toTidy.length + " days to tidy",

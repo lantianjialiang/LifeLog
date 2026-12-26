@@ -77,8 +77,11 @@ export function wordFigure(
   const format = new Intl.NumberFormat(locale());
   return {
     key: "words",
-    value: compact(original) + " · " + compact(summary),
-    label: t("原文·整理稿", "Entry·draft"),
+    value: t(
+      `原文 ${compact(original)} 字`,
+      `Entry ${compact(original)} chars`,
+    ),
+    label: t("字数详情", "Character counts"),
     rows: [
       {
         key: "entry-total",
@@ -115,30 +118,6 @@ export function streakRow(m: ReturnType<typeof measure>): Row {
   };
 }
 
-function FigureIcon({ type }: { type: string }) {
-  const path =
-    type === "days"
-      ? "M4 12l5 5L20 6"
-      : type === "streak"
-        ? "M12 2c0 5 7 7 7 13a7 7 0 0 1-14 0c0-3 1-5 3-7l3 3z"
-        : "M4 20h4L20 8l-4-4L4 16z";
-  return (
-    <span className="figureIcon" aria-hidden>
-      <svg
-        width="17"
-        height="17"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d={path} />
-      </svg>
-    </span>
-  );
-}
 export function Figures({ items }: { items: Figure[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const active = items.find((item) => item.key === open && item.rows.length);
@@ -154,13 +133,13 @@ export function Figures({ items }: { items: Figure[] }) {
               aria-expanded={open === item.key}
               onClick={() => setOpen(open === item.key ? null : item.key)}
             >
-              <FigureIcon type={item.key} />
               <b>{item.value}</b>
-              <small>{item.label} ›</small>
+              <small>
+                {item.label} <span aria-hidden="true">›</span>
+              </small>
             </button>
           ) : (
             <div key={item.key} className="figure" data-key={item.key}>
-              <FigureIcon type={item.key} />
               <b>{item.value}</b>
               <small>{item.label}</small>
             </div>
@@ -193,17 +172,31 @@ export function Figures({ items }: { items: Figure[] }) {
   );
 }
 
-export function Next({ title, rows }: { title: string; rows: Row[] }) {
+export function Next({
+  title,
+  rows,
+  collapsed,
+}: {
+  title: string;
+  rows: Row[];
+  collapsed?: boolean;
+}) {
   if (!rows.length) return null;
-  return (
+  const links = rows.map((row) => (
+    <Link className="lineRow" key={row.key} to={row.to ?? "/today"}>
+      {row.text}
+      <span>{row.hint}</span>
+    </Link>
+  ));
+  return collapsed ? (
+    <details className="next">
+      <summary>{title}</summary>
+      {links}
+    </details>
+  ) : (
     <section className="next">
       <h3>{title}</h3>
-      {rows.map((row) => (
-        <Link className="lineRow" key={row.key} to={row.to ?? "/today"}>
-          {row.text}
-          <span>{row.hint}</span>
-        </Link>
-      ))}
+      {links}
     </section>
   );
 }

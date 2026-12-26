@@ -1,0 +1,354 @@
+.mePanel.settingsDetail {
+  gap: 12px;
+  width: min(100%, 640px);
+  padding-block-end: 24px;
+  overflow-wrap: anywhere;
+}
+
+main.settings:has(.settingsDetail) > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.settingsDetail :is(.backups, .trashPanel, .profileEditor) {
+  gap: 12px;
+  min-width: 0;
+}
+
+.settingsDetail :is(.backups, .trashPanel) > h2,
+.settingsDetail .profileHeader h1 {
+  font-size: clamp(22px, 5vw, 26px);
+  line-height: 1.3;
+  text-align: start;
+}
+
+.settingsDetail :is(.meBack, .profileHeader .meBack),
+.medalRoom .medalBack {
+  min-height: 44px;
+  width: fit-content;
+  gap: 7px;
+  color: var(--accent);
+}
+
+:root .settingsDetail .actionIcon,
+:root .medalRoom .actionIcon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  color: inherit;
+  background: none;
+}
+
+:root .settingsDetail :is(button, .btn) {
+  gap: 6px;
+  padding-inline: 12px;
+  border-radius: 8px;
+}
+
+:root .settingsDetail .primary {
+  background: var(--accent-fill);
+}
+
+:root .settingsDetail .soft {
+  background: var(--accent-soft);
+}
+
+.settingsDetail .backupActions,
+.settingsDetail .backupPlanActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.settingsDetail .backupActions {
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+
+.settingsDetail .backupActions > button:enabled {
+  border-color: var(--accent-fill);
+  color: var(--on-accent);
+  background: var(--accent-fill);
+}
+
+.settingsDetail:has(.plan) .backupActions > button:enabled {
+  border-color: var(--line);
+  color: var(--accent);
+  background: var(--surface);
+}
+
+.settingsDetail .backupStatus {
+  color: var(--accent);
+}
+
+.settingsDetail .plan {
+  margin-block-start: 8px;
+}
+
+.settingsDetail .plan h3 {
+  font-size: 18px;
+}
+
+.settingsDetail .backupPlanTotals {
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.settingsDetail .plan fieldset {
+  display: grid;
+  gap: 8px;
+  padding-block: 10px 4px;
+  min-width: 0;
+}
+
+.settingsDetail .plan legend {
+  padding-inline-end: 8px;
+  max-width: 100%;
+  font-weight: 700;
+}
+
+.settingsDetail .plan details {
+  margin: 0;
+  min-width: 0;
+}
+
+.settingsDetail .plan summary {
+  padding-inline: 10px;
+  gap: 6px;
+  border-radius: 8px;
+}
+
+.settingsDetail .plan summary::before {
+  content: "";
+  flex: 0 0 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+
+.settingsDetail .plan details[open] > summary::before {
+  transform: rotate(135deg);
+}
+
+.settingsDetail .plan .prose {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.settingsDetail .backupComparisonEntry {
+  margin-block: 12px;
+}
+
+.settingsDetail .backupConflict select {
+  max-width: 100%;
+  padding-inline: 10px;
+  font-size: 14px;
+}
+
+.settingsDetail .restoreCloud input {
+  flex: 0 0 18px;
+}
+
+.settingsDetail .backupPlanActions {
+  padding-block-start: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.settingsDetail :is(.trashList, .trashEmpty) {
+  margin-block-start: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.settingsDetail .trashList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settingsDetail .trashEntry {
+  flex: 1 1 160px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.settingsDetail .trashEntry time {
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.settingsDetail .trashEntry p {
+  margin-block-start: 3px;
+}
+
+.settingsDetail .trashEmpty {
+  padding-block: 18px;
+}
+
+.settingsDetail .profileHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.settingsDetail .profileEditor {
+  gap: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+
+.settingsDetail .profileEditRow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.settingsDetail .profileAvatarPicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-self: start;
+  gap: 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.settingsDetail .profileAvatarPicker .profileAvatar {
+  width: 56px;
+  height: 56px;
+}
+
+.settingsDetail .profilePickerLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.settingsDetail .profileAvatarPicker:hover .profilePickerLabel {
+  background: var(--accent-soft);
+}
+
+.settingsDetail .profileEditRow input:not([type="file"]) {
+  justify-self: start;
+  text-align: start;
+  border-radius: 8px;
+}
+
+.settingsDetail :is(.profileReset, .profileRowMessage) {
+  justify-self: start;
+  text-align: start;
+}
+
+.settingsDetail .profileActions {
+  justify-content: start;
+}
+
+.layout:has(.medalRoom),
+main.settings:has(.medalRoom) {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.medalRoom {
+  max-width: 640px;
+}
+
+.medalRoom a:focus-visible {
+  outline-color: var(--accent);
+}
+
+.medalRoom h1 {
+  color: var(--text);
+  font-size: clamp(22px, 5vw, 26px);
+}
+
+.medalRoom .medalHeading {
+  justify-content: space-between;
+  text-align: start;
+  color: var(--text);
+  padding-block-end: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.medalRoom .medalHeading p,
+.medalRoom :is(.medalGrid small, .medalNote, .medalDetail small) {
+  color: var(--text-2);
+}
+
+.medalRoom .medalHeading > span {
+  color: var(--accent);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.medalRoom .medalGrid a {
+  padding: 6px 2px;
+  overflow-wrap: anywhere;
+}
+
+.medalRoom .medalGrid a:hover {
+  background: var(--accent-soft);
+}
+
+.medalRoom .medalArt {
+  filter: none;
+}
+
+.medalRoom .medalDetail {
+  display: grid;
+  grid-template-columns: minmax(72px, 140px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(12px, 4vw, 24px);
+  margin-block-start: 16px;
+  padding-block: 18px;
+  border-block: 1px solid var(--line);
+  text-align: start;
+}
+
+.medalRoom .medalDetail .medalArt {
+  width: 100%;
+  margin: 0;
+}
+
+.medalRoom .medalDetailText {
+  display: grid;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+
+.medalRoom .medalDetailText p {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.medalRoom .medalDetail progress {
+  width: min(100%, 200px);
+  accent-color: var(--accent);
+}
+
+@media (max-width: 480px) {
+  .medalRoom .medalDetail {
+    grid-template-columns: clamp(72px, 27vw, 120px) minmax(0, 1fr);
+  }
+}

@@ -249,12 +249,12 @@ export function useBackup(
 }
 function Compare({ title, data }: { title: string; data: Content }) {
   return (
-    <details>
+    <details className="backupComparison">
       <summary>
         {title} · {data.entries.length} {t("条", "entries")}
       </summary>
       {data.entries.map((e, i) => (
-        <div key={i}>
+        <div className="backupComparisonEntry" key={i}>
           <time>{new Date(e.at).toLocaleString(locale())}</time>
           <div className="prose">{e.text}</div>
         </div>
@@ -390,10 +390,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
   }
   return (
     <section className="backups">
-      <h2>
-        <ActionIcon kind="download" />
-        {t(" 数据与备份 ", " Data and backups ")}
-      </h2>
+      <h2>{t(" 数据与备份 ", " Data and backups ")}</h2>
       <p>
         {t(
           " 日记保存在此浏览器，清除浏览数据会丢失。 ",
@@ -453,10 +450,15 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
           />
         </label>
       </div>
-      {info && <p role="status">{info}</p>}
+      {info && (
+        <p className="backupStatus" role="status">
+          {info}
+        </p>
+      )}
       {plan && (
-        <div className="plan">
-          <p>
+        <section className="plan" aria-labelledby="backup-preview-title">
+          <h3 id="backup-preview-title">{t("导入预览", "Import preview")}</h3>
+          <p className="backupPlanTotals">
             {t(
               "可新增 " +
                 plan.fresh.length +
@@ -602,7 +604,11 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
             </p>
           )}
           {plan.conflicts.map(({ local, incoming }) => (
-            <fieldset key={local.day} disabled={busy}>
+            <fieldset
+              className="backupConflict"
+              key={local.day}
+              disabled={busy}
+            >
               <legend>{local.day}</legend>
               <Compare title={t("本地", "Local")} data={local} />
               <Compare title={t("备份", "Backup")} data={incoming} />
@@ -624,36 +630,38 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
               </select>
             </fieldset>
           ))}
-          <button
-            className="primary actionFill"
-            disabled={
-              busy ||
-              plan.conflicts.some((c) => !choices[c.local.day]) ||
-              (!plan.fresh.length &&
-                !plan.conflicts.length &&
-                !plan.extras?.weeks.length &&
-                !plan.extras?.reviews.length &&
-                !plan.extras?.drafts?.length &&
-                !plan.extras?.trash?.length &&
-                !preferences &&
-                !includeCloud)
-            }
-            onClick={() => void apply(plan)}
-          >
-            <ActionIcon kind="check" />
-            {t(" 确认导入 ", " Confirm import ")}
-          </button>
-          <button
-            disabled={busy}
-            onClick={() => {
-              preview(undefined);
-              msg(t("已取消", "Cancelled"));
-            }}
-          >
-            <ActionIcon kind="cancel" />
-            {t(" 取消 ", " Cancel ")}
-          </button>
-        </div>
+          <div className="backupPlanActions">
+            <button
+              className="primary"
+              disabled={
+                busy ||
+                plan.conflicts.some((c) => !choices[c.local.day]) ||
+                (!plan.fresh.length &&
+                  !plan.conflicts.length &&
+                  !plan.extras?.weeks.length &&
+                  !plan.extras?.reviews.length &&
+                  !plan.extras?.drafts?.length &&
+                  !plan.extras?.trash?.length &&
+                  !preferences &&
+                  !includeCloud)
+              }
+              onClick={() => void apply(plan)}
+            >
+              <ActionIcon kind="check" />
+              {t(" 确认导入 ", " Confirm import ")}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => {
+                preview(undefined);
+                msg(t("已取消", "Cancelled"));
+              }}
+            >
+              <ActionIcon kind="cancel" />
+              {t(" 取消 ", " Cancel ")}
+            </button>
+          </div>
+        </section>
       )}
     </section>
   );

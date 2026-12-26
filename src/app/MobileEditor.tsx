@@ -1,67 +1,97 @@
+import { EntryMenu } from "./EntryMenu";
 import { registerEditor } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   blank,
   bodyOf,
   discard,
+  draft,
   save,
   withBody,
   type Content,
   type Page,
   type Draft,
 } from "../infra/db/local";
-import { request, failure } from "../infra/ai/local";
-import { config } from "./Model";
+import { Summary } from "./Summary";
 import { dateName, weekday, nextWeek, WeekDates } from "./DayHeader";
 import { shiftDay } from "../domain/dates";
-import { Reading } from "./Reading";
 import { useGrowingTextarea } from "./useGrowingTextarea";
 import "./today.css";
+
+export type EditorSnapshot = {
+  day: string;
+  page?: Page;
+  saved?: Draft;
+  unsaved?: string;
+};
+export type ResizePreparation = {
+  current: (() => Promise<EditorSnapshot>) | null;
+};
+
+export const draftSaved = () =>
+  t("草稿已保存 · 尚未写入日记", "Draft saved · Not yet in your diary");
+
+export const entrySaved = () => t("日记已保存", "Diary entry saved");
+export const unsavedEntry = () =>
+  t(
+    "当前原文尚未保存，请复制内容。",
+    "This entry is still unsaved. Copy your text.",
+  );
 
 export function MobileEditor({
   day,
   today,
   page,
   saved,
+  unsaved,
   select,
   fromCalendar,
   focus,
+  prepareResize,
 }: {
   day: string;
   today: string;
   page?: Page;
   saved?: Draft;
+  unsaved?: string;
   select: (day: string) => void;
   fromCalendar: boolean;
   focus?: boolean;
+  prepareResize: ResizePreparation;
 }) {
   const navigate = useNavigate();
   const back = "/calendar?day=" + day;
   const [base, setBase] = useState(page);
-  const current = useRef(page),
-    token = useRef(saved?.token);
-  const [text, setText] = useState(saved?.text ?? bodyOf(page ?? blank(day)));
+  const current = useRef(page);
+  const currentDraft = useRef(saved);
+  const [text, setText] = useState(
+    unsaved ?? saved?.text ?? bodyOf(page ?? blank(day)),
+  );
   const [info, msg] = useState(
-    saved
-      ? t("已恢复草稿", "Draft restored")
-      : page
-        ? t("已自动保存", "Saved")
-        : t("内容会自动保存", "Autosaves"),
+    unsaved !== undefined
+      ? unsavedEntry()
+      : saved
+        ? draftSaved()
+        : page
+          ? entrySaved()
+          : t("停笔后自动保存日记", "Diary entry saves automatically"),
   );
   const [mode, view] = useState<"write" | "original" | "summary">(
     fromCalendar ? "summary" : "write",
   );
-  const [editing, edit] = useState<string | null>(null);
-  const [status, tell] = useState("");
+  const [error, showError] = useState("");
   const [busy, lock] = useState(false);
   const [settling, setSettling] = useState(false);
+  const [needsCommit, setNeedsCommit] = useState(
+    !!saved || unsaved !== undefined,
+  );
   const mounted = useRef(false);
-  const ctrl = useRef<AbortController | null>(null);
   const queue = useRef(Promise.resolve());
-  const pending = useRef<(() => void) | null>(null);
+  const persisted = useRef(saved?.text ?? bodyOf(page ?? blank(day)));
+  const pending = useRef<((preserve?: boolean) => void) | null>(null);
   const input = useGrowingTextarea(mode === "write" ? text : "");
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -85,7 +115,6 @@ export function MobileEditor({
     return () => {
       mounted.current = false;
       flush();
-      ctrl.current?.abort();
       unregister();
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", flush);
@@ -95,9 +124,9 @@ export function MobileEditor({
     const updated = await save(
       next,
       current.current?.version ?? 0,
-      token.current,
+      currentDraft.current?.token,
     );
-    token.current = undefined;
+    currentDraft.current = undefined;
     current.current = updated;
     setBase(updated);
   }
@@ -111,7 +140,7 @@ export function MobileEditor({
               "原文未删除，请从右上角更多菜单删除",
               "Entry not deleted. Use the ⋯ menu to delete it.",
             )
-          : t("内容会自动保存", "Autosaves"),
+          : t("停笔后自动保存日记", "Diary entry saves automatically"),
       );
       return;
     }
@@ -120,15 +149,29 @@ export function MobileEditor({
       return;
     }
     msg(t("正在保存…", "Saving…"));
-    const flush = () => {
+    const flush = (preserve = false) => {
       if (pending.current !== flush) return;
       pending.current = null;
       queue.current = queue.current
         .then(async () => {
           const data = current.current ?? blank(day);
-          if (token.current || value !== bodyOf(data))
+          if (preserve || needsCommit || currentDraft.current) {
+            const draftId = crypto.randomUUID();
+            const next = {
+              day,
+              base: current.current?.version ?? 0,
+              text: value,
+              token: draftId,
+            };
+            await draft(next, currentDraft.current?.token);
+            currentDraft.current = next;
+            setNeedsCommit(true);
+          } else if (value !== bodyOf(data)) {
             await write(withBody(data, value));
-          if (!pending.current) msg(t("已自动保存", "Saved"));
+          }
+          persisted.current = value;
+          if (!pending.current)
+            msg(currentDraft.current ? draftSaved() : entrySaved());
         })
         .catch(() =>
           msg(
@@ -142,10 +185,55 @@ export function MobileEditor({
     pending.current = flush;
     setTimeout(flush, 500);
   }
-  async function open() {
-    if (settling || busy) return;
+  useLayoutEffect(() => {
+    prepareResize.current = async () => {
+      setSettling(true);
+      pending.current?.(true);
+      await queue.current;
+      const unsaved =
+        mode === "write" && persisted.current !== text ? text : undefined;
+      setSettling(false);
+      return {
+        day,
+        page: current.current,
+        saved: currentDraft.current,
+        unsaved,
+      };
+    };
+    return () => {
+      prepareResize.current = null;
+    };
+  }, [day, mode, prepareResize, text]);
+
+  async function saveDraft() {
+    if (
+      settling ||
+      !text.trim() ||
+      new TextEncoder().encode(text).length > 409600
+    )
+      return;
     setSettling(true);
-    if (saved && token.current && !pending.current) change(text);
+    pending.current = null;
+    const writeDraft = queue.current.then(async () => {
+      await write(withBody(current.current ?? blank(day), text));
+      persisted.current = text;
+      setNeedsCommit(false);
+      msg(entrySaved());
+    });
+    queue.current = writeDraft.catch(() => {
+      msg(
+        t(
+          "保存失败，请复制原文并检查空间或其他标签页。",
+          "Save failed. Copy your entry and check storage or other tabs.",
+        ),
+      );
+    });
+    await queue.current;
+    setSettling(false);
+  }
+  async function open() {
+    if (settling || busy || needsCommit) return;
+    setSettling(true);
     pending.current?.();
     await queue.current;
     if (!mounted.current) return;
@@ -157,66 +245,12 @@ export function MobileEditor({
     }
     setText(bodyOf(current.current));
     view("summary");
-    tell("");
-    if (!current.current.summary && config.model)
-      void generate(current.current);
+    showError("");
   }
-  async function generate(data: Page) {
-    const c = new AbortController();
-    ctrl.current = c;
-    const timer = setTimeout(() => c.abort("timeout"), 90000);
-    lock(true);
-    tell(t("正在整理日记…", "Creating AI draft…"));
-    try {
-      const summary = await request(config, c.signal, {
-        day,
-        entries: [bodyOf(data)],
-      });
-      await write({ ...data, summary, stale: false });
-      tell("");
-    } catch (e) {
-      tell(failure(e, c.signal));
-    } finally {
-      clearTimeout(timer);
-      lock(false);
-    }
-  }
-  async function finishEditing() {
-    if (settling) return;
-    setSettling(true);
-    try {
-      pending.current?.();
-      await queue.current;
-      if (mounted.current && editing === (current.current?.summary ?? ""))
-        edit(null);
-    } finally {
-      if (mounted.current) setSettling(false);
-    }
-  }
-  function changeSummary(value: string) {
-    edit(value);
-    tell(t("正在保存…", "Saving…"));
-    const flush = () => {
-      if (pending.current !== flush) return;
-      pending.current = null;
-      queue.current = queue.current
-        .then(async () => {
-          const data = current.current;
-          if (data && value !== data.summary)
-            await write({ ...data, summary: value, stale: false });
-          if (!pending.current) tell(t("已自动保存", "Saved"));
-        })
-        .catch(() =>
-          tell(
-            t(
-              "保存失败，请复制内容后重试。",
-              "Save failed. Copy your text and try again.",
-            ),
-          ),
-        );
-    };
-    pending.current = flush;
-    setTimeout(flush, 500);
+  async function saveSummary(next: Content) {
+    const writeSummary = queue.current.then(() => write(next));
+    queue.current = writeSummary.catch(() => {});
+    await writeSummary;
   }
   function chooseDay(value: string) {
     if (value > today || settling || value === day) return;
@@ -225,46 +259,27 @@ export function MobileEditor({
   }
   const hasDraft = fromCalendar && !!saved;
   const menu = (base || mode === "write") && (
-    <details className="more">
-      <summary aria-label={t("更多", "More")}>
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 22 22"
-          fill="currentColor"
-          aria-hidden="true"
+    <EntryMenu>
+      {mode === "write" && (
+        <button
+          disabled={busy || settling}
+          onClick={() => input.current?.focus({ preventScroll: true })}
         >
-          {[3, 11, 19].map((x) => (
-            <circle key={x} cx={x} cy="11" r="1.6" />
-          ))}
-        </svg>
-      </summary>
-      <div
-        onClick={(e) =>
-          e.currentTarget.closest("details")?.removeAttribute("open")
-        }
-      >
-        {mode === "write" && (
-          <button
-            disabled={busy || settling}
-            onClick={() => input.current?.focus({ preventScroll: true })}
-          >
-            <ActionIcon kind="edit" />
-            {t("编辑原文", "Edit original")}
-          </button>
-        )}
-        {base && (
-          <button
-            className="danger"
-            disabled={busy || settling || hasDraft}
-            onClick={() => void remove()}
-          >
-            <ActionIcon kind="trash" />
-            {t("删除日记", "Delete entry")}
-          </button>
-        )}
-      </div>
-    </details>
+          <ActionIcon kind="edit" />
+          {t("编辑原文", "Edit original")}
+        </button>
+      )}
+      {base && (
+        <button
+          className="danger"
+          disabled={busy || settling || hasDraft}
+          onClick={() => void remove()}
+        >
+          <ActionIcon kind="trash" />
+          {t("删除日记", "Delete entry")}
+        </button>
+      )}
+    </EntryMenu>
   );
   async function remove() {
     if (!base || busy || settling || hasDraft) return;
@@ -284,11 +299,10 @@ export function MobileEditor({
       const latest = current.current;
       if (
         !latest ||
-        token.current ||
-        (mode === "write" && text.trim() && text !== bodyOf(latest)) ||
-        (editing !== null && editing !== latest.summary)
+        currentDraft.current ||
+        (mode === "write" && text.trim() && text !== bodyOf(latest))
       ) {
-        (mode === "write" ? msg : tell)(
+        (mode === "write" ? msg : showError)(
           t(
             "请先保存修改，再删除日记。",
             "Save your changes before deleting the entry.",
@@ -302,11 +316,11 @@ export function MobileEditor({
       setBase(undefined);
       setText("");
       view("write");
-      edit(null);
+      persisted.current = "";
       msg(t("已移至最近删除", "Moved to Recently Deleted"));
       if (fromCalendar) void navigate(back, { replace: true });
     } catch {
-      (mode === "write" ? msg : tell)(
+      (mode === "write" ? msg : showError)(
         t("删除失败，请刷新重试。", "Delete failed. Refresh and try again."),
       );
     } finally {
@@ -357,8 +371,8 @@ export function MobileEditor({
             </div>
             <div className="journalActions">
               <button
-                className="soft mobileSummary actionFill"
-                disabled={busy || settling || !text.trim()}
+                className="plain mobileSummary"
+                disabled={busy || settling || needsCommit || !text.trim()}
                 onClick={() => void open()}
               >
                 <ActionIcon kind="ai" />
@@ -412,29 +426,16 @@ export function MobileEditor({
           )}
           onChange={(e) => change(e.target.value)}
         />
-      </div>
-    );
-  if (editing !== null)
-    return (
-      <div className="journal sheet fullEditor summaryEditor">
-        <h2>{t(" 编辑整理稿 ", " Edit AI draft ")}</h2>
-        <p role="status">
-          {status || t("修改自动保存", "Changes save automatically")}
-        </p>
-        <textarea
-          aria-label={t("AI 总结", "AI summary")}
-          value={editing}
-          readOnly={settling}
-          onChange={(e) => changeSummary(e.target.value)}
-        />
-        <button
-          className="primary actionFill summaryDone"
-          disabled={settling}
-          onClick={() => void finishEditing()}
-        >
-          <ActionIcon kind="save" />
-          {t(" 完成 ", " Done ")}
-        </button>
+        {needsCommit && (
+          <button
+            className="primary actionFill"
+            disabled={settling || !text.trim()}
+            onClick={() => void saveDraft()}
+          >
+            <ActionIcon kind="save" />
+            {base ? t("保存修改", "Save changes") : t("保存日记", "Save entry")}
+          </button>
+        )}
       </div>
     );
   return (
@@ -442,15 +443,13 @@ export function MobileEditor({
       <div className="between">
         <button
           className="plain"
-          disabled={settling}
+          disabled={settling || busy}
           onClick={() => {
-            ctrl.current?.abort();
             if (fromCalendar) {
               void navigate(back, { replace: true });
               return;
             }
             view("write");
-            edit(null);
           }}
         >
           {t(" ‹ 返回 ", " ‹ Back ")}
@@ -461,7 +460,7 @@ export function MobileEditor({
         {(["original", "summary"] as const).map((m, i) => (
           <button
             key={m}
-            disabled={settling}
+            disabled={settling || busy}
             aria-pressed={mode === m}
             onClick={() => {
               view(m);
@@ -482,94 +481,16 @@ export function MobileEditor({
           )}
         </Link>
       )}
-      {status && <p role="status">{status}</p>}
-      {mode === "original" ? (
-        <div className="prose">{bodyOf(base)}</div>
-      ) : (
-        <>
-          {base.summary && (
-            <p>
-              {base.stale
-                ? t(
-                    "原文已修改 · 整理稿可更新",
-                    "Entry changed · Draft can be updated",
-                  )
-                : t("AI 整理于 ", "AI draft at ") +
-                  new Date(base.updated).toLocaleTimeString("zh-CN", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }) +
-                  t(" · 原文保持不变", " · Original preserved")}
-            </p>
-          )}
-          {!base.summary && !busy && (
-            <p>
-              {t(
-                " 尚未生成整理稿，原文已保存。 ",
-                " No AI draft yet. Your entry is saved. ",
-              )}
-            </p>
-          )}
-          <Reading daily text={base.summary} />
-          <div className="sheetActions">
-            {busy ? (
-              <button onClick={() => ctrl.current?.abort()}>
-                <ActionIcon kind="cancel" />
-                {t(" 取消生成 ", " Cancel generation ")}
-              </button>
-            ) : config.model ? (
-              <button
-                className="soft actionFill"
-                disabled={hasDraft || settling}
-                onClick={() => void generate(base)}
-              >
-                <ActionIcon kind="ai" />
-                {base.summary
-                  ? t("重新生成", "Regenerate")
-                  : t("生成整理稿", "Generate AI draft")}
-              </button>
-            ) : (
-              <Link className="btn soft" to="/settings?panel=model">
-                <ActionIcon kind="connect" />
-                {t(" 连接 AI 模型 ", " Connect AI model ")}
-              </Link>
-            )}
-            <button
-              className="soft"
-              disabled={busy || hasDraft || settling}
-              onClick={() => {
-                view("summary");
-                tell("");
-                edit(base.summary);
-              }}
-            >
-              <ActionIcon kind="edit" />
-              {t(" 编辑 ", " Edit ")}
-            </button>
-            {base.summary && (
-              <button
-                className="soft"
-                onClick={() =>
-                  void navigator.clipboard
-                    .writeText(base.summary)
-                    .then(() => tell(t("已复制", "Copied")))
-                    .catch(() =>
-                      tell(
-                        t(
-                          "复制失败，请手动复制",
-                          "Copy failed. Select the text to copy it.",
-                        ),
-                      ),
-                    )
-                }
-              >
-                <ActionIcon kind="copy" />
-                {t(" 复制 ", " Copy ")}
-              </button>
-            )}
-          </div>
-        </>
-      )}
+      {error && <p role="alert">{error}</p>}
+      {mode === "original" ? <div className="prose">{bodyOf(base)}</div> : null}
+      <div hidden={mode !== "summary"}>
+        <Summary
+          data={base}
+          disabled={hasDraft || settling}
+          commit={saveSummary}
+          onSaving={lock}
+        />
+      </div>
     </div>
   );
 }

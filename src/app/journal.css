@@ -1,6 +1,5 @@
 .between,
 .lineRow,
-.sheetActions,
 .segments,
 .chips {
   display: flex;
@@ -35,8 +34,7 @@
   background: var(--accent-soft);
   gap: 0;
 }
-.segments button,
-.sheetActions > * {
+.segments button {
   flex: 1;
 }
 .segments button {
@@ -124,13 +122,13 @@
 .more > div {
   position: absolute;
   z-index: 3;
-  top: 100%;
+  top: calc(100% + 4px);
   right: 0;
+  min-width: 154px;
   padding: 6px;
-  border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--surface-raised);
-  box-shadow: var(--menu-shadow);
+  box-shadow: 0 6px 26px #14284126;
 }
 .more button {
   width: 100%;
@@ -148,9 +146,51 @@
   padding: 0;
   min-width: 44px;
 }
-.more summary {
-  font-size: 23px;
+.more > summary {
+  display: grid;
+  place-items: center;
+  justify-content: center;
+  list-style: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: transparent;
 }
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+.more[open] > summary {
+  background: var(--accent-soft);
+}
+.checkIn > .more {
+  margin-left: auto;
+  order: 1;
+}
+.more > div button {
+  justify-content: flex-start;
+  gap: 10px;
+  padding-inline: 12px;
+  font-size: 15px;
+  background: transparent;
+}
+.more > div button.danger:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+}
+.more > div button .actionIcon[data-kind] {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  color: inherit;
+  background: none;
+}
+.more > div button .actionIcon svg {
+  width: 18px;
+  height: 18px;
+}
+
 .reading p,
 .journal .prose {
   color: var(--text);
@@ -175,10 +215,6 @@
   padding: 6px 12px;
   color: var(--accent);
   font-size: 14px;
-}
-.sheetActions {
-  margin-top: auto;
-  padding-top: 28px;
 }
 .recap {
   background: var(--surface);
@@ -328,6 +364,12 @@
 }
 .figurePanel {
   border-top: 1px solid var(--line);
+}
+.next summary {
+  cursor: pointer;
+  padding-block: 12px;
+  font-weight: 600;
+  font-size: 15px;
 }
 .next h3,
 .themes h3 {
@@ -601,48 +643,89 @@
   text-align: center;
   font-size: inherit;
 }
-.weeklyReview .sheetActions,
-.weeklyPreview .sheetActions {
-  padding-top: 0;
+.weeklyEditor .weekDays {
+  flex: none;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 14px;
+  min-width: 0;
 }
-.weekDays {
-  border-top: 1px solid var(--line);
+.weekPicker {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
 }
-.weekDayToggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.weekDayToggle i {
-  font-style: normal;
-  line-height: 1;
-  transition: transform 0.15s;
-}
-.weekDayToggle i.open {
-  transform: rotate(-90deg);
-}
-.weekDayView {
-  display: flex;
+.weekPicker button {
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 0 16px;
-  border-bottom: 1px solid var(--line);
+  min-height: 52px;
+  padding: 4px 0;
+  gap: 1px;
+  font-weight: 600;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  border: 0;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--surface);
 }
-.weekDayView h3 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-2);
+.weekPicker button[aria-pressed="true"] {
+  background: var(--accent-fill);
+  color: var(--on-accent);
 }
-.weekDayView .original {
+.weekPicker button:disabled {
+  background: none;
+  color: var(--text-disabled);
+  font-weight: 400;
+}
+.weekPicker button span {
+  font-size: 12px;
+  font-weight: 400;
+}
+.weekReferenceHeading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 6px;
+  gap: 0 8px;
+}
+.weekReferenceHeading button.plain {
+  background: none;
+  font-size: 14px;
+  gap: 5px;
+}
+.weekReferenceHeading .plain .actionIcon {
+  display: grid;
+  place-items: center;
   margin: 0;
-  font-size: 15px;
-  line-height: 1.75;
-  white-space: pre-wrap;
+  width: 16px;
+  height: 16px;
+  background: none;
+  color: inherit;
+}
+.weekDays .weekDayView {
+  display: block;
+  padding: 0 4px 0 0;
+  max-height: clamp(100px, 24dvh, 280px);
+  overflow: auto;
+  scrollbar-width: thin;
+  border-radius: 0;
+  background: transparent;
   overflow-wrap: anywhere;
 }
-.weekDayView .soft {
-  align-self: flex-start;
+.weekDayView .original {
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+.weekDayView h3 {
+  font-size: 14px;
+  margin-top: 16px;
+  color: var(--text-2);
+}
+.weeklyEditor:has(.weekDays) > textarea {
+  padding-top: 6px;
 }
 .weekExcerpt {
   display: -webkit-box;
@@ -650,9 +733,6 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   white-space: pre-wrap;
-}
-.weeklyPreview {
-  border: 1px solid var(--line);
 }
 .backupActions {
   display: grid;

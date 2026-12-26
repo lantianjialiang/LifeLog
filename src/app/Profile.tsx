@@ -140,7 +140,7 @@ export function EditProfile({
   }
 
   return (
-    <div className="mePanel profilePanel">
+    <div className="mePanel profilePanel settingsDetail">
       <header className="profileHeader">
         <Link
           className="meBack"
@@ -148,19 +148,8 @@ export function EditProfile({
           replace
           aria-label={t("返回我", "Back to Me")}
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            width="24"
-            height="24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="m15 4-8 8 8 8" />
-          </svg>
+          <ActionIcon kind="back" />
+          {t("返回我", "Back to Me")}
         </Link>
         <h1 tabIndex={-1} ref={titleRef}>
           {t("编辑个人资料", "Edit profile")}
@@ -177,6 +166,10 @@ export function EditProfile({
               avatar={profile.avatar}
               alt={t("头像预览", "Avatar preview")}
             />
+            <span className="profilePickerLabel">
+              <ActionIcon kind="upload" />
+              {t("选择头像", "Choose avatar")}
+            </span>
             <input
               id="profile-avatar"
               type="file"
@@ -258,7 +251,7 @@ export function EditProfile({
           <Link className="btn" to="/settings" replace>
             {t("取消", "Cancel")}
           </Link>
-          <button className="primary actionFill" type="submit" disabled={busy}>
+          <button className="primary" type="submit" disabled={busy}>
             <ActionIcon kind="save" />
             {t("保存", "Save")}
           </button>

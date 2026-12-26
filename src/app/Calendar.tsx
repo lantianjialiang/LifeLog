@@ -1,7 +1,12 @@
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
-import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { range } from "../domain/dates";
 import { SearchResults } from "./SearchResults";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -59,18 +64,73 @@ export function MonthPicker({
 }
 export function Calendar({ today }: { today: string }) {
   const [params] = useSearchParams();
-  const initial = z.iso.date().safeParse(params.get("day")).data ?? today;
-  const [q, search] = useState(""),
-    [day, set] = useState(initial);
+  const day = z.iso.date().safeParse(params.get("day")).data ?? today;
+  const reading = params.get("entry") === "full";
+  const location = useLocation();
+  const navigate = useNavigate();
+  const entryHeading = useRef<HTMLHeadingElement>(null);
+  const readLink = useRef<HTMLAnchorElement>(null);
+  const wasReading = useRef(false);
+  const q: string = location.state?.calendarQuery ?? "";
+  function search(calendarQuery: string) {
+    void navigate(
+      { search: location.search },
+      { replace: true, state: { calendarQuery } },
+    );
+  }
+  function selectDay(next: string) {
+    void navigate("/calendar?day=" + next, {
+      replace: true,
+      state: location.state,
+    });
+  }
   const query = q.trim();
   const month = day.slice(0, 7);
-  const pages = useLiveQuery(() => monthPages(month), [month]) ?? [];
+  const pages = useLiveQuery(() => monthPages(month), [month]);
   const records = new Map(
-    pages.filter((p) => p.entries.length || p.summary).map((p) => [p.day, p]),
+    (pages ?? [])
+      .filter((p) => p.entries.length || p.summary)
+      .map((p) => [p.day, p]),
   );
   const selected = records.get(day);
   const raw = selected ? bodyOf(selected) : "";
   const link = "/today?day=" + day;
+  const calendarLink = "/calendar?day=" + day;
+  useEffect(() => {
+    if (reading) {
+      entryHeading.current?.closest("main")?.scrollTo(0, 0);
+      window.scrollTo(0, 0);
+      entryHeading.current?.focus({ preventScroll: true });
+    } else if (wasReading.current) {
+      readLink.current?.focus();
+    }
+    wasReading.current = reading;
+  }, [reading, day]);
+
+  if (reading)
+    return (
+      <div className="calendarReading">
+        <Link className="btn soft" to={calendarLink} replace>
+          <ActionIcon kind="back" />
+          {t("返回日历", "Back to calendar")}
+        </Link>
+        <article>
+          <h2 ref={entryHeading} tabIndex={-1}>
+            {t(
+              day.slice(0, 4) + "年" + dateName(day),
+              dateName(day) + ", " + day.slice(0, 4),
+            )}{" "}
+            {weekday(day)}
+          </h2>
+          <p className="prose">
+            {raw ||
+              (pages
+                ? t("这一天还没有记录。", "No entry for this date.")
+                : t("正在读取日记…", "Loading entry…"))}
+          </p>
+        </article>
+      </div>
+    );
   return (
     <>
       <input
@@ -95,9 +155,9 @@ export function Calendar({ today }: { today: string }) {
             today={today}
             day={day}
             records={records}
-            set={set}
+            set={selectDay}
             changeMonth={(m) =>
-              set(m === today.slice(0, 7) ? today : m + "-01")
+              selectDay(m === today.slice(0, 7) ? today : m + "-01")
             }
           />
           <div className="calDetail">
@@ -107,15 +167,19 @@ export function Calendar({ today }: { today: string }) {
               </h2>
               {raw ? (
                 <>
-                  <div className="lineRow calExcerpt">
-                    <span className="desktop">{raw}</span>
-                    <span className="mobile">{raw.slice(0, 50)}</span>
-                  </div>
-                  <div className="lineRow">
+                  <p className="calExcerpt">{raw}</p>
+                  <div className="excerptTools">
                     <span>
                       {Array.from(raw).length}
-                      {t(" 字 ", " characters ")}
+                      {t(" 字", " characters")}
                     </span>
+                    <Link
+                      className="plain"
+                      ref={readLink}
+                      to={calendarLink + "&entry=full"}
+                    >
+                      {t("读全文", "Read full entry")}
+                    </Link>
                   </div>
                 </>
               ) : (
@@ -209,7 +273,7 @@ export function CalendarPanel({
                 {p && (
                   <small>
                     {d === today ? t("今天 · ", "Today · ") : ""}
-                    {(p.entries[0]?.text || p.summary).slice(0, 12)}
+                    {p.entries[0]?.text || p.summary}
                   </small>
                 )}
               </button>

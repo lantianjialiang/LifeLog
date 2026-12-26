@@ -47,8 +47,13 @@ export function DayHeader({
       <div className="dateHeader">
         <div>
           <label className="picker">
-            {dateName(day)}
-            <span className="desktop"> {weekday(day)}</span>
+            <span className="dateYear">
+              {t(day.slice(0, 4) + "年", day.slice(0, 4))}
+            </span>
+            {dateName(day)} <span className="dateWeekday">{weekday(day)}</span>
+            {day === today && (
+              <span className="todayFlag">{t("今天", "Today")}</span>
+            )}
             <input
               aria-label={t("日记日期", "Diary date")}
               type="date"
@@ -63,10 +68,6 @@ export function DayHeader({
               }}
             />
           </label>
-          <p>
-            {t(day.slice(0, 4) + "年", day.slice(0, 4))}
-            <span className="mobile"> · {weekday(day)}</span>
-          </p>
         </div>
         <button
           className={day === today ? "mobile" : ""}
@@ -77,7 +78,13 @@ export function DayHeader({
       </div>
       <section className="week">
         <div className="weekTop">
-          <h3>{t(" 本周 ", " This week ")}</h3>
+          <h3>
+            {range(day, "week").from === range(today, "week").from
+              ? t("本周", "This week")
+              : dateName(range(day, "week").from) +
+                " – " +
+                dateName(range(day, "week").to)}
+          </h3>
           <button
             aria-label={t("上一周", "Previous week")}
             onClick={() => set(shift(day, -7))}

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { generateDailySummary, mockDailySummary } from "./mock-daily-summary";
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
 test("mobile review hierarchy, persistence, trash and stale sources", async ({
   page,
@@ -31,6 +32,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await page.getByLabel("日记原文").fill("私密原文");
   await page.getByLabel("日记原文").blur();
   await page.getByRole("button", { name: /AI 总结/ }).click();
+  await generateDailySummary(page);
   await expect(page.locator(".reading")).toContainText("整理正文");
   await page.getByText("‹ 返回").click();
   await expect(page.getByLabel("日记原文")).toHaveValue("私密原文");
@@ -62,11 +64,12 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await expect(page.getByRole("heading", { name: "时间线" })).toBeVisible();
   await page.getByRole("button", { name: /12月 开始散步/ }).click();
   await expect(page.getByText("月度记录")).toBeVisible();
-  await page.getByLabel("2026-12-22").click();
+  await page.getByRole("link", { name: "2026-12-22", exact: true }).click();
+  await expect(page.getByLabel("日记原文")).toHaveValue("私密原文");
   await page.getByLabel("日记原文").fill("改过原文");
   await page.getByLabel("日记原文").blur();
   await page.getByRole("button", { name: /AI 总结/ }).click();
-  await expect(page.getByText(/整理稿可更新/)).toBeVisible();
+  await expect(page.getByText("原文已变化，请核对旧总结。")).toBeVisible();
   await page.getByLabel("更多").click();
   page.once("dialog", (d) => void d.accept());
   await page.getByText("删除日记").click();
@@ -90,9 +93,10 @@ test("calendar opens the selected summary and returns to the same date", async (
   page,
 }) => {
   const day = "2024-02-29";
+  await mockDailySummary(page, "初版整理稿");
   await page.goto("/#/today?day=" + day);
   await page.getByLabel("日记原文").fill("闰日");
-  await expect(page.getByText(/已自动保存/)).toBeVisible();
+  await expect(page.getByText("日记已保存")).toBeVisible();
   await page.goto("/#/calendar");
   await expect(page.locator("main.calendar")).toHaveCSS(
     "background-color",
@@ -103,17 +107,15 @@ test("calendar opens the selected summary and returns to the same date", async (
   await page.getByLabel("月份").fill("2024-02");
   await page.getByLabel(day).click();
   await page.getByRole("link", { name: "AI 总结", exact: true }).click();
-  await expect(page.getByText(/尚未生成整理稿/)).toBeVisible();
+  await expect(page.locator(".summaryCard .reading")).toHaveCount(0);
   await page.getByLabel("更多").click();
   await expect(page.locator("details.more[open]")).toHaveCount(1);
   await page.locator("h2.dateTitle").click();
   await expect(page.locator("details.more[open]")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "编辑", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "编辑", exact: true }).click();
+  await generateDailySummary(page);
+  await page.getByRole("button", { name: "编辑总结", exact: true }).click();
   await page.getByLabel("AI 总结").fill("闰日整理稿");
-  await page.getByRole("button", { name: "完成" }).click();
+  await page.getByRole("button", { name: "保存总结" }).click();
   await expect(page.locator(".reading")).toHaveText("闰日整理稿");
   await page.getByText("‹ 返回").click();
   await expect(page.getByLabel(day)).toHaveAttribute("aria-pressed", "true");
@@ -140,7 +142,7 @@ test("full-width mobile reviews show rhythm, figures and drill-down", async ({
   for (const day of ["2024-02-01", "2024-02-28", "2024-02-29"]) {
     await page.goto("/#/today?day=" + day);
     await page.getByLabel("日记原文").fill("闰日记录");
-    await expect(page.getByText(/已自动保存/)).toBeVisible();
+    await expect(page.getByText("日记已保存")).toBeVisible();
   }
   await page.goto("/#/review");
   await expect(
@@ -151,7 +153,7 @@ test("full-width mobile reviews show rhythm, figures and drill-down", async ({
   await page.getByLabel("回顾月份").fill("2024-02");
   await expect(page.locator(".figure b")).toHaveText([
     "3 天",
-    "12 · 0",
+    "原文 12 字",
     "2 天",
   ]);
   await expect(page.locator(".rhythmCell")).toHaveCount(29);
@@ -166,7 +168,11 @@ test("full-width mobile reviews show rhythm, figures and drill-down", async ({
   await expect(page.locator(".rhythmCell")).toHaveCount(12);
   await page.getByLabel("2024年2月").click();
   await expect(page.locator(".rhythmCell")).toHaveCount(29);
-  await page.getByLabel("2024-02-29").click();
+  await expect(page.getByRole("link", { name: "2024-02-02" })).toHaveAttribute(
+    "href",
+    "#/today?day=2024-02-02",
+  );
+  await page.getByRole("link", { name: "2024-02-29", exact: true }).click();
   await expect(page.getByLabel("日记原文")).toHaveValue("闰日记录");
   await page.goto("/#/settings?panel=model");
   await expect(page.getByLabel("模型名称")).toHaveCSS("width", "322px");

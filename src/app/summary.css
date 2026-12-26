@@ -1,0 +1,118 @@
+.summaryActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.summaryCard .reading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.journal.sheet .summaryCard {
+  padding: 0;
+  margin: 10px 0 0;
+  gap: 16px;
+  border-radius: 0;
+  background: transparent;
+}
+.journal.sheet .summaryCard .aiHead {
+  align-items: flex-start;
+  gap: 10px;
+}
+.journal.sheet .aiHead h3 {
+  font-size: 17px;
+}
+.journal.sheet .aiHead p {
+  font-size: 14px;
+  line-height: 1.65;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.summaryCard .aiHead > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.summaryChoices {
+  display: grid;
+  gap: 0;
+}
+.summaryChoices .summaryOption {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  align-items: center;
+  color: var(--text);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  border: none;
+  border-top: 1px solid var(--line);
+  padding: 8px 2px;
+  min-height: 48px;
+}
+main:is(.today, .review) .summaryChoices .summaryOption:has(> .actionIcon) {
+  border-radius: 0;
+}
+.journal.sheet .summaryOption {
+  min-height: 56px;
+  font-size: 15px;
+}
+.summaryChoices .summaryOption:is(a, :enabled):hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.summaryChoices .summaryOption:disabled {
+  color: var(--text-2);
+  opacity: 0.7;
+}
+.summaryChoices .summaryOption .actionIcon,
+.journal.sheet .aiHead > .actionIcon {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+  background: none;
+}
+.summaryChoices .summaryOption .actionIcon svg {
+  width: 18px;
+  height: 18px;
+}
+.journal.sheet .aiHead > .actionIcon {
+  margin-top: 2px;
+}
+.journal.sheet .aiHead > .actionIcon svg {
+  width: 22px;
+  height: 22px;
+}
+.summaryOption .rowArrow {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-left: auto;
+  color: var(--text-2);
+}
+.summaryCard .summaryActions:not(.summaryChoices) {
+  flex-direction: row-reverse;
+}
+.summaryCard .summaryActions:not(.summaryChoices) button {
+  flex: 1;
+  padding: 6px 12px;
+  min-width: fit-content;
+}
+.journal.sheet .summaryCard textarea {
+  min-height: clamp(160px, 32dvh, 380px);
+  font-size: 16px;
+  line-height: 1.75;
+  resize: vertical;
+}
+.summaryCard :is(button, a):focus-visible,
+.more summary:focus-visible,
+.weekTools :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

@@ -548,3 +548,23 @@ a.mePreference:hover,
     padding-inline: 12px;
   }
 }
+
+.licenseInfo summary {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--text-2);
+  font-weight: 400;
+  font-size: 12px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.licenseInfo summary span:last-child {
+  color: var(--accent);
+}
+.licenseInfo p {
+  white-space: pre-line;
+  padding: 12px 0 24px;
+}

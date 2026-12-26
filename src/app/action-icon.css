@@ -114,7 +114,7 @@
   }
 
   [data-style="colorful"]
-    :is(.journalActions, .sheetActions, .calDetail .actions)
+    :is(.journalActions, .calDetail .actions)
     .actionIcon {
     width: 20px;
     height: 20px;

@@ -105,8 +105,6 @@ function App() {
     title.current?.parentElement?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   }, [pathname, panel]);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [home, setHome] = useState(0);
   const data = useLiveQuery(async () => {
     try {
       return await backupDates();
@@ -138,24 +136,6 @@ function App() {
     settings: "Me",
   };
   const weeklyForm = id === "review" && new URLSearchParams(search).has("mode");
-  const month = editing
-    ? lang === "en"
-      ? new Date(editing.slice(0, 7) + "-01T00:00:00Z").toLocaleDateString(
-          "en",
-          { month: "short", timeZone: "UTC" },
-        ) +
-        " " +
-        editing.slice(0, 4)
-      : editing.slice(0, 4) +
-        t("年", " ") +
-        Number(editing.slice(5, 7)) +
-        t("月", " ")
-    : null;
-  function goHome() {
-    if (!editing || editing === today) return;
-    setHome((n) => n + 1);
-    void navigate("/today");
-  }
   const heading = (
     <h1
       className={
@@ -164,18 +144,7 @@ function App() {
       tabIndex={-1}
       ref={title}
     >
-      {id === "today" ? (
-        <button
-          className="headHome"
-          onClick={goHome}
-          title={t("回到今天", "Back to today")}
-        >
-          {t(label, english[id])}
-        </button>
-      ) : (
-        t(label, english[id])
-      )}
-      {id === "today" && month && <span className="headMonth">{month}</span>}
+      {t(label, english[id])}
     </h1>
   );
   return (
@@ -258,7 +227,11 @@ function App() {
           {id === "today" && backup.reminder}
         </Status>
         {!standalone &&
-          (id === "today" ? <div className="head">{heading}</div> : heading)}
+          (id === "today" ? (
+            <div className="sr-only todayTitle">{heading}</div>
+          ) : (
+            heading
+          ))}
         {data === undefined ? (
           <p>{t(" 正在打开本地日记… ", " Opening your diary… ")}</p>
         ) : !data ? (
@@ -270,11 +243,10 @@ function App() {
           </p>
         ) : id === "today" ? (
           <Editor
-            key={search + "#" + home}
+            key={search}
             initial={new URLSearchParams(search).get("day")}
             today={today}
             focus={new URLSearchParams(search).has("day")}
-            onDay={setEditing}
           />
         ) : id === "settings" ? (
           panel === "medals" ? (

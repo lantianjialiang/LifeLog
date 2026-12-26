@@ -1,0 +1,215 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const day = "2024-12-23";
+const original = "第一段原文\n\n第二段原文";
+const previous = "手动整理第一段\n\n手动整理第二段";
+
+async function stored(page: Page) {
+  return page.evaluate(
+    (day) =>
+      new Promise<{
+        page?: {
+          entries: { text: string }[];
+          summary: string;
+          version: number;
+        };
+        draft?: { text: string };
+      }>((resolve, reject) => {
+        const request = indexedDB.open("LifeLogLocal");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const database = request.result;
+          const transaction = database.transaction(["pages", "drafts"]);
+          const entry = transaction.objectStore("pages").get(day);
+          const draft = transaction.objectStore("drafts").get(day);
+          transaction.oncomplete = () => {
+            database.close();
+            resolve({ page: entry.result, draft: draft.result });
+          };
+          transaction.onerror = () => {
+            database.close();
+            reject(transaction.error);
+          };
+        };
+      }),
+    day,
+  );
+}
+
+test.use({ serviceWorkers: "block" });
+
+for (const width of [880, 881]) {
+  test(`AI summary saves directly and confirms replacements at ${width}px`, async ({
+    page,
+  }) => {
+    const mobile = width === 880;
+    await page.setViewportSize({ width, height: 900 });
+    let calls = 0;
+    let releaseCancelled = () => {};
+    let releaseConflict = () => {};
+    const conflict = new Promise<void>((resolve) => {
+      releaseConflict = resolve;
+    });
+    const cancelled = new Promise<void>((resolve) => {
+      releaseCancelled = resolve;
+    });
+    await page.route("https://api.example.com/**", async (route) => {
+      const sequence = ++calls;
+      if (sequence === 2) await cancelled;
+      if (sequence === 6) await conflict;
+      if (sequence === 4) {
+        await route.abort();
+      } else if (sequence === 3) {
+        await route.fulfill({
+          status: 500,
+          headers: { "access-control-allow-origin": "*" },
+          body: "test failure",
+        });
+      } else {
+        await route
+          .fulfill({
+            headers: { "access-control-allow-origin": "*" },
+            json: {
+              choices: [{ message: { content: "生成的新总结 " + sequence } }],
+            },
+          })
+          .catch((error: unknown) => {
+            if (sequence !== 2) throw error;
+          });
+      }
+    });
+    await page.goto("/#/settings?panel=model");
+    await page.getByLabel("模型名称").fill("synthetic");
+    await page.getByLabel("API Base URL").fill("https://api.example.com/v1");
+    await page.getByText("保存配置", { exact: true }).click();
+    await expect(page.locator(".connection")).toContainText("已保存");
+
+    const today = "/#/today?day=" + day;
+    await page.goto(today);
+    const entry = page.getByLabel("日记原文");
+    const summary = page.getByRole("textbox", { name: "AI 总结" });
+    const open = page.getByRole("button", { name: "AI 总结", exact: true });
+    const generate = page.getByRole("button", { name: "生成总结" });
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+
+    await expect(summary).toHaveCount(0);
+    await entry.fill(original);
+    if (!mobile) await button("保存日记").click();
+    await expect(page.getByText("日记已保存")).toBeVisible();
+    if (mobile) await open.click();
+    await expect(generate).toBeVisible();
+    await expect(summary).toHaveCount(0);
+    expect(calls).toBe(0);
+    await expect(button("粘贴已有总结")).toHaveCount(0);
+    await generate.click();
+    await expect(
+      page.getByText("生成的新总结 1", { exact: true }),
+    ).toBeVisible();
+    const seeded = (await stored(page)).page!;
+    expect(seeded.version).toBe(2);
+    expect(seeded.entries[0]?.text).toBe(original);
+    await button("编辑总结").click();
+    await summary.fill(previous);
+    await button("保存总结").click();
+    await expect(summary).toHaveCount(0);
+    await expect(page.getByText("AI 总结已保存")).toBeVisible();
+    const before = (await stored(page)).page!;
+    expect(before.summary).toBe(previous);
+
+    page.once("dialog", (dialog) => void dialog.dismiss());
+    await generate.click();
+    expect(calls).toBe(1);
+    expect((await stored(page)).page).toEqual(before);
+
+    const replace = async () => {
+      page.once("dialog", (dialog) => void dialog.accept());
+      await generate.click();
+    };
+    await replace();
+    await expect.poll(() => calls).toBe(2);
+    await button("取消生成").click();
+    releaseCancelled();
+    await expect(page.getByText("已取消", { exact: true })).toBeVisible();
+    expect((await stored(page)).page).toEqual(before);
+
+    await replace();
+    await expect.poll(() => calls).toBe(3);
+    await expect(page.getByText(/HTTP 500/)).toBeVisible();
+    expect((await stored(page)).page).toEqual(before);
+
+    await replace();
+    await expect.poll(() => calls).toBe(4);
+    await expect(page.getByText(/连接失败/)).toBeVisible();
+    expect((await stored(page)).page).toEqual(before);
+
+    await replace();
+    await expect(
+      page.getByText("生成的新总结 5", { exact: true }),
+    ).toBeVisible();
+    await expect(summary).toHaveCount(0);
+    const after = (await stored(page)).page!;
+    expect(after.version).toBe(before.version + 1);
+    expect(after.entries).toEqual(before.entries);
+    expect(after.summary).toBe("生成的新总结 5");
+
+    await replace();
+    await expect.poll(() => calls).toBe(6);
+    const concurrent = await page.context().newPage();
+    await concurrent.setViewportSize({ width: 881, height: 900 });
+    await concurrent.goto(today);
+    await concurrent.getByLabel("日记原文").fill("另一页修改了原文");
+    await concurrent.getByRole("button", { name: "保存修改" }).click();
+    await expect(concurrent.getByText("日记已保存")).toBeVisible();
+    const latest = (await stored(page)).page!;
+    releaseConflict();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "总结保存失败" }),
+    ).toBeVisible();
+    expect((await stored(page)).page).toEqual(latest);
+    expect(latest.summary).toBe(after.summary);
+    expect(latest.entries[0]?.text).toBe("另一页修改了原文");
+    await concurrent.close();
+
+    await page.reload();
+    if (mobile) await open.click();
+    await expect(
+      page.getByText("生成的新总结 5", { exact: true }),
+    ).toBeVisible();
+    expect(calls).toBe(6);
+  });
+}
+
+test("drafts survive crossing the breakpoint without submitting the entry", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 881, height: 900 });
+  await page.goto("/#/today?day=" + day);
+  const entry = page.getByLabel("日记原文");
+  await entry.fill(original);
+  await page.setViewportSize({ width: 880, height: 900 });
+  await expect(page.locator(".mobileJournal")).toBeVisible();
+  await expect(entry).toHaveValue(original);
+  await expect(page.getByText("草稿已保存 · 尚未写入日记")).toBeVisible();
+  expect((await stored(page)).page).toBeUndefined();
+  await page.reload();
+  await expect(entry).toHaveValue(original);
+  await entry.fill(original + "续写");
+  await page.setViewportSize({ width: 881, height: 900 });
+  await expect(page.locator(".composer")).toBeVisible();
+  await expect(entry).toHaveValue(original + "续写");
+  expect((await stored(page)).page).toBeUndefined();
+  await page.getByRole("button", { name: "保存日记" }).click();
+  await expect(page.getByText("日记已保存")).toBeVisible();
+  expect((await stored(page)).draft).toBeUndefined();
+  expect((await stored(page)).page?.entries[0]?.text).toBe(original + "续写");
+
+  await page.setViewportSize({ width: 880, height: 900 });
+  await expect(page.locator(".mobileJournal")).toBeVisible();
+  await entry.fill("手机的待保存输入");
+  await page.setViewportSize({ width: 881, height: 900 });
+  await expect(page.locator(".composer")).toBeVisible();
+  await expect(entry).toHaveValue("手机的待保存输入");
+  expect((await stored(page)).page?.entries[0]?.text).toBe(original + "续写");
+  expect((await stored(page)).draft?.text).toBe("手机的待保存输入");
+});

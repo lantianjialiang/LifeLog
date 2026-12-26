@@ -2,6 +2,7 @@ import { ActionIcon } from "./ActionIcon";
 import { t, locale } from "./language";
 import { seal, unseal } from "../infra/ai/credentials";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import "./model.css";
 import {
   type Config,
   endpoint,
@@ -17,6 +18,38 @@ import {
   failure,
 } from "../infra/ai/local";
 const storage = "lifelog-ai-settings";
+const promptOptions = [
+  {
+    key: "prompt",
+    short: ["日记", "Daily"],
+    name: ["日记整理", "Daily draft"],
+    value: defaultPrompt,
+  },
+  {
+    key: "weekPrompt",
+    short: ["周", "Week"],
+    name: ["周总结", "Weekly summary"],
+    value: weekPrompt,
+  },
+  {
+    key: "monthPrompt",
+    short: ["月", "Month"],
+    name: ["月总结", "Monthly summary"],
+    value: monthPrompt,
+  },
+  {
+    key: "yearPrompt",
+    short: ["年", "Year"],
+    name: ["年总结", "Annual summary"],
+    value: yearPrompt,
+  },
+  {
+    key: "allPrompt",
+    short: ["全部", "All"],
+    name: ["全部总结", "All-time summary"],
+    value: allPrompt,
+  },
+] as const;
 const saved = JSON.parse(localStorage.getItem(storage) ?? "{}");
 function savedCloudBase() {
   if (saved.remote !== true) return "";
@@ -115,7 +148,11 @@ export function Model() {
   const [form, set] = useState(config);
   const [info, msg] = useState("");
   const status = useConnection();
-  const [busy, lock] = useState(false);
+  const [busy, lock] = useState<"save" | "models" | "test" | null>(null);
+  const [promptKey, selectPrompt] =
+    useState<(typeof promptOptions)[number]["key"]>("prompt");
+  const activePrompt =
+    promptOptions.find(({ key }) => key === promptKey) ?? promptOptions[0];
   const ctrl = useRef<AbortController | null>(null);
   useEffect(() => () => ctrl.current?.abort(), []);
   useEffect(
@@ -157,7 +194,7 @@ export function Model() {
         yearPrompt,
         allPrompt,
       } = next;
-      lock(true);
+      lock("save");
       const currentConfig = config;
       const secret = next.key ? await seal(base, next.key) : undefined;
       if (currentConfig !== config) return;
@@ -199,57 +236,66 @@ export function Model() {
             : t("无法保存设置。", "Could not save the settings."),
       );
     } finally {
-      if (!validateOnly) lock(false);
+      if (!validateOnly) lock(null);
+    }
+  }
+  async function loadModels() {
+    const c = new AbortController();
+    ctrl.current = c;
+    lock("models");
+    msg(t("正在读取模型列表…", "Loading models…"));
+    const timer = setTimeout(() => c.abort("timeout"), 30000);
+    try {
+      const url = endpoint(form.base.trim()).replace(
+        /chat\/completions$/,
+        "models",
+      );
+      const key = form.key.trim();
+      const res = await fetch(url, {
+        headers: key ? { Authorization: "Bearer " + key } : {},
+        credentials: "omit",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        redirect: "error",
+        signal: c.signal,
+      });
+      if (!res.ok) throw Error();
+      const body = await res.json();
+      const names = body.data
+        .map((x: { id: string }) => x.id)
+        .filter((name: unknown) => typeof name === "string");
+      if (c.signal.aborted) return;
+      if (!names.length) throw Error();
+      list(names);
+      msg(
+        t(
+          "请选择模型，再测试连接并保存。",
+          "Choose a model, then test the connection and save.",
+        ),
+      );
+    } catch {
+      msg(
+        t(
+          "无法读取模型列表，请检查服务地址或手动输入模型名称。",
+          "Could not load the model list. Check the endpoint or type a model name manually.",
+        ),
+      );
+    } finally {
+      clearTimeout(timer);
+      ctrl.current = null;
+      lock(null);
     }
   }
   async function test() {
     if (!form.model.trim()) {
-      const c = new AbortController();
-      ctrl.current = c;
-      lock(true);
-      msg(t("正在读取模型列表…", "Loading models…"));
-      const timer = setTimeout(() => c.abort("timeout"), 30000);
-      try {
-        const url = endpoint(form.base).replace(/chat\/completions$/, "models");
-        const res = await fetch(url, {
-          headers: form.key ? { Authorization: "Bearer " + form.key } : {},
-          credentials: "omit",
-          cache: "no-store",
-          referrerPolicy: "no-referrer",
-          redirect: "error",
-          signal: c.signal,
-        });
-        if (!res.ok) throw Error();
-        const body = await res.json();
-        const names = body.data
-          .map((x: { id: string }) => x.id)
-          .filter((name: unknown) => typeof name === "string");
-        if (!names.length) throw Error();
-        list(names);
-        msg(
-          t(
-            "请选择模型，再测试连接并保存。",
-            "Choose a model, then test the connection and save.",
-          ),
-        );
-      } catch {
-        msg(
-          t(
-            "无法读取模型列表，请检查服务地址或手动输入模型名称。",
-            "Could not load the model list. Check the endpoint or type a model name manually.",
-          ),
-        );
-      } finally {
-        clearTimeout(timer);
-        lock(false);
-      }
+      await loadModels();
       return;
     }
     const next = await save(true);
     if (!next) return;
     const c = new AbortController();
     ctrl.current = c;
-    lock(true);
+    lock("test");
     msg(t("正在连接…", "Connecting…"));
 
     const timer = setTimeout(() => c.abort("timeout"), 30000);
@@ -266,158 +312,173 @@ export function Model() {
       msg(failure(e, c.signal));
     } finally {
       clearTimeout(timer);
-      lock(false);
+      ctrl.current = null;
+      lock(null);
     }
   }
 
   return (
-    <section className="model">
-      <h2>
-        <ActionIcon kind="ai" />
-        {t(" 云端 AI 模型 ", " Cloud AI model ")}
-      </h2>
-      <fieldset disabled={busy}>
+    <section className="model" aria-labelledby="model-title">
+      <header className="modelHeader">
+        <h2 id="model-title">
+          <ActionIcon kind="ai" />
+          {t("云端 AI 模型", "Cloud AI model")}
+        </h2>
         <p>
           {t(
-            " 生成总结时，日记会发送给所选服务。请使用可信的 HTTPS 地址和受限密钥。 ",
-            " AI features send the selected diary material to your provider. Use a trusted HTTPS endpoint and a restricted key. ",
+            "设置日记整理和回顾总结使用的模型。",
+            "Choose the model used for diary drafts and review summaries.",
           )}
         </p>
-        <label>
-          {t(" 模型 ", " Model ")}
-          <input
-            aria-label={t("模型名称", "Model name")}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            list="models"
-            value={form.model}
-            onChange={(e) => update({ model: e.target.value })}
-            placeholder={t(
-              "连接后从列表中选择",
-              "Choose from the list after connecting",
-            )}
-          />
-        </label>
-        <datalist id="models">
-          {models.map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
-        <details>
-          <summary>
-            {t(
-              " 高级设置：接口地址、总结提示词 ",
-              " Advanced settings · endpoint and prompts ",
-            )}
-          </summary>
-          <label>
-            API Base URL
+      </header>
+      <fieldset
+        className="modelFields"
+        disabled={busy !== null}
+        aria-label={t("模型配置", "Model configuration")}
+      >
+        <div className="modelSection">
+          <div className="modelCredentials">
+            <label>
+              API Base URL
+              <input
+                type="url"
+                value={form.base}
+                onChange={(e) => {
+                  list([]);
+                  update({ base: e.target.value, key: "" });
+                }}
+                placeholder="https://api.example.com/v1"
+              />
+            </label>
+            <label>
+              API Key
+              <input
+                autoComplete="off"
+                type="password"
+                value={form.key}
+                onChange={(e) => update({ key: e.target.value })}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder={t("保存后在此设备记住", "Saved on this device")}
+              />
+            </label>
+          </div>
+          <div className="modelPicker">
+            <div className="modelNameRow">
+              <label htmlFor="model-name">{t("模型名称", "Model name")}</label>
+              <button type="button" onClick={() => void loadModels()}>
+                {t("获取模型列表", "Load models")}
+              </button>
+            </div>
             <input
-              type="url"
-              value={form.base}
-              onChange={(e) => {
-                list([]);
-                update({ base: e.target.value, key: "" });
-              }}
-              placeholder="https://api.example.com/v1"
-            />
-          </label>
-          <label>
-            API Key
-            <input
-              autoComplete="off"
-              type="password"
-              value={form.key}
-              onChange={(e) => update({ key: e.target.value })}
+              id="model-name"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              placeholder={t("保存后在此设备记住", "Saved on this device")}
+              list="models"
+              value={form.model}
+              onChange={(e) => update({ model: e.target.value })}
+              placeholder={t(
+                "输入或从列表中选择",
+                "Enter a name or choose from the list",
+              )}
             />
-          </label>
-          <label>
-            {t(" 日记整理 · 系统提示词 ", " Daily draft system prompt ")}
-            <textarea
-              aria-label={t("系统提示词", "System prompt")}
-              value={form.prompt}
-              onChange={(e) => update({ prompt: e.target.value })}
-            />
-          </label>
-          <button onClick={() => update({ prompt: defaultPrompt })}>
-            <ActionIcon kind="restore" />
-            {t(" 恢复默认提示词 ", " Reset default prompt ")}
-          </button>
-          {(
-            ["weekPrompt", "monthPrompt", "yearPrompt", "allPrompt"] as const
-          ).map((k, i) => (
-            <div className="promptGroup" key={k}>
-              <label>
-                {
-                  [
-                    t("周", "Weekly"),
-                    t("月", "Monthly"),
-                    t("年", "Annual"),
-                    t("全部", "All-time"),
-                  ][i]
-                }
-                {t(" 总结提示词 ", " summary prompt ")}
-                <textarea
-                  value={
-                    form[k] ??
-                    { weekPrompt, monthPrompt, yearPrompt, allPrompt }[k]
-                  }
-                  onChange={(e) => update({ [k]: e.target.value })}
-                />
-              </label>
-              <button
-                onClick={() =>
-                  update({
-                    [k]: { weekPrompt, monthPrompt, yearPrompt, allPrompt }[k],
-                  })
-                }
-              >
-                <ActionIcon kind="restore" />
-                {t(" 恢复默认 ", " Reset default ")}
-                {
-                  [
-                    t("周", "Weekly"),
-                    t("月", "Monthly"),
-                    t("年", "Annual"),
-                    t("全部", "All-time"),
-                  ][i]
-                }
-                {t(" 总结提示词 ", " summary prompt ")}
-              </button>
+            <datalist id="models">
+              {models.map((m) => (
+                <option key={m} value={m} />
+              ))}
+            </datalist>
+          </div>
+          <div className="modelPrivacy">
+            <h4>{t("数据与密钥", "Data and credentials")}</h4>
+            <p>
+              {t(
+                "生成总结时，日记会发送给所选服务。请使用可信的 HTTPS 地址和受限密钥。",
+                "AI features send the selected diary material to your provider. Use a trusted HTTPS endpoint and a restricted key.",
+              )}
+            </p>
+            <p>
+              {t(
+                "测试只发「请只回复 OK」，可能产生少量费用。密钥在此浏览器加密保存，请仅在私人设备使用。清空密钥并保存可移除。",
+                "The connection test sends a short message and may incur a small charge. The encrypted key is stored in this browser. Use a private device. Clear the field and save to remove it.",
+              )}
+            </p>
+          </div>
+        </div>
+        <details className="modelPrompts">
+          <summary>
+            <span>{t("提示词", "Prompts")}</span>
+            <small>{t("日记整理与总结", "Diary drafts and summaries")}</small>
+          </summary>
+          <div className="modelPromptEditor">
+            <div
+              className="promptPurposes"
+              role="group"
+              aria-label={t("提示词用途", "Prompt purpose")}
+            >
+              {promptOptions.map(({ key, name, short }) => (
+                <button
+                  type="button"
+                  key={key}
+                  aria-label={t(name[0], name[1])}
+                  aria-pressed={promptKey === key}
+                  onClick={() => selectPrompt(key)}
+                >
+                  {t(short[0], short[1])}
+                </button>
+              ))}
             </div>
-          ))}
+            <label>
+              {promptKey === "prompt"
+                ? t("系统提示词", "System prompt")
+                : `${t(activePrompt.name[0], activePrompt.name[1])}${t("提示词", " prompt")}`}
+              <textarea
+                key={promptKey}
+                value={form[promptKey] ?? activePrompt.value}
+                onChange={(e) => update({ [promptKey]: e.target.value })}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => update({ [promptKey]: activePrompt.value })}
+            >
+              <ActionIcon kind="restore" />
+              {t("恢复默认提示词", "Reset default prompt")}
+            </button>
+          </div>
         </details>
-        <p>
-          {t(
-            "测试只发「请只回复 OK」，可能产生少量费用。密钥在此浏览器加密保存，请仅在私人设备使用。清空密钥并保存可移除。",
-            "The connection test sends a short message and may incur a small charge. The encrypted key is stored in this browser. Clear the field and save to remove it.",
-          )}
-        </p>
-        <button className="soft" onClick={() => save()}>
-          <ActionIcon kind="save" />
-          {t(" 保存配置 ", " Save configuration ")}
-        </button>
-        <button className="primary actionFill" onClick={() => void test()}>
-          <ActionIcon kind="connect" />
-          {t(" 测试连接并保存 ", " Test connection and save ")}
-        </button>
       </fieldset>
-      {busy && (
-        <button onClick={() => ctrl.current?.abort()}>
-          <ActionIcon kind="cancel" />
-          {t(" 取消测试 ", " Cancel test ")}
-        </button>
-      )}
-      {(info || config.model) && (
+      <div className="modelFooter">
         <p className="connection" role="status">
           {info || status}
         </p>
-      )}
+        <div className="modelActions">
+          {(busy === "models" || busy === "test") && (
+            <button type="button" onClick={() => ctrl.current?.abort()}>
+              <ActionIcon kind="cancel" />
+              {t("取消测试", "Cancel test")}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => void save()}
+          >
+            <ActionIcon kind="save" />
+            {t("保存配置", "Save configuration")}
+          </button>
+          <button
+            className="primary"
+            type="button"
+            disabled={busy !== null}
+            onClick={() => void test()}
+          >
+            <ActionIcon kind="connect" />
+            {t("测试连接并保存", "Test connection and save")}
+          </button>
+        </div>
+      </div>
     </section>
   );
 }

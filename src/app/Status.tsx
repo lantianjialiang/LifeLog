@@ -1,8 +1,6 @@
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { useEffect, useRef, useState } from "react";
-import license from "../../LICENSE?raw";
-import { version } from "../../package.json";
 
 export function useUpdates() {
   const [offline, setOffline] = useState(!navigator.onLine);
@@ -142,34 +140,6 @@ export function CheckForUpdates({ updates }: Props) {
         <p role="status">{updates.message}</p>
       )}
     </div>
-  );
-}
-
-export function About() {
-  return (
-    <>
-      <section className="about">
-        <h2>{t(" 关于 ", " About ")}</h2>
-        <div className="identity">
-          <img src="./icon-192.png" alt="" width="46" height="46" />
-          <div>
-            <h3>LifeLog</h3>
-            <p>
-              {t(" 版本 ", " Version ")}
-              {version}
-            </p>
-          </div>
-        </div>
-        <details>
-          <summary>
-            {t(" 开源许可 ", " Open-source license ")}
-            <span>MIT ›</span>
-          </summary>
-          <p lang="en">{license}</p>
-        </details>
-      </section>
-      <p className="copyright">© 2026 lantianjialiang</p>
-    </>
   );
 }
 
