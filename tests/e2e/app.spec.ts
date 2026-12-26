@@ -207,16 +207,27 @@ test("appearance toggle switches dark mode and status bar color", async ({
     "rgb(26, 29, 37)",
   );
   await page.emulateMedia({ colorScheme: "light" });
-  await page.getByRole("button", { name: "跟随系统", exact: true }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(
-    page.locator('meta[name="apple-mobile-web-app-status-bar-style"]'),
-  ).toHaveAttribute("content", "black-translucent");
   await page.getByRole("button", { name: "浅色", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(
     page.locator('meta[name="apple-mobile-web-app-status-bar-style"]'),
   ).toHaveAttribute("content", "default");
+  // 明确选过之后，系统外观变化不再覆盖
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
+test("appearance offers only light and dark but follows the system by default", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/#/settings");
+  await expect(page.locator(".themeSwitch button")).toHaveCount(2);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "浅色", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });

@@ -21,6 +21,7 @@ import {
 } from "./Figures";
 import { Reading, Themes } from "./Reading";
 import { t } from "./language";
+import { composeWeek, serializePost } from "../features/blog/post";
 
 export function Weekly({ today }: { today: string }) {
   const [params, setParams] = useSearchParams();
@@ -71,6 +72,7 @@ function Week({
   const [listing, list] = useState(false);
   const [openDay, showDay] = useState<string | null>(null);
   const [busy, lock] = useState(false);
+  const [blogMsg, setBlogMsg] = useState("");
   const editor = useRef<HTMLTextAreaElement>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -196,6 +198,44 @@ function Week({
       clearTimeout(timeout);
       ctrl.current = null;
       lock(false);
+    }
+  }
+  async function copyBlog() {
+    const composed = composeWeek({
+      days: sources.map((p) => ({ day: p.day, summary: p.summary })),
+      note: value,
+      from: start,
+      to: end,
+    });
+    if (!composed.body.trim()) {
+      setBlogMsg(
+        t(
+          "本周还没有可导出的内容。",
+          "There is nothing to export this week yet.",
+        ),
+      );
+      return;
+    }
+    const text = serializePost({
+      title: composed.title,
+      date: composed.date,
+      createdAt: new Date().toISOString(),
+      tags: composed.tags,
+      featured: true,
+      body: composed.body,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setBlogMsg(
+        t(
+          "博客 Markdown 已复制，粘进 content/writing 就能发。",
+          "Blog Markdown copied. Paste it into content/writing.",
+        ),
+      );
+    } catch {
+      setBlogMsg(
+        t("复制失败，请手动复制。", "Copy failed. Select the text to copy it."),
+      );
     }
   }
   const ai = config.model ? (
@@ -338,6 +378,11 @@ function Week({
             "What would you like to remember from this week?",
           )}
         />
+        <div className="sheetActions">
+          <button className="soft" onClick={() => void copyBlog()}>
+            {t("复制为博客 Markdown", "Copy as blog Markdown")}
+          </button>
+        </div>
       </div>
     );
   const recorded = new Set(pages.map((p) => p.day));
@@ -447,6 +492,14 @@ function Week({
             ai
           )}
         </div>
+        <button className="soft blogBtn" onClick={() => void copyBlog()}>
+          {t("复制为博客 Markdown", "Copy as blog Markdown")}
+        </button>
+        {blogMsg && (
+          <p role="status" className="blogMsg">
+            {blogMsg}
+          </p>
+        )}
       </section>
       <Themes days={pages} limit={6} />
       <Next

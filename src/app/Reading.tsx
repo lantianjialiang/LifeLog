@@ -121,7 +121,7 @@ export function Reading({
       {sections(text).map(({ title, body }, i) => {
         const tags = daily && title.startsWith("标签");
         const hide =
-          daily && i === 0 && /\d{1,2}月|\d{4}[-/.]|日期/.test(title);
+          daily && i === 0 && /\d{1,2}月|\d{4}[-/.]|\d{8}|日期/.test(title);
         return (
           <div key={i}>
             {title && !hide && <h2>{tags ? t("标签", "Tags") : title}</h2>}

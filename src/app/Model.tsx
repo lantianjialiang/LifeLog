@@ -7,6 +7,7 @@ import {
   defaultPrompt,
   dailyPrompt,
   previousMonthPrompt,
+  previousWeekPrompt,
   weekPrompt,
   monthPrompt,
   yearPrompt,
@@ -30,7 +31,10 @@ export let config: Config = {
   base: cloudBase,
   model: cloudBase ? (saved.model ?? "") : "",
   prompt: dailyPrompt(saved.prompt),
-  weekPrompt: saved.weekPrompt ?? weekPrompt,
+  weekPrompt:
+    saved.weekPrompt === previousWeekPrompt
+      ? weekPrompt
+      : (saved.weekPrompt ?? weekPrompt),
   monthPrompt:
     saved.monthPrompt === previousMonthPrompt
       ? monthPrompt
@@ -77,7 +81,10 @@ export function restoreCloud(cloud: Omit<Config, "key">) {
   const { base, model } = cloud;
   const prompts = {
     prompt: dailyPrompt(cloud.prompt),
-    weekPrompt: cloud.weekPrompt ?? config.weekPrompt,
+    weekPrompt:
+      cloud.weekPrompt === previousWeekPrompt
+        ? weekPrompt
+        : (cloud.weekPrompt ?? config.weekPrompt),
     monthPrompt:
       cloud.monthPrompt === previousMonthPrompt
         ? monthPrompt

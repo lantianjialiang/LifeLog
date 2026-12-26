@@ -15,8 +15,8 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
   await page.getByLabel("API Key").fill("synthetic-only");
 
   const prompt = page.getByLabel("系统提示词");
-  await expect(prompt).toHaveValue(/值得记住的瞬间/);
-  await expect(prompt).toHaveValue(/150～300 字/);
+  await expect(prompt).toHaveValue(/## \{日期8\}/);
+  await expect(prompt).toHaveValue(/连贯的自然段/);
   await expect(prompt).not.toHaveValue(/不压缩、不概括/);
   await prompt.fill("测试提示");
   await page.getByText("测试连接并保存").click();

@@ -16,10 +16,10 @@
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem("lifelog-theme") || "system";
+          var saved = localStorage.getItem("lifelog-theme");
           var dark =
             saved === "dark" ||
-            (saved === "system" &&
+            (saved !== "light" &&
               window.matchMedia("(prefers-color-scheme: dark)").matches);
           var root = document.documentElement;
           root.dataset.theme = dark ? "dark" : "light";

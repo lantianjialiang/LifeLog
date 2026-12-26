@@ -261,7 +261,7 @@ function App() {
                     role="group"
                     aria-label={t("外观", "Appearance")}
                   >
-                    {(["system", "light", "dark"] as const).map((code, i) => (
+                    {(["light", "dark"] as const).map((code, i) => (
                       <button
                         key={code}
                         aria-pressed={mode === code}
@@ -270,10 +270,7 @@ function App() {
                           chooseTheme(code);
                         }}
                       >
-                        {t(
-                          ["跟随系统", "浅色", "深色"][i]!,
-                          ["System", "Light", "Dark"][i]!,
-                        )}
+                        {t(["浅色", "深色"][i]!, ["Light", "Dark"][i]!)}
                       </button>
                     ))}
                   </div>
