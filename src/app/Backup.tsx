@@ -1,3 +1,4 @@
+import { flushEditors } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t, language, locale } from "./language";
 import { build } from "../features/review/reviews";
@@ -16,10 +17,13 @@ import {
 } from "../infra/db/restore";
 import { stamp } from "../domain/dates";
 import { useConfig, restoreCloud } from "./Model";
-import type { CloudSettings } from "../infra/export/archive";
+import { readProfile } from "./Profile";
+import { theme, interfaceStyle } from "./theme";
+import type { BackupSettings, CloudSettings } from "../infra/export/archive";
 const DAY = 86400000;
 export function useBackup(
   dates: Awaited<ReturnType<typeof backupDates>> | null | undefined,
+  restoreSettings: (value: BackupSettings) => void,
 ) {
   const config = useConfig();
   const [persistence, setPersistence] = useState<
@@ -70,17 +74,19 @@ export function useBackup(
     lock(true);
     msg("");
     try {
+      await flushEditors();
       const exported = Date.now();
-      const { days, weeks, reviews, drafts } = await db.transaction(
+      const { days, weeks, reviews, drafts, trash } = await db.transaction(
         "r",
-        [db.pages, db.weeks, db.reviews, db.drafts],
+        [db.pages, db.weeks, db.reviews, db.drafts, db.trash],
         async () => ({
           days: (await db.pages.toArray()).filter(
             (p) => p.entries.length || p.summary,
           ),
           weeks: await db.weeks.toArray(),
           reviews: await db.reviews.toArray(),
-          drafts: await db.drafts.count(),
+          drafts: await db.drafts.toArray(),
+          trash: await db.trash.where("expires").above(exported).toArray(),
         }),
       );
       if (
@@ -92,9 +98,11 @@ export function useBackup(
               weeks.length +
               " 篇周记和 " +
               reviews.length +
-              " 份回顾总结。最近删除、未保存预览和 " +
-              drafts +
-              " 份草稿不包含在内。" +
+              " 份回顾总结、" +
+              drafts.length +
+              " 份草稿、" +
+              trash.length +
+              " 条最近删除，以及头像、昵称和界面设置。不含未保存的预览。" +
               (config.model
                 ? "包含云端模型名称、接口地址和提示词，不含 API Key。"
                 : "") +
@@ -106,9 +114,11 @@ export function useBackup(
               weeks.length +
               " weekly journals and " +
               reviews.length +
-              " reviews. Recently Deleted, unsaved previews and " +
-              drafts +
-              " drafts are not included." +
+              " reviews, " +
+              drafts.length +
+              " drafts, " +
+              trash.length +
+              " recently deleted entries, profile and interface settings. Unsaved previews are excluded." +
               (config.model
                 ? " Model name, endpoint and prompts are included; API keys are not."
                 : "") +
@@ -126,6 +136,14 @@ export function useBackup(
         config.model ? config : undefined,
         {
           weeks,
+          drafts,
+          trash,
+          settings: {
+            language: language(),
+            theme: theme(),
+            style: interfaceStyle(),
+            profile: readProfile(),
+          },
           reviews: reviews.map((review) => {
             if (review.id.length !== 7) return review;
             const records = days.filter(
@@ -165,10 +183,7 @@ export function useBackup(
     }
   }
   const button = (
-    <button
-      disabled={busy || (!oldest && !config.model)}
-      onClick={() => void download()}
-    >
+    <button disabled={busy} onClick={() => void download()}>
       <ActionIcon kind="download" />
       {busy ? t("正在导出…", "Exporting…") : t("导出备份", "Export backup")}
     </button>
@@ -224,6 +239,7 @@ export function useBackup(
     ) : null;
   return {
     button,
+    restoreSettings,
     persistence,
     due: due && !later,
     notice,
@@ -252,6 +268,7 @@ function Compare({ title, data }: { title: string; data: Content }) {
   );
 }
 export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
+  const [preferences, includePreferences] = useState(false);
   const [includeCloud, setIncludeCloud] = useState(false);
   const current = useConfig();
   const [plan, preview] = useState<Preview & { cloud?: CloudSettings }>(),
@@ -263,6 +280,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
     preview(undefined);
     choose({});
     setIncludeCloud(false);
+    includePreferences(false);
     msg(t("正在检查归档…", "Checking archive…"));
     try {
       const { unpack } = await import("../infra/export/archive");
@@ -304,6 +322,33 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
           );
         }
       }
+      if (preferences && p.extras?.settings) {
+        try {
+          backup.restoreSettings(p.extras.settings);
+          result += t(
+            "已恢复个人资料和界面设置。",
+            " Profile and interface settings restored.",
+          );
+        } catch {
+          result += t(
+            "个人资料或界面设置未完全恢复，请检查存储空间。",
+            " Some preferences could not be restored. Check storage space.",
+          );
+        }
+      }
+      result =
+        t(
+          "草稿 " +
+            (p.extras?.drafts?.length ?? 0) +
+            " 份，最近删除 " +
+            (p.extras?.trash?.length ?? 0) +
+            " 条。",
+          "Drafts: " +
+            (p.extras?.drafts?.length ?? 0) +
+            ", recently deleted: " +
+            (p.extras?.trash?.length ?? 0) +
+            ". ",
+        ) + result;
       preview(undefined);
       const skipped =
         p.fresh.length + p.conflicts.length + p.drafts.length + p.identical - n;
@@ -386,8 +431,8 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
       )}
       <p>
         {t(
-          " 备份包含已保存的云端模型配置，不含 API Key。 ",
-          " Backups include model settings and exclude API keys. ",
+          " 明文备份包含日记、周记、总结、草稿、最近删除、个人资料、界面设置和已保存的模型配置，不含 API Key。 ",
+          " Plain-text backups include entries, weekly journals, summaries, drafts, recently deleted entries, profile, preferences and model settings. API keys are excluded. ",
         )}
       </p>
       <div className="backupActions">
@@ -444,6 +489,54 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
                   " reviews. Existing local records for the same week or period are kept.",
               )}
             </p>
+          )}
+          {plan.extras?.drafts && (
+            <p>
+              {t(
+                "可恢复草稿 " +
+                  plan.extras.drafts.length +
+                  " 份，最近删除 " +
+                  (plan.extras.trash?.length ?? 0) +
+                  " 条。保留原到期时间，已有草稿或原文冲突时跳过备份草稿。",
+                "Available drafts: " +
+                  plan.extras.drafts.length +
+                  ", recently deleted: " +
+                  (plan.extras.trash?.length ?? 0) +
+                  ". Original expiry dates are kept. Drafts with local edits or conflicts are skipped.",
+              )}
+            </p>
+          )}
+          {plan.extras?.settings && (
+            <fieldset disabled={busy}>
+              <legend>
+                {t(
+                  "备份中的个人资料和界面设置",
+                  "Profile and preferences in backup",
+                )}
+              </legend>
+              <p>
+                {plan.extras.settings.profile.nickname} ·{" "}
+                {plan.extras.settings.language === "zh" ? "中文" : "English"} ·{" "}
+                {plan.extras.settings.theme === "dark"
+                  ? t("深色", "Dark")
+                  : t("浅色", "Light")}{" "}
+                ·{" "}
+                {plan.extras.settings.style === "plain"
+                  ? t("朴素", "Plain")
+                  : t("彩色", "Colorful")}
+              </p>
+              <label className="restoreCloud">
+                <input
+                  type="checkbox"
+                  checked={preferences}
+                  onChange={(e) => includePreferences(e.target.checked)}
+                />
+                {t(
+                  "恢复个人资料和界面设置",
+                  "Restore profile and interface settings",
+                )}
+              </label>
+            </fieldset>
           )}
           {plan.cloud && (
             <fieldset disabled={busy}>
@@ -540,6 +633,9 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
                 !plan.conflicts.length &&
                 !plan.extras?.weeks.length &&
                 !plan.extras?.reviews.length &&
+                !plan.extras?.drafts?.length &&
+                !plan.extras?.trash?.length &&
+                !preferences &&
                 !includeCloud)
             }
             onClick={() => void apply(plan)}

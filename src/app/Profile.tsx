@@ -37,6 +37,12 @@ export function readProfile(): { nickname: string; avatar: string | null } {
   }
 }
 
+export function saveProfile(profile: ReturnType<typeof readProfile>) {
+  localStorage.setItem(
+    key,
+    JSON.stringify({ ...profile, nickname: profile.nickname.trim() }),
+  );
+}
 export function ProfileAvatar({
   avatar,
   alt = "",
@@ -126,10 +132,7 @@ export function EditProfile({
       return;
     }
     try {
-      localStorage.setItem(
-        key,
-        JSON.stringify({ ...profile, nickname: profile.nickname.trim() }),
-      );
+      saveProfile(profile);
       void navigate("/settings", { replace: true });
     } catch {
       setStorageError(true);

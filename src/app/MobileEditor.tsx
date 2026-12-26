@@ -1,3 +1,4 @@
+import { registerEditor } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { useEffect, useRef, useState } from "react";
@@ -14,7 +15,7 @@ import {
 } from "../infra/db/local";
 import { request, failure } from "../infra/ai/local";
 import { config } from "./Model";
-import { dateName, weekday, WeekDates } from "./DayHeader";
+import { dateName, weekday, nextWeek, WeekDates } from "./DayHeader";
 import { shiftDay } from "../domain/dates";
 import { Reading } from "./Reading";
 import { useGrowingTextarea } from "./useGrowingTextarea";
@@ -75,12 +76,17 @@ export function MobileEditor({
   useEffect(() => {
     mounted.current = true;
     const flush = () => pending.current?.();
+    const unregister = registerEditor(() => {
+      flush();
+      return queue.current;
+    });
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", flush);
     return () => {
       mounted.current = false;
       flush();
       ctrl.current?.abort();
+      unregister();
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", flush);
     };
@@ -213,14 +219,26 @@ export function MobileEditor({
     setTimeout(flush, 500);
   }
   function chooseDay(value: string) {
-    if (settling || value === day) return;
+    if (value > today || settling || value === day) return;
     pending.current?.();
     select(value);
   }
   const hasDraft = fromCalendar && !!saved;
   const menu = (base || mode === "write") && (
     <details className="more">
-      <summary aria-label={t("更多", "More")}>⋯</summary>
+      <summary aria-label={t("更多", "More")}>
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 22 22"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          {[3, 11, 19].map((x) => (
+            <circle key={x} cx={x} cy="11" r="1.6" />
+          ))}
+        </svg>
+      </summary>
       <div
         onClick={(e) =>
           e.currentTarget.closest("details")?.removeAttribute("open")
@@ -327,6 +345,7 @@ export function MobileEditor({
                 <input
                   aria-label={t("日记日期", "Diary date")}
                   type="date"
+                  max={today}
                   value={day}
                   disabled={settling}
                   onChange={(e) => {
@@ -360,7 +379,8 @@ export function MobileEditor({
             <button
               className="plain"
               aria-label={t("下一周", "Next week")}
-              onClick={() => chooseDay(shiftDay(day, 7))}
+              disabled={!nextWeek(day, today)}
+              onClick={() => chooseDay(nextWeek(day, today) ?? day)}
             >
               ›
             </button>

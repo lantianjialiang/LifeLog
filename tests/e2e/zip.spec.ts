@@ -125,3 +125,89 @@ test("cloud settings restore requires opt-in and never transfers a key to anothe
   await expect(model).toHaveValue("synthetic");
   await expect(key).toHaveValue("");
 });
+
+test("settings-only ZIP restores preferences in a clean browser after opt-in", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.goto("/#/settings?panel=backup");
+  const profile = {
+    nickname: "冬日",
+    avatar:
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+  };
+  await page.evaluate((p) => {
+    localStorage.setItem("lifelog-profile", JSON.stringify(p));
+    localStorage.setItem("lifelog-style", "plain");
+    localStorage.setItem("lifelog-theme", "dark");
+    localStorage.setItem("lifelog-language", "en");
+  }, profile);
+  await page.reload();
+  page.on("dialog", (d) => void d.accept());
+  const download = page.waitForEvent("download");
+  await page.getByText("Export backup", { exact: true }).click();
+  const path = test.info().outputPath("settings.zip");
+  await (await download).saveAs(path);
+  const other = await browser.newPage({ baseURL });
+  try {
+    await other.goto("/#/settings?panel=backup");
+    await other.getByLabel("选择 ZIP").setInputFiles(path);
+    await expect(other.getByText("确认导入")).toBeDisabled();
+    await other.getByLabel("恢复个人资料和界面设置").check();
+    await other.getByText("确认导入").click();
+    await expect(other.getByText(/interface settings restored/)).toBeVisible();
+    await other.reload();
+    await expect(other.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(other.locator("html")).toHaveAttribute("data-style", "plain");
+    await expect(other.locator("html")).toHaveAttribute("lang", "en");
+    expect(
+      await other.evaluate(() => localStorage.getItem("lifelog-profile")),
+    ).toEqual(JSON.stringify(profile));
+  } finally {
+    await other.close();
+  }
+});
+
+test("immediate export includes pending desktop draft and recoverable trash", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  page.on("dialog", (d) => void d.accept());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/today?day=2024-03-03");
+  await page.getByLabel("日记原文").fill("待恢复的记录");
+  await expect(page.locator(".statusBar")).toContainText("已自动保存");
+  await page.getByLabel("更多").click();
+  await page.getByText("删除日记", { exact: true }).click();
+  await expect(page.getByLabel("日记原文")).toHaveValue("");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/#/today?day=2024-03-04");
+  await expect(page.getByLabel("日记日期")).toHaveValue("2024-03-04");
+  const download = page.waitForEvent("download");
+  await page.getByLabel("日记原文").fill("马上导出的草稿");
+  await page.getByText("导出备份", { exact: true }).click();
+  const path = test.info().outputPath("draft.zip");
+  await (await download).saveAs(path);
+  const other = await browser.newPage({ baseURL });
+  try {
+    await other.goto("/#/settings?panel=backup");
+    await other.getByLabel("选择 ZIP").setInputFiles(path);
+    await expect(
+      other.getByText(/可恢复草稿 1 份，最近删除 1 条/),
+    ).toBeVisible();
+    await other.getByText("确认导入").click();
+    await expect(other.getByText(/已导入 0 天/)).toBeVisible();
+    await other.goto("/#/today?day=2024-03-04");
+    await expect(other.getByLabel("日记原文")).toHaveValue("马上导出的草稿");
+    await other.goto("/#/settings");
+    await other.getByText("最近删除", { exact: true }).click();
+    await other.getByText("恢复", { exact: true }).click();
+    await expect(other.getByText("暂无已删除的日记")).toBeVisible();
+    await other.goto("/#/today?day=2024-03-03");
+    await expect(other.getByLabel("日记原文")).toHaveValue("待恢复的记录");
+  } finally {
+    await other.close();
+  }
+});

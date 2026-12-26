@@ -185,3 +185,30 @@ test("search shows original, summary and draft hits for the same day", async ({
     "草稿",
   ]);
 });
+
+test("future dates are disabled and the open menu icon is centered", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2025-01-15T12:00:00"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/today");
+  await expect(page.getByLabel("2025-01-16")).toBeDisabled();
+  await expect(page.getByLabel("下一周")).toBeDisabled();
+  const date = page.getByLabel("日记日期");
+  await expect(date).toHaveAttribute("max", "2025-01-15");
+  await date.fill("2025-01-16");
+  await expect(date).toHaveValue("2025-01-15");
+  const menu = page.getByLabel("更多");
+  await menu.click();
+  const box = (await menu.boundingBox())!,
+    icon = (await menu.locator("svg").boundingBox())!;
+  expect(
+    Math.abs(icon.x + icon.width / 2 - box.x - box.width / 2),
+  ).toBeLessThan(1);
+  expect(
+    Math.abs(icon.y + icon.height / 2 - box.y - box.height / 2),
+  ).toBeLessThan(1);
+  await page.goto("/#/today?day=2025-01-16");
+  await expect(page.getByText("未来日期暂不能写日记。")).toBeVisible();
+  await expect(page.locator("textarea")).toHaveCount(0);
+});

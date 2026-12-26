@@ -40,9 +40,50 @@ const reviewMeta = z.strictObject({
   revision: z.string().min(1),
   generatedAt: z.number().finite().nonnegative().optional(),
 });
+const settingsSchema = z.strictObject({
+  language: z.enum(["zh", "en"]),
+  theme: z.enum(["light", "dark"]),
+  style: z.enum(["plain", "colorful"]),
+  profile: z.strictObject({
+    nickname: z
+      .string()
+      .trim()
+      .min(1)
+      .refine((v) => Array.from(v).length <= 32),
+    avatar: z
+      .string()
+      .max(512 * 1024)
+      .regex(/^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/)
+      .nullable(),
+  }),
+});
+export type BackupSettings = z.infer<typeof settingsSchema>;
+const draftSchema = z.strictObject({
+  day: z.iso.date(),
+  text: z.string().min(1),
+  base: z.int().nonnegative(),
+  token: z.string(),
+  index: z.int().optional(),
+});
+const trashSchema = z.strictObject({
+  id: z.string().min(1),
+  page: content.extend({
+    version: z.int().positive(),
+    updated: z.iso.datetime(),
+  }),
+  expires: z.int().positive(),
+});
 const index = z
   .strictObject({
-    format: z.enum(["LifeLog-local-1", "LifeLog-local-2", "LifeLog-local-3"]),
+    format: z.enum([
+      "LifeLog-local-1",
+      "LifeLog-local-2",
+      "LifeLog-local-3",
+      "LifeLog-local-4",
+    ]),
+    settings: settingsSchema.optional(),
+    drafts: z.array(draftSchema).max(20000).optional(),
+    trash: z.array(trashSchema).max(20000).optional(),
     cloud: cloudSettings.optional(),
     weeks: z.array(weekMeta).max(20000).optional(),
     reviews: z.array(reviewMeta).max(20000).optional(),
@@ -68,7 +109,10 @@ const index = z
       data.days.length > 0 ||
       !!data.cloud ||
       !!data.weeks?.length ||
-      !!data.reviews?.length,
+      !!data.reviews?.length ||
+      !!data.settings ||
+      !!data.drafts?.length ||
+      !!data.trash?.length,
   );
 function path(day: string) {
   return day.slice(0, 7) + "/" + day + "-";
@@ -93,7 +137,13 @@ function heading(at: string, offset: number) {
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error("归档格式或大小无效");
 }
-export type Extras = { weeks: Weekly[]; reviews: Review[] };
+export type Extras = {
+  weeks: Weekly[];
+  reviews: Review[];
+  drafts?: z.infer<typeof draftSchema>[];
+  trash?: z.infer<typeof trashSchema>[];
+  settings?: BackupSettings;
+};
 export async function pack(
   records: Content[],
   cloud?: CloudSettings,
@@ -140,7 +190,15 @@ export async function pack(
     "index.json",
     JSON.stringify(
       index.parse({
-        format: extras ? "LifeLog-local-3" : "LifeLog-local-2",
+        settings: extras?.settings,
+        drafts: extras?.drafts,
+        trash: extras?.trash,
+        format:
+          extras?.settings || extras?.drafts || extras?.trash
+            ? "LifeLog-local-4"
+            : extras
+              ? "LifeLog-local-3"
+              : "LifeLog-local-2",
         weeks: extras?.weeks.map(({ start, updated }) => ({ start, updated })),
         reviews: extras?.reviews.map(
           ({ id, source, revision, generatedAt }) => ({
@@ -240,8 +298,14 @@ export async function unpack(blob: Blob) {
     check(!summary || value.trim());
     return content.parse({ day, entries: items, summary: value, stale });
   });
+  const v4 = manifest.format === "LifeLog-local-4";
+  const { settings, drafts, trash } = manifest;
+  check(v4 || (!settings && !drafts && !trash));
+  if (drafts) check(new Set(drafts.map((d) => d.day)).size === drafts.length);
+  if (trash) check(new Set(trash.map((d) => d.id)).size === trash.length);
   check(
-    manifest.format === "LifeLog-local-3" ||
+    v4 ||
+      manifest.format === "LifeLog-local-3" ||
       (!manifest.weeks && !manifest.reviews),
   );
   const weeks = (manifest.weeks ?? []).map((meta) => {
@@ -258,8 +322,14 @@ export async function unpack(blob: Blob) {
   return {
     records: result,
     cloud: manifest.cloud,
-    ...(manifest.format === "LifeLog-local-3"
-      ? { extras: { weeks, reviews } }
+    ...(v4 || manifest.format === "LifeLog-local-3"
+      ? {
+          extras: {
+            weeks,
+            reviews,
+            ...(v4 ? { settings, drafts, trash } : {}),
+          },
+        }
       : {}),
   };
 }

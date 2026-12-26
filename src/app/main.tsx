@@ -21,7 +21,7 @@ import "./style.css";
 import "./journal.css";
 import { Me, MePanel, mePanel } from "./Me";
 import { Medals } from "./Medals";
-import { EditProfile } from "./Profile";
+import { EditProfile, saveProfile } from "./Profile";
 import "./me.css";
 import { t, language, setLanguage } from "./language";
 import {
@@ -114,7 +114,21 @@ function App() {
       return null;
     }
   });
-  const backup = useBackup(data);
+  const backup = useBackup(data, (prefs) => {
+    saveProfile(prefs.profile);
+    setLanguage(prefs.language);
+    chooseLanguage(prefs.language);
+    setTheme(prefs.theme);
+    chooseTheme(prefs.theme);
+    setStyle(prefs.style);
+    chooseStyle(prefs.style);
+    if (
+      theme() !== prefs.theme ||
+      interfaceStyle() !== prefs.style ||
+      language() !== prefs.language
+    )
+      throw Error("Storage unavailable");
+  });
   if (!page) return <Navigate to="/today" replace />;
   const [id, label] = page;
   const english = {

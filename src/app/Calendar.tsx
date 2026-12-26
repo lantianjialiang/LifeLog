@@ -121,25 +121,29 @@ export function Calendar({ today }: { today: string }) {
               ) : (
                 <p>{t(" 这一天还没有记录。 ", " No entry for this date. ")}</p>
               )}
-              <div className="actions">
-                <Link className="btn primary actionFill" to={link}>
-                  <ActionIcon kind="edit" />
-                  {raw
-                    ? t("继续编辑", "Continue editing")
-                    : t("写日记", "Write entry")}
-                </Link>
-                <Link className="btn soft mobile" to={link + "&summary=1"}>
-                  <ActionIcon kind="ai" />
-                  {t(" AI 总结 ", " AI summary ")}
-                </Link>
-              </div>
+              {day <= today && (
+                <div className="actions">
+                  <Link className="btn primary actionFill" to={link}>
+                    <ActionIcon kind="edit" />
+                    {raw
+                      ? t("继续编辑", "Continue editing")
+                      : t("写日记", "Write entry")}
+                  </Link>
+                  <Link className="btn soft mobile" to={link + "&summary=1"}>
+                    <ActionIcon kind="ai" />
+                    {t(" AI 总结 ", " AI summary ")}
+                  </Link>
+                </div>
+              )}
             </section>
-            <div className="desktop">
-              <AICard
-                to={link + "&summary=1"}
-                description={selected?.summary}
-              />
-            </div>
+            {day <= today && (
+              <div className="desktop">
+                <AICard
+                  to={link + "&summary=1"}
+                  description={selected?.summary}
+                />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -197,6 +201,7 @@ export function CalendarPanel({
                         gridColumnStart: new Date(first).getUTCDay() || 7,
                       }
                 }
+                disabled={d > today && !p}
                 className={(p ? "has " : "") + (d > today ? "future" : "")}
                 onClick={() => set(d)}
               >

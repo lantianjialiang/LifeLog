@@ -1,3 +1,4 @@
+import { registerEditor } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { useSearchParams, Link } from "react-router-dom";
@@ -54,6 +55,23 @@ export function Editor({
   }, [day, onDay]);
   const [params] = useSearchParams();
   const summary = params.has("summary");
+  if (day > today)
+    return (
+      <section className="journal sheet">
+        <h2>{day}</h2>
+        <p>{t("未来日期暂不能写日记。", "Future dates are read-only.")}</p>
+        {data?.day === day && (
+          <div className="prose">
+            {data.page?.entries.map((e) => e.text).join("\n")}
+            {"\n"}
+            {data.page?.summary}
+          </div>
+        )}
+        <Link className="btn soft" to="/today" onClick={() => set(today)}>
+          {t("回到今天", "Back to today")}
+        </Link>
+      </section>
+    );
   if (summary && data?.day === day && !data.page)
     return (
       <div className="journal sheet">
@@ -179,10 +197,15 @@ function Form({
   }, [text]);
   useEffect(() => {
     const flush = () => pending.current?.();
+    const unregister = registerEditor(() => {
+      flush();
+      return queue.current;
+    });
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", flush);
     return () => {
       flush();
+      unregister();
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", flush);
     };

@@ -25,7 +25,7 @@ export async function inspectImport(
   const items = records.map(oneEntry);
   return db.transaction(
     "r",
-    [db.pages, db.drafts, db.weeks, db.reviews],
+    [db.pages, db.drafts, db.weeks, db.reviews, db.trash],
     async () => {
       const ids = items.map((p) => p.day);
       if (new Set(ids).size !== ids.length) throw Error("日期重复");
@@ -37,7 +37,8 @@ export async function inspectImport(
             db.reviews.bulkGet(extras.reviews.map((p) => p.id)),
           ])
         : [[], []];
-      const additions = extras && {
+      const additions: Extras | undefined = extras && {
+        ...extras,
         weeks: extras.weeks.filter((_, i) => !weeks[i]),
         reviews: extras.reviews.filter((_, i) => !reviews[i]),
       };
@@ -60,6 +61,25 @@ export async function inspectImport(
         else if (local) result.conflicts.push({ local, incoming });
         else result.fresh.push(incoming);
       });
+      if (additions?.drafts) {
+        const keys = additions.drafts.map((d) => d.day);
+        const pages = await db.pages.bulkGet(keys),
+          saved = await db.drafts.bulkGet(keys);
+        const archived = new Map(items.map((p) => [p.day, p]));
+        additions.drafts = additions.drafts.filter(
+          (d, i) =>
+            !saved[i] &&
+            (!pages[i] ||
+              JSON.stringify(snapshot(pages[i]!)) ===
+                JSON.stringify(archived.get(d.day))),
+        );
+      }
+      if (additions?.trash) {
+        const saved = await db.trash.bulkGet(additions.trash.map((d) => d.id));
+        additions.trash = additions.trash.filter(
+          (d, i) => !saved[i] && d.expires > Date.now(),
+        );
+      }
       return result;
     },
   );
@@ -91,7 +111,7 @@ export function combine(local: Content, incoming: Content): Content {
 export function restore(plan: Preview, choices: Record<string, Choice>) {
   return db.transaction(
     "rw",
-    [db.pages, db.drafts, db.weeks, db.reviews],
+    [db.pages, db.drafts, db.weeks, db.reviews, db.trash],
     async () => {
       const changes = plan.fresh.map((p) => ({
         data: oneEntry(p),
@@ -129,6 +149,33 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
         const archived = new Map(
           (plan.reviewPages ?? []).map((p) => [p.day, p]),
         );
+        if (plan.extras.drafts?.length) {
+          const pages = await db.pages.bulkGet(
+            plan.extras.drafts.map((d) => d.day),
+          );
+          await db.drafts.bulkAdd(
+            plan.extras.drafts.map(({ day, text }, i) => {
+              const page = pages[i];
+              const freshId = crypto.randomUUID();
+              if (
+                JSON.stringify(page && snapshot(page)) !==
+                JSON.stringify(archived.get(day))
+              )
+                throw Error("草稿对应的原文已变化");
+              return {
+                day,
+                text,
+                base: page?.version ?? 0,
+                token: freshId,
+              };
+            }),
+          );
+        }
+        if (plan.extras.trash?.length) {
+          if (plan.extras.trash.some((d) => d.expires <= Date.now()))
+            throw Error("最近删除已过期");
+          await db.trash.bulkAdd(plan.extras.trash);
+        }
         const reviews = new Map(
           (await db.reviews.toArray()).map((p) => [p.id, p]),
         );

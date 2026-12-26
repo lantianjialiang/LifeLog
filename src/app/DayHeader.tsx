@@ -26,6 +26,13 @@ function shift(day: string, delta: number) {
   d.setUTCDate(d.getUTCDate() + delta);
   return d.toISOString().slice(0, 10);
 }
+export function nextWeek(day: string, today: string) {
+  return range(day, "week").to >= today
+    ? null
+    : shift(day, 7) > today
+      ? today
+      : shift(day, 7);
+}
 export function DayHeader({
   day,
   set,
@@ -45,9 +52,13 @@ export function DayHeader({
             <input
               aria-label={t("日记日期", "Diary date")}
               type="date"
+              max={today}
               value={day}
               onChange={(e) => {
-                if (/^\d{4}-\d\d-\d\d$/.test(e.target.value))
+                if (
+                  e.target.value <= today &&
+                  /^\d{4}-\d\d-\d\d$/.test(e.target.value)
+                )
                   set(e.target.value);
               }}
             />
@@ -75,7 +86,8 @@ export function DayHeader({
           </button>
           <button
             aria-label={t("下一周", "Next week")}
-            onClick={() => set(shift(day, 7))}
+            disabled={!nextWeek(day, today)}
+            onClick={() => set(nextWeek(day, today) ?? day)}
           >
             ›
           </button>
@@ -112,6 +124,7 @@ export function WeekDates({
         return (
           <button
             aria-label={d}
+            disabled={d > today}
             aria-pressed={day === d}
             className={
               (recorded?.has(d) ? "has " : "") + (d > today ? "future" : "")

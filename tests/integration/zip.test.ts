@@ -151,3 +151,40 @@ it("round trips a weekly journal and all review levels", async () => {
   const again = await inspectImport(archive.records, archive.extras);
   expect(again.extras).toEqual({ weeks: [], reviews: [] });
 });
+
+it("v4 restores drafts against new versions and preserves trash expiry", async () => {
+  const day = "2021-01-02";
+  const page = {
+    ...p,
+    day,
+    entries: p.entries.slice(0, 1),
+    version: 6,
+    updated: at,
+  };
+  const trash = { id: "removed", expires: Date.now() + 60000, page };
+  const d = { day, text: "draft", token: "old", base: 6 };
+  const { records, extras } = await unpack(
+    await pack([{ ...p, day, entries: page.entries }], undefined, {
+      weeks: [],
+      reviews: [],
+      trash: [trash, { ...trash, id: "expired", expires: 1 }],
+      drafts: [d, { ...d, day: "2021-01-03", base: 0 }],
+    }),
+  );
+  const inspect = () => inspectImport(records, extras);
+  await restore(await inspect(), {});
+  expect(await db.trash.get("removed")).toEqual(trash);
+  expect(await db.trash.get("expired")).toBeUndefined();
+  expect(await db.drafts.get(day)).toMatchObject({
+    base: 1,
+    text: "draft",
+  });
+  expect((await db.drafts.get(day))?.token).not.toBe(d.token);
+  expect((await db.drafts.get("2021-01-03"))?.base).toBe(0);
+  expect((await inspect()).extras).toMatchObject({ drafts: [], trash: [] });
+  await db.drafts.delete(day);
+  const plan = await inspect();
+  await db.drafts.add(d);
+  await expect(restore(plan, {})).rejects.toThrow();
+  expect(await db.drafts.get(day)).toEqual(d);
+});
