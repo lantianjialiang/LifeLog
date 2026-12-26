@@ -1,3 +1,4 @@
+import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, bodyOf, recover } from "../infra/db/local";
@@ -7,7 +8,10 @@ export function Trash() {
   );
   return (
     <section>
-      <h2>{t(" 最近删除 ", " Recently Deleted ")}</h2>
+      <h2>
+        <ActionIcon kind="trash" />
+        {t(" 最近删除 ", " Recently Deleted ")}
+      </h2>
       <p>
         {t(
           " 删除后保留 30 天，到期自动清除。 ",
@@ -30,6 +34,7 @@ export function Trash() {
                 void recover(item.id).catch((e) => alert(e.message))
               }
             >
+              <ActionIcon kind="restore" />
               {t(" 恢复 ", " Restore ")}
             </button>
           </div>

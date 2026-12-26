@@ -1,3 +1,4 @@
+import { ActionIcon } from "./ActionIcon";
 import { t, locale } from "./language";
 import { useGrowingTextarea } from "./useGrowingTextarea";
 import { useEffect, useRef, useState } from "react";
@@ -61,19 +62,22 @@ export function Summary({
         description={config.model ? config.model + " · " + status : undefined}
       />
       {!config.model ? (
-        <Link className="btn soft" to="/settings">
+        <Link className="btn soft" to="/settings?panel=model">
+          <ActionIcon kind="connect" />
           {t(" 连接 AI 模型 ", " Connect AI model ")}
         </Link>
       ) : busy ? (
         <button onClick={() => controller.current?.abort()}>
+          <ActionIcon kind="cancel" />
           {t(" 取消生成 ", " Cancel generation ")}
         </button>
       ) : (
         <button
-          className="soft"
+          className="soft actionFill"
           disabled={disabled || !data.entries.length}
           onClick={() => void generate()}
         >
+          <ActionIcon kind="ai" />
           {t(" 生成每日摘要 ", " Generate daily summary ")}
         </button>
       )}
@@ -104,11 +108,13 @@ export function Summary({
             }}
           />
           <button
+            className="actionFill"
             disabled={disabled || busy || saved || !text.trim()}
             onClick={() =>
               void commit({ ...data, summary: text, stale: false })
             }
           >
+            <ActionIcon kind="save" />
             {t(" 保存总结 ", " Save summary ")}
           </button>
           {saved ? (
@@ -160,6 +166,7 @@ export function AICard({
     <section>
       <AIHead description={description} />
       <Link className="btn soft" to={to}>
+        <ActionIcon kind="ai" />
         {t(" AI 总结 ", " AI summary ")}
       </Link>
     </section>

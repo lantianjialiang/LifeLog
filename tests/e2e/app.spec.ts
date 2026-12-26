@@ -4,7 +4,7 @@ for (const width of [320, 1440])
     await page.setViewportSize({ width, height: 720 });
     await page.goto("/");
 
-    for (const name of ["今日", "日历", "回顾", "设置"]) {
+    for (const name of ["今日", "日历", "回顾", "我"]) {
       const link = page.getByRole("link", { name });
       await link.focus();
       await page.keyboard.press("Enter");
@@ -28,9 +28,7 @@ for (const width of [390, 1280])
       await diary.fill("今天写了一句。");
       await expect(page.getByText(/已自动保存/)).toBeVisible();
       await diary.blur();
-      await expect(
-        page.getByRole("button", { name: /整理这一篇/ }),
-      ).toBeVisible();
+      await expect(page.getByRole("button", { name: /AI 总结/ })).toBeVisible();
     } else {
       const selected = page.locator(".seven [aria-pressed=true]");
       await expect(selected).toHaveCSS("background-color", "rgb(47, 85, 151)");
@@ -71,7 +69,8 @@ test.describe("mobile tab activation", () => {
     await diary.fill("短日记");
     expect(await diary.evaluate((el) => el.clientHeight)).toBeGreaterThan(480);
     await diary.blur();
-    await page.getByRole("link", { name: "设置" }).tap();
+    await page.getByRole("link", { name: "我" }).tap();
+    await page.getByText("AI 模型", { exact: true }).tap();
     const advanced = page.getByText(/高级设置/);
     await expect(page.getByLabel("API Key")).toBeHidden();
     await advanced.tap();
@@ -108,7 +107,7 @@ test.describe("mobile tab activation", () => {
     for (const [id, name] of [
       ["calendar", "日历"],
       ["review", "回顾"],
-      ["settings", "设置"],
+      ["settings", "我"],
       ["today", "今日"],
     ] as const) {
       await page.getByRole("link", { name, exact: true }).tap();
@@ -126,14 +125,19 @@ test.describe("mobile tab activation", () => {
     await diary.fill("原文");
     const summary = page.getByLabel("AI 总结");
     const open = page.getByRole("button", {
-      name: /(整理这一篇|查看整理稿)/,
+      name: /AI 总结/,
     });
     for (const content of ["日记总结内容。".repeat(80), "修改后的总结"]) {
       await diary.blur();
       await open.tap();
       await page.getByRole("button", { name: "编辑", exact: true }).tap();
       await summary.fill(content);
-      await page.getByRole("button", { name: "完成" }).tap();
+      const done = page.getByRole("button", { name: "完成" });
+      await expect(done).toBeInViewport();
+      expect((await done.boundingBox())!.y).toBeGreaterThan(
+        (await summary.boundingBox())!.y,
+      );
+      await done.tap();
       await expect(page.locator(".reading")).toHaveText(content);
       await page.reload();
       await expect(diary).toHaveValue("原文");
@@ -157,8 +161,10 @@ test("persistence request and offline license", async ({ page }) => {
     });
   });
   await page.goto("/#/settings");
-  await expect(page.locator(".copyright")).toHaveText("© 2026 lantianjialiang");
+  await page.getByText("数据与备份", { exact: true }).click();
   await expect(page.getByText(/已启用持久化存储/)).toBeVisible();
+  await page.goto("/#/settings?panel=about");
+  await expect(page.locator(".copyright")).toContainText("lantianjialiang");
   await page.getByText("开源许可").click();
   await expect(page.locator(".about details p")).toContainText("MIT License");
 });
@@ -167,7 +173,9 @@ test("English today shows a valid month in the header", async ({ page }) => {
   await page.goto("/#/settings");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await page.getByRole("link", { name: "Today" }).click();
-  await expect(page.locator(".headMonth")).toHaveText(/^[A-Z][a-z]{2} \d{4}$/);
+  await expect(page.locator(".mobileJournalMonth")).toHaveText(
+    /^[A-Z][a-z]{2} \d{4}$/,
+  );
 });
 test("review word counts stay on one line on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -204,7 +212,7 @@ test("appearance toggle switches dark mode and status bar color", async ({
   ).toHaveAttribute("content", "black-translucent");
   await expect(page.locator("main.settings")).toHaveCSS(
     "background-color",
-    "rgb(26, 29, 37)",
+    "rgb(17, 19, 24)",
   );
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -218,16 +226,104 @@ test("appearance toggle switches dark mode and status bar color", async ({
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
-test("appearance offers only light and dark but follows the system by default", async ({
+test("appearance offers only light and dark and defaults to light even on a dark OS", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/#/settings");
   await expect(page.locator(".themeSwitch button")).toHaveCount(2);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: "浅色", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
+test("appearance, interface style and language are independent inline choices", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/#/settings");
+  const choice = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  for (const [theme, label] of [
+    ["dark", "深色"],
+    ["light", "浅色"],
+  ] as const) {
+    await choice(label).click();
+    for (const [style, title] of [
+      ["plain", "朴素"],
+      ["colorful", "彩色"],
+    ] as const) {
+      await choice(title).click();
+      await expect(page).toHaveURL(/#\/settings$/);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.locator("html")).toHaveAttribute("data-style", style);
+      await expect(choice(title)).toHaveAttribute("aria-pressed", "true");
+      expect(
+        await page
+          .locator("main")
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    }
+  }
+  await choice("深色").click();
+  await choice("朴素").click();
+  await choice("English").click();
+  await page.reload();
+  await expect(choice("Plain")).toHaveAttribute("aria-pressed", "true");
+  await expect(choice("Dark")).toHaveAttribute("aria-pressed", "true");
+  await choice("中文").click();
+  await expect(choice("深色")).toHaveAttribute("aria-pressed", "true");
+  await expect(choice("朴素")).toHaveAttribute("aria-pressed", "true");
+});
+test("long diary keeps save status and actions above the writing area", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/today");
+  const diary = page.getByLabel("日记原文");
+  await diary.fill("日记长文。".repeat(400));
+  const status = page.locator(".statusBar");
+  await expect(status).toContainText("已自动保存");
+  await expect(status).toContainText("2000");
+  const main = page.locator("main");
+  await main.evaluate((el) => (el.scrollTop = 0));
+  expect((await status.boundingBox())!.y).toBeLessThan(
+    (await diary.boundingBox())!.y,
+  );
+  await main.evaluate((el) => (el.scrollTop = 600));
+  await expect
+    .poll(() => main.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(500);
+  await expect(status).toBeInViewport();
+  await expect(page.getByRole("button", { name: /AI 总结/ })).toBeInViewport();
+  const menu = page.getByLabel("更多");
+  await expect(menu).toBeInViewport();
+  await menu.click();
+  await expect(page.getByText("删除日记", { exact: true })).toBeInViewport();
+  await page.getByRole("button", { name: /编辑原文/ }).click();
+  await expect(diary).toBeFocused();
+});
+
+test("deleting during autosave keeps the latest original in trash", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/today?day=2026-12-23");
+  const diary = page.getByLabel("日记原文");
+  await diary.fill("原文");
+  await expect(page.locator(".statusBar")).toContainText("已自动保存");
+  await diary.fill("最后一次修改");
+  await page.getByLabel("更多").click();
+  page.once("dialog", (d) => void d.accept());
+  await page.getByText("删除日记", { exact: true }).click();
+  await expect(diary).toHaveValue("");
+  await page.getByRole("link", { name: "我", exact: true }).click();
+  await page.getByText("最近删除", { exact: true }).click();
+  await page.getByText("恢复", { exact: true }).click();
+  await expect(page.getByText("暂无已删除的日记")).toBeVisible();
+  await page.goto("/#/today?day=2026-12-23");
+  await expect(diary).toHaveValue("最后一次修改");
 });

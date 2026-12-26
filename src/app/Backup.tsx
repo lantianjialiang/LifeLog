@@ -1,3 +1,4 @@
+import { ActionIcon } from "./ActionIcon";
 import { t, language, locale } from "./language";
 import { build } from "../features/review/reviews";
 import { useEffect, useState } from "react";
@@ -168,6 +169,7 @@ export function useBackup(
       disabled={busy || (!oldest && !config.model)}
       onClick={() => void download()}
     >
+      <ActionIcon kind="download" />
       {busy ? t("正在导出…", "Exporting…") : t("导出备份", "Export backup")}
     </button>
   );
@@ -184,9 +186,13 @@ export function useBackup(
           tick(Date.now());
         }}
       >
+        <ActionIcon kind="check" />
         {t(" 已保存备份 ", " Backup saved ")}
       </button>
-      <button onClick={() => ask(0)}>{t(" 未保存 ", " Not saved ")}</button>
+      <button onClick={() => ask(0)}>
+        <ActionIcon kind="cancel" />
+        {t(" 未保存 ", " Not saved ")}
+      </button>
     </div>
   ) : message ? (
     <div className="notice">
@@ -339,7 +345,10 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
   }
   return (
     <section className="backups">
-      <h2>{t(" 数据与备份 ", " Data and backups ")}</h2>
+      <h2>
+        <ActionIcon kind="download" />
+        {t(" 数据与备份 ", " Data and backups ")}
+      </h2>
       <p>
         {t(
           " 日记保存在此浏览器，清除浏览数据会丢失。 ",
@@ -384,6 +393,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
       <div className="backupActions">
         {backup.button}
         <label className="file btn">
+          <ActionIcon kind="upload" />
           {t(" 导入备份 ", " Import backup ")}
           <input
             aria-label={t("选择 ZIP", "Choose ZIP")}
@@ -522,7 +532,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
             </fieldset>
           ))}
           <button
-            className="primary"
+            className="primary actionFill"
             disabled={
               busy ||
               plan.conflicts.some((c) => !choices[c.local.day]) ||
@@ -534,6 +544,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
             }
             onClick={() => void apply(plan)}
           >
+            <ActionIcon kind="check" />
             {t(" 确认导入 ", " Confirm import ")}
           </button>
           <button
@@ -543,6 +554,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
               msg(t("已取消", "Cancelled"));
             }}
           >
+            <ActionIcon kind="cancel" />
             {t(" 取消 ", " Cancel ")}
           </button>
         </div>

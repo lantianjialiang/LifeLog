@@ -30,7 +30,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await page.goto("/#/today?day=2026-12-22");
   await page.getByLabel("日记原文").fill("私密原文");
   await page.getByLabel("日记原文").blur();
-  await page.getByRole("button", { name: /整理这一篇/ }).click();
+  await page.getByRole("button", { name: /AI 总结/ }).click();
   await expect(page.locator(".reading")).toContainText("整理正文");
   await page.getByText("‹ 返回").click();
   await expect(page.getByLabel("日记原文")).toHaveValue("私密原文");
@@ -65,13 +65,13 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await page.getByLabel("2026-12-22").click();
   await page.getByLabel("日记原文").fill("改过原文");
   await page.getByLabel("日记原文").blur();
-  await page.getByRole("button", { name: /查看整理稿/ }).click();
+  await page.getByRole("button", { name: /AI 总结/ }).click();
   await expect(page.getByText(/整理稿可更新/)).toBeVisible();
   await page.getByLabel("更多").click();
   page.once("dialog", (d) => void d.accept());
   await page.getByText("删除日记").click();
   await expect(page.getByText(/已移至最近删除/)).toBeVisible();
-  await page.goto("/#/settings");
+  await page.goto("/#/settings?panel=trash");
   await page.getByText("恢复", { exact: true }).click();
   await expect(page.getByText("暂无已删除的日记")).toBeVisible();
   await page.goto("/#/review");
@@ -96,10 +96,10 @@ test("calendar opens the selected summary and returns to the same date", async (
   await page.goto("/#/calendar");
   await expect(page.locator("main.calendar")).toHaveCSS(
     "background-color",
-    "rgb(255, 255, 255)",
+    "rgb(245, 246, 250)",
   );
-  await expect(page.locator(".dates")).toHaveCSS("width", "358px");
-  await expect(page.locator(".calDetail .actions")).toHaveCSS("width", "358px");
+  await expect(page.locator(".dates")).toHaveCSS("width", "330px");
+  await expect(page.locator(".calDetail .actions")).toHaveCSS("width", "330px");
   await page.getByLabel("月份").fill("2024-02");
   await page.getByLabel(day).click();
   await page.getByRole("link", { name: "AI 总结", exact: true }).click();
@@ -125,11 +125,11 @@ test("calendar opens the selected summary and returns to the same date", async (
     await page.getByText(tab, { exact: true }).click();
     await expect(page.locator("main.review")).toHaveCSS(
       "background-color",
-      "rgb(255, 255, 255)",
+      "rgb(245, 246, 250)",
     );
     await expect(page.locator(".recap")).toHaveCSS(
       "background-color",
-      "rgb(255, 255, 255)",
+      "rgba(0, 0, 0, 0)",
     );
   }
 });
@@ -168,6 +168,6 @@ test("full-width mobile reviews show rhythm, figures and drill-down", async ({
   await expect(page.locator(".rhythmCell")).toHaveCount(29);
   await page.getByLabel("2024-02-29").click();
   await expect(page.getByLabel("日记原文")).toHaveValue("闰日记录");
-  await page.goto("/#/settings");
-  await expect(page.getByLabel("模型名称")).toHaveCSS("width", "358px");
+  await page.goto("/#/settings?panel=model");
+  await expect(page.getByLabel("模型名称")).toHaveCSS("width", "322px");
 });

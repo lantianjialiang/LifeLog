@@ -1,0 +1,128 @@
+@media (max-width: 880px) {
+  main.today:has(> .mobileJournal) > .head {
+    display: none;
+  }
+
+  .mobileJournalHeader {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    flex: none;
+    display: grid;
+    gap: 8px;
+    padding-block: 2px 4px;
+    background: var(--surface);
+  }
+
+  .today > .journal.mobileJournal {
+    flex: 1 0 auto;
+  }
+
+  .mobileJournalTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .mobileJournalHeading {
+    display: flex;
+    align-items: center;
+    gap: clamp(4px, 2vw, 8px);
+    white-space: nowrap;
+  }
+
+  .mobileJournalHeading .mobileJournalHome {
+    min-height: 44px;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font-size: 26px;
+    font-weight: 700;
+  }
+
+  .journal .mobileJournalHeading .mobileJournalMonth {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--text-2);
+    font-size: clamp(11px, 3.3vw, 13px);
+    font-weight: 500;
+  }
+
+  .mobileJournalTop .journalActions {
+    gap: clamp(4px, 2vw, 8px);
+  }
+
+  .journal .mobileJournalTop .mobileSummary {
+    display: inline-flex;
+    min-height: 44px;
+    padding-inline: clamp(8px, 3vw, 14px);
+    border-radius: 999px;
+    white-space: nowrap;
+    font-size: clamp(13px, 3.8vw, 15px);
+    font-weight: 700;
+  }
+
+  .mobileJournalTop .more summary {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+
+  .mobileJournalHeader .mobileWeek .seven button {
+    height: clamp(48px, 14vw, 58px);
+  }
+
+  html[data-style="colorful"]
+    .mobileJournalHeader
+    .mobileWeek
+    .seven
+    button[aria-pressed="true"] {
+    background: linear-gradient(140deg, #497cc2, #2f5597);
+  }
+
+  .mobileJournalHeader .statusBar {
+    min-height: auto;
+    justify-content: flex-start;
+    font-size: 13px;
+    color: var(--text-2);
+    padding: 0;
+    border: 0;
+  }
+
+  .mobileJournalHeader .statusBar > span:nth-child(2) {
+    white-space: nowrap;
+  }
+
+  .mobileJournalHeader .statusBar > span:nth-child(2)::before {
+    content: "·";
+    margin-inline-end: 6px;
+  }
+
+  main.today:has(> .mobileJournal) {
+    scroll-padding-top: 145px;
+  }
+
+  .today > .journal.sheet.summaryEditor {
+    flex: 1 1 0;
+  }
+
+  .today .summaryEditor textarea {
+    flex: 1 1 0;
+    min-height: 72px;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 350px) {
+  .journal .mobileJournalTop .mobileSummary {
+    padding-inline: 6px;
+  }
+}
+
+.summaryEditor .summaryDone {
+  flex: none;
+  align-self: stretch;
+}

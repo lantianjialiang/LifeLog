@@ -572,8 +572,7 @@ time {
   height: 44px;
 }
 .calendarGrid,
-.reviews,
-.settingsGrid {
+.reviews {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
   gap: 20px;
@@ -643,10 +642,6 @@ time {
 }
 .ticks {
   font-size: 12px;
-}
-.settingsGrid {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 36%);
-  align-items: start;
 }
 .model label {
   gap: 6px;
@@ -781,8 +776,7 @@ summary {
     width: 100%;
   }
   .calendarGrid,
-  .reviews,
-  .settingsGrid {
+  .reviews {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -865,6 +859,14 @@ summary {
 }
 .model details > *:not(summary) {
   margin-top: 12px;
+}
+.model .promptGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.model .promptGroup button {
+  justify-self: start;
 }
 .model summary::after {
   content: "›";

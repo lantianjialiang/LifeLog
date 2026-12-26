@@ -1,3 +1,4 @@
+import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -17,6 +18,7 @@ import { dateName, weekday, WeekDates } from "./DayHeader";
 import { shiftDay } from "../domain/dates";
 import { Reading } from "./Reading";
 import { useGrowingTextarea } from "./useGrowingTextarea";
+import "./today.css";
 
 export function MobileEditor({
   day,
@@ -54,15 +56,15 @@ export function MobileEditor({
   const [editing, edit] = useState<string | null>(null);
   const [status, tell] = useState("");
   const [busy, lock] = useState(false);
-  const [typing, type] = useState(false);
+  const [settling, setSettling] = useState(false);
+  const mounted = useRef(false);
   const ctrl = useRef<AbortController | null>(null);
   const queue = useRef(Promise.resolve());
   const pending = useRef<(() => void) | null>(null);
-  const input = useGrowingTextarea(text);
+  const input = useGrowingTextarea(mode === "write" ? text : "");
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.closest("main")?.scrollTo(0, 0);
-    type(false);
   }, [mode]);
   useEffect(() => {
     if (focus) {
@@ -71,10 +73,12 @@ export function MobileEditor({
     }
   }, [focus, input]);
   useEffect(() => {
+    mounted.current = true;
     const flush = () => pending.current?.();
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", flush);
     return () => {
+      mounted.current = false;
       flush();
       ctrl.current?.abort();
       window.removeEventListener("pagehide", flush);
@@ -133,9 +137,13 @@ export function MobileEditor({
     setTimeout(flush, 500);
   }
   async function open() {
+    if (settling || busy) return;
+    setSettling(true);
     if (saved && token.current && !pending.current) change(text);
     pending.current?.();
     await queue.current;
+    if (!mounted.current) return;
+    setSettling(false);
     if (text.trim() && text !== bodyOf(current.current ?? blank(day))) return;
     if (!current.current) {
       msg(t("先写一点日记，再整理", "Write an entry first"));
@@ -168,10 +176,16 @@ export function MobileEditor({
     }
   }
   async function finishEditing() {
-    pending.current?.();
-    await queue.current;
-    if (editing === null || editing === (current.current?.summary ?? ""))
-      edit(null);
+    if (settling) return;
+    setSettling(true);
+    try {
+      pending.current?.();
+      await queue.current;
+      if (mounted.current && editing === (current.current?.summary ?? ""))
+        edit(null);
+    } finally {
+      if (mounted.current) setSettling(false);
+    }
   }
   function changeSummary(value: string) {
     edit(value);
@@ -199,11 +213,12 @@ export function MobileEditor({
     setTimeout(flush, 500);
   }
   function chooseDay(value: string) {
+    if (settling || value === day) return;
     pending.current?.();
     select(value);
   }
   const hasDraft = fromCalendar && !!saved;
-  const menu = base && (
+  const menu = (base || mode === "write") && (
     <details className="more">
       <summary aria-label={t("更多", "More")}>⋯</summary>
       <div
@@ -211,14 +226,30 @@ export function MobileEditor({
           e.currentTarget.closest("details")?.removeAttribute("open")
         }
       >
-        <button className="danger" disabled={busy || hasDraft} onClick={remove}>
-          {t(" 删除日记 ", " Delete entry ")}
-        </button>
+        {mode === "write" && (
+          <button
+            disabled={busy || settling}
+            onClick={() => input.current?.focus({ preventScroll: true })}
+          >
+            <ActionIcon kind="edit" />
+            {t("编辑原文", "Edit original")}
+          </button>
+        )}
+        {base && (
+          <button
+            className="danger"
+            disabled={busy || settling || hasDraft}
+            onClick={() => void remove()}
+          >
+            <ActionIcon kind="trash" />
+            {t("删除日记", "Delete entry")}
+          </button>
+        )}
       </div>
     </details>
   );
-  function remove() {
-    if (!base) return;
+  async function remove() {
+    if (!base || busy || settling || hasDraft) return;
     if (
       !confirm(
         t(
@@ -228,98 +259,162 @@ export function MobileEditor({
       )
     )
       return;
-    void discard(base)
-      .then(() => {
-        current.current = undefined;
-        setBase(undefined);
-        setText("");
-        view("write");
-        edit(null);
-        msg(t("已移至最近删除", "Moved to Recently Deleted"));
-        if (fromCalendar) void navigate(back, { replace: true });
-      })
-      .catch(() =>
+    setSettling(true);
+    try {
+      pending.current?.();
+      await queue.current;
+      const latest = current.current;
+      if (
+        !latest ||
+        token.current ||
+        (mode === "write" && text.trim() && text !== bodyOf(latest)) ||
+        (editing !== null && editing !== latest.summary)
+      ) {
         (mode === "write" ? msg : tell)(
-          t("删除失败，请刷新重试。", "Delete failed. Refresh and try again."),
-        ),
+          t(
+            "请先保存修改，再删除日记。",
+            "Save your changes before deleting the entry.",
+          ),
+        );
+        return;
+      }
+      await discard(latest);
+      if (!mounted.current) return;
+      current.current = undefined;
+      setBase(undefined);
+      setText("");
+      view("write");
+      edit(null);
+      msg(t("已移至最近删除", "Moved to Recently Deleted"));
+      if (fromCalendar) void navigate(back, { replace: true });
+    } catch {
+      (mode === "write" ? msg : tell)(
+        t("删除失败，请刷新重试。", "Delete failed. Refresh and try again."),
       );
+    } finally {
+      setSettling(false);
+    }
   }
   if (mode === "write" || !base)
     return (
-      <div ref={root} className={typing ? "journal typing" : "journal"}>
-        <div className="mobileWeek">
-          <button
-            className="plain"
-            aria-label={t("上一周", "Previous week")}
-            onClick={() => chooseDay(shiftDay(day, -7))}
-          >
-            ‹
-          </button>
-          <WeekDates day={day} today={today} set={chooseDay} />
-          <button
-            className="plain"
-            aria-label={t("下一周", "Next week")}
-            onClick={() => chooseDay(shiftDay(day, 7))}
-          >
-            ›
-          </button>
+      <div ref={root} className="journal mobileJournal">
+        <div className="mobileJournalHeader">
+          <div className="mobileJournalTop">
+            <div className="mobileJournalHeading">
+              <h1>
+                <button
+                  className="mobileJournalHome"
+                  title={t("回到今天", "Back to today")}
+                  disabled={settling}
+                  onClick={() => {
+                    if (day === today) return;
+                    chooseDay(today);
+                    void navigate("/today");
+                  }}
+                >
+                  {t("今日", "Today")}
+                </button>
+              </h1>
+              <label className="picker mobileJournalMonth">
+                {t(
+                  day.slice(0, 4) + "年" + Number(day.slice(5, 7)) + "月",
+                  new Date(day).toLocaleDateString("en", {
+                    month: "short",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  }),
+                )}
+                <input
+                  aria-label={t("日记日期", "Diary date")}
+                  type="date"
+                  value={day}
+                  disabled={settling}
+                  onChange={(e) => {
+                    if (/^\d{4}-\d\d-\d\d$/.test(e.target.value))
+                      chooseDay(e.target.value);
+                  }}
+                />
+              </label>
+            </div>
+            <div className="journalActions">
+              <button
+                className="soft mobileSummary actionFill"
+                disabled={busy || settling || !text.trim()}
+                onClick={() => void open()}
+              >
+                <ActionIcon kind="ai" />
+                {t("AI 总结", "AI summary")}
+              </button>
+              {menu}
+            </div>
+          </div>
+          <div className="mobileWeek">
+            <button
+              className="plain"
+              aria-label={t("上一周", "Previous week")}
+              onClick={() => chooseDay(shiftDay(day, -7))}
+            >
+              ‹
+            </button>
+            <WeekDates day={day} today={today} set={chooseDay} />
+            <button
+              className="plain"
+              aria-label={t("下一周", "Next week")}
+              onClick={() => chooseDay(shiftDay(day, 7))}
+            >
+              ›
+            </button>
+          </div>
+          <div className="statusBar">
+            <span role="status">{info}</span>
+            <span>
+              {Array.from(text).length}
+              {t(" 字", " characters")}
+            </span>
+            {base?.summary && base.stale && (
+              <span className="staleHint">
+                {t(
+                  "原文已修改 · 整理稿可更新",
+                  "Entry changed · Draft can be updated",
+                )}
+              </span>
+            )}
+          </div>
         </div>
         <textarea
           aria-label={t("日记原文", "Diary entry")}
           ref={input}
           value={text}
+          readOnly={settling}
           placeholder={t(
             "写点什么都可以，一句话也算。",
             "Write anything, even a single sentence.",
           )}
-          onFocus={() => type(true)}
-          onBlur={() => type(false)}
           onChange={(e) => change(e.target.value)}
         />
-        <div className="statusBar">
-          <span role="status">
-            {info} · {Array.from(text).length}
-            {t(" 字 ", " characters ")}
-          </span>
-          {base?.summary && base.stale && (
-            <span className="staleHint">
-              {t(
-                "原文已修改 · 整理稿可更新",
-                "Entry changed · Draft can be updated",
-              )}
-            </span>
-          )}
-          {!typing && text.trim() && (
-            <button
-              className="soft"
-              disabled={busy}
-              onClick={() => void open()}
-            >
-              {base?.summary
-                ? t(" 查看整理稿 › ", " View AI draft › ")
-                : t(" 整理这一篇 › ", " Summarize this entry › ")}
-            </button>
-          )}
-        </div>
       </div>
     );
   if (editing !== null)
     return (
-      <div className="journal sheet fullEditor">
-        <div className="between">
-          <h2>{t(" 编辑整理稿 ", " Edit AI draft ")}</h2>
-          <button className="primary" onClick={() => void finishEditing()}>
-            {t(" 完成 ", " Done ")}
-          </button>
-        </div>
+      <div className="journal sheet fullEditor summaryEditor">
+        <h2>{t(" 编辑整理稿 ", " Edit AI draft ")}</h2>
         <p role="status">
           {status || t("修改自动保存", "Changes save automatically")}
         </p>
         <textarea
           aria-label={t("AI 总结", "AI summary")}
           value={editing}
+          readOnly={settling}
           onChange={(e) => changeSummary(e.target.value)}
         />
+        <button
+          className="primary actionFill summaryDone"
+          disabled={settling}
+          onClick={() => void finishEditing()}
+        >
+          <ActionIcon kind="save" />
+          {t(" 完成 ", " Done ")}
+        </button>
       </div>
     );
   return (
@@ -327,6 +422,7 @@ export function MobileEditor({
       <div className="between">
         <button
           className="plain"
+          disabled={settling}
           onClick={() => {
             ctrl.current?.abort();
             if (fromCalendar) {
@@ -345,6 +441,7 @@ export function MobileEditor({
         {(["original", "summary"] as const).map((m, i) => (
           <button
             key={m}
+            disabled={settling}
             aria-pressed={mode === m}
             onClick={() => {
               view(m);
@@ -397,32 +494,36 @@ export function MobileEditor({
           <div className="sheetActions">
             {busy ? (
               <button onClick={() => ctrl.current?.abort()}>
+                <ActionIcon kind="cancel" />
                 {t(" 取消生成 ", " Cancel generation ")}
               </button>
             ) : config.model ? (
               <button
-                className="soft"
-                disabled={hasDraft}
+                className="soft actionFill"
+                disabled={hasDraft || settling}
                 onClick={() => void generate(base)}
               >
+                <ActionIcon kind="ai" />
                 {base.summary
                   ? t("重新生成", "Regenerate")
                   : t("生成整理稿", "Generate AI draft")}
               </button>
             ) : (
-              <Link className="btn soft" to="/settings">
+              <Link className="btn soft" to="/settings?panel=model">
+                <ActionIcon kind="connect" />
                 {t(" 连接 AI 模型 ", " Connect AI model ")}
               </Link>
             )}
             <button
               className="soft"
-              disabled={busy || hasDraft}
+              disabled={busy || hasDraft || settling}
               onClick={() => {
                 view("summary");
                 tell("");
                 edit(base.summary);
               }}
             >
+              <ActionIcon kind="edit" />
               {t(" 编辑 ", " Edit ")}
             </button>
             {base.summary && (
@@ -442,6 +543,7 @@ export function MobileEditor({
                     )
                 }
               >
+                <ActionIcon kind="copy" />
                 {t(" 复制 ", " Copy ")}
               </button>
             )}

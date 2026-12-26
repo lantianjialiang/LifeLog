@@ -1,3 +1,4 @@
+import { ActionIcon } from "./ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -13,10 +14,9 @@ import {
   Figures,
   Next,
   chars,
-  compact,
   measure,
   streakRow,
-  topDays,
+  wordFigure,
   unrecorded,
 } from "./Figures";
 import { Reading, Themes } from "./Reading";
@@ -240,9 +240,10 @@ function Week({
   }
   const ai = config.model ? (
     <button
-      className="soft"
+      className={busy ? "soft" : "soft actionFill"}
       onClick={() => (busy ? ctrl.current?.abort() : void generate())}
     >
+      <ActionIcon kind={busy ? "cancel" : "ai"} />
       {busy
         ? t("取消起稿", "Cancel drafting")
         : mode
@@ -250,7 +251,8 @@ function Week({
           : t("用 AI 起稿", "Draft with AI")}
     </button>
   ) : (
-    <Link className="btn soft" to="/settings">
+    <Link className="btn soft" to="/settings?panel=model">
+      <ActionIcon kind="connect" />
       {t("连接 AI 模型", "Connect AI model")}
     </Link>
   );
@@ -278,6 +280,7 @@ function Week({
               aria-expanded={listing}
               onClick={() => list(!listing)}
             >
+              <ActionIcon kind="book" />
               {t("本周日记", "This week")}
             </button>
             {ai}
@@ -332,6 +335,7 @@ function Week({
                             });
                           }}
                         >
+                          <ActionIcon kind="back" />
                           {t("返回周记", "Back to journal")}
                         </button>
                       </section>
@@ -350,10 +354,11 @@ function Week({
             <div className="prose">{preview}</div>
             <div className="sheetActions">
               <button className="soft" onClick={() => setPreview(null)}>
+                <ActionIcon kind="cancel" />
                 {t("取消", "Cancel")}
               </button>
               <button
-                className="primary"
+                className="primary actionFill"
                 onClick={() => {
                   change(
                     value.trim() ? value.trimEnd() + "\n\n" + preview : preview,
@@ -361,6 +366,7 @@ function Week({
                   setPreview(null);
                 }}
               >
+                <ActionIcon kind="check" />
                 {value.trim()
                   ? t("追加到周记", "Append to journal")
                   : t("使用此稿", "Use this draft")}
@@ -380,6 +386,7 @@ function Week({
         />
         <div className="sheetActions">
           <button className="soft" onClick={() => void copyBlog()}>
+            <ActionIcon kind="copy" />
             {t("复制为博客 Markdown", "Copy as blog Markdown")}
           </button>
         </div>
@@ -414,12 +421,7 @@ function Week({
         }),
       ),
     },
-    {
-      key: "words",
-      value: compact(m.original) + " · " + compact(m.summary),
-      label: t("原文·整理稿", "Entry·draft"),
-      rows: topDays(pages),
-    },
+    wordFigure(m, pages),
     {
       key: "streak",
       value: m.longest + t(" 天", " days"),
@@ -466,6 +468,16 @@ function Week({
         )}
         cells={cells}
       />
+      {pages.length > 0 && (
+        <section className="weekEntries">
+          {pages.map((p) => (
+            <Link className="lineRow" key={p.day} to={"/today?day=" + p.day}>
+              <b>{dateName(p.day)}</b>
+              <span>{bodyOf(p).trim().slice(0, 80)}</span>›
+            </Link>
+          ))}
+        </section>
+      )}
       <section className="summaryBlock">
         <h2>{t("我的周记", "My weekly journal")}</h2>
         <p className="ready">{ready}</p>
@@ -473,7 +485,11 @@ function Week({
           {note?.text || t("本周还没写。", "No journal for this week yet.")}
         </p>
         <div className="sheetActions">
-          <button className="primary" onClick={() => go(start, "write")}>
+          <button
+            className="primary actionFill"
+            onClick={() => go(start, "write")}
+          >
+            <ActionIcon kind="edit" />
             {note
               ? t("编辑周记", "Edit journal")
               : t("写周记", "Write journal")}
@@ -486,6 +502,7 @@ function Week({
                 void generate();
               }}
             >
+              <ActionIcon kind="ai" />
               {t("用 AI 起稿", "Draft with AI")}
             </button>
           ) : (
@@ -493,6 +510,7 @@ function Week({
           )}
         </div>
         <button className="soft blogBtn" onClick={() => void copyBlog()}>
+          <ActionIcon kind="copy" />
           {t("复制为博客 Markdown", "Copy as blog Markdown")}
         </button>
         {blogMsg && (

@@ -34,9 +34,14 @@ test("resume detects a new worker and reloads only after approval", async ({
       await navigator.serviceWorker.ready;
     });
     await page.reload();
-    await expect(page.getByText("版本 " + metadata.version)).toBeVisible();
+    await expect(
+      page.getByText("v" + metadata.version, { exact: false }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "检查更新" }).click();
     await expect(page.getByText("已是最新版本")).toBeVisible();
+    await page.goto(
+      "http://127.0.0.1:" + address.port + "/#/settings?panel=model",
+    );
     await page.getByLabel("模型名称").fill("尚未保存的输入");
     release++;
     await page.evaluate(() =>
@@ -47,8 +52,15 @@ test("resume detects a new worker and reloads only after approval", async ({
     await page.getByText("稍后", { exact: true }).click();
     await expect(update).toBeHidden();
     await expect(page.getByLabel("模型名称")).toHaveValue("尚未保存的输入");
+    await page.goto("http://127.0.0.1:" + address.port + "/#/settings");
     await page.getByRole("button", { name: "检查更新" }).click();
     await Promise.all([page.waitForEvent("load"), update.click()]);
+    await expect(
+      page.getByText("v" + metadata.version, { exact: false }),
+    ).toBeVisible();
+    await page.goto(
+      "http://127.0.0.1:" + address.port + "/#/settings?panel=model",
+    );
     await expect(page.getByLabel("模型名称")).toHaveValue("");
     await expect(update).toBeHidden();
   } finally {

@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light" data-style="colorful">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#F5F6FA" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -16,14 +16,16 @@
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem("lifelog-theme");
-          var dark =
-            saved === "dark" ||
-            (saved !== "light" &&
-              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          var dark = localStorage.getItem("lifelog-theme") === "dark";
           var root = document.documentElement;
           root.dataset.theme = dark ? "dark" : "light";
+          root.dataset.style =
+            localStorage.getItem("lifelog-style") === "plain"
+              ? "plain"
+              : "colorful";
           root.style.colorScheme = dark ? "dark" : "light";
+          var scheme = document.querySelector('meta[name="color-scheme"]');
+          if (scheme) scheme.content = root.dataset.theme;
           var color = document.querySelector('meta[name="theme-color"]');
           if (color) color.content = dark ? "#111318" : "#F5F6FA";
           var bar = document.querySelector(
@@ -31,7 +33,7 @@
           );
           if (bar) bar.content = dark ? "black-translucent" : "default";
         } catch (e) {
-          /* ignore storage or matchMedia errors */
+          /* ignore storage errors */
         }
       })();
     </script>

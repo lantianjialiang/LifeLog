@@ -1,3 +1,4 @@
+import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { useSearchParams, Link } from "react-router-dom";
 import { MobileEditor } from "./MobileEditor";
@@ -69,6 +70,7 @@ export function Editor({
           )}
         </p>
         <Link className="btn soft" to={"/today?day=" + day}>
+          <ActionIcon kind="edit" />
           {t(" 写日记 ", " Write entry ")}
         </Link>
       </div>
@@ -277,6 +279,7 @@ function Form({
                         );
                   }}
                 >
+                  <ActionIcon kind="trash" />
                   {t(" 删除日记 ", " Delete entry ")}
                 </button>
               </div>
@@ -316,16 +319,18 @@ function Form({
           </span>
           <button
             hidden={!dirty}
-            className="primary"
+            className="primary actionFill"
             disabled={busy || !text.trim()}
             onClick={update}
           >
+            <ActionIcon kind="save" />
             {original
               ? t("保存修改", "Save changes")
               : t("保存日记", "Save entry")}
           </button>
           {original && dirty && (
             <button disabled={busy} onClick={() => change(original)}>
+              <ActionIcon kind="cancel" />
               {t(" 取消修改 ", " Discard changes ")}
             </button>
           )}

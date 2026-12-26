@@ -1,0 +1,123 @@
+.actionIcon {
+  display: none;
+}
+
+[data-style="colorful"] .actionIcon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, #7699ee, #4e61bd);
+}
+
+[data-style="colorful"] .actionIcon[data-kind="edit"] {
+  background: linear-gradient(135deg, #6caaf0, #347bc3);
+}
+
+[data-style="colorful"]
+  .actionIcon:is([data-kind="book"], [data-kind="calendar"]) {
+  background: linear-gradient(135deg, #bba6fb, #785bce);
+}
+
+[data-style="colorful"]
+  .actionIcon:is(
+    [data-kind="save"],
+    [data-kind="check"],
+    [data-kind="restore"]
+  ) {
+  background: linear-gradient(135deg, #52b69b, #247d63);
+}
+
+[data-style="colorful"]
+  .actionIcon:is(
+    [data-kind="copy"],
+    [data-kind="upload"],
+    [data-kind="download"]
+  ) {
+  background: linear-gradient(135deg, #65b8ca, #27778b);
+}
+
+[data-style="colorful"]
+  .actionIcon:is([data-kind="cancel"], [data-kind="trash"]) {
+  background: linear-gradient(135deg, #e18a6b, #ae4e40);
+}
+
+.actionIcon svg {
+  width: 15px;
+  height: 15px;
+}
+
+[data-style="colorful"] :is(button, a.btn):has(> .actionIcon) {
+  border-radius: 999px;
+}
+
+[data-style="colorful"]
+  :is(main.today, main.calendar, main.review)
+  .soft:not(.actionFill):has(> .actionIcon) {
+  background: var(--surface-subtle, var(--bg));
+  color: var(--text);
+}
+
+[data-style="colorful"]
+  :is(button, a.btn).actionFill:has(> .actionIcon):not(:disabled) {
+  --action-fill: linear-gradient(125deg, #4c60bf, #6573c6);
+  background: var(--action-fill);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 10px #365daf30;
+}
+
+[data-style="colorful"]
+  :is(button, a.btn).actionFill:has(> .actionIcon[data-kind="edit"]):not(
+    :disabled
+  ) {
+  --action-fill: linear-gradient(125deg, #3278c7, #4b86cb);
+}
+
+[data-style="colorful"]
+  :is(button, a.btn).actionFill:has(
+    > .actionIcon:is([data-kind="save"], [data-kind="check"])
+  ):not(:disabled) {
+  --action-fill: linear-gradient(125deg, #29775f, #35876e);
+}
+
+[data-style="colorful"] .actionFill:not(:disabled) > .actionIcon {
+  background: none;
+  width: 18px;
+}
+
+[data-style="colorful"] .actionFill:not(:disabled) > .actionIcon svg {
+  width: 18px;
+  height: 18px;
+}
+
+[data-style="colorful"] .more button:has(> .actionIcon) {
+  border-radius: 8px;
+}
+
+[data-style="colorful"] button:disabled > .actionIcon {
+  opacity: 0.65;
+}
+
+@media (max-width: 420px) {
+  [data-style="colorful"] .weeklyEditor > .between:has(.journalActions) {
+    flex-wrap: wrap;
+  }
+
+  [data-style="colorful"] .weeklyEditor .journalActions .soft {
+    padding-inline: 8px;
+  }
+
+  [data-style="colorful"]
+    :is(.journalActions, .sheetActions, .calDetail .actions)
+    .actionIcon {
+    width: 20px;
+    height: 20px;
+    margin-inline-end: 4px;
+  }
+}

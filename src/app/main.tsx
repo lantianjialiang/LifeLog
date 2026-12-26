@@ -8,9 +8,9 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Model, restoreKey } from "./Model";
-import { Backup, useBackup } from "./Backup";
-import { Status, useUpdates, About } from "./Status";
+import { restoreKey } from "./Model";
+import { useBackup } from "./Backup";
+import { Status, useUpdates } from "./Status";
 import { pages } from "./pages";
 import { stamp } from "../domain/dates";
 import { backupDates } from "../infra/db/local";
@@ -19,19 +19,34 @@ import { Calendar } from "./Calendar";
 import { Month } from "./Month";
 import "./style.css";
 import "./journal.css";
-import { Trash } from "./Trash";
+import { Me, MePanel, mePanel } from "./Me";
+import { Medals } from "./Medals";
+import { EditProfile } from "./Profile";
+import "./me.css";
 import { t, language, setLanguage } from "./language";
-import { theme, setTheme, applyTheme, watchTheme } from "./theme";
+import {
+  theme,
+  setTheme,
+  applyTheme,
+  interfaceStyle,
+  setStyle,
+  applyStyle,
+} from "./theme";
 import { purge } from "../infra/db/local";
 applyTheme();
+applyStyle();
 function App() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const [lang, chooseLanguage] = useState(language);
   const [mode, chooseTheme] = useState(theme);
+  const [style, chooseStyle] = useState(interfaceStyle);
+  const panel = pathname === "/settings" ? mePanel(search) : undefined;
+  const medalHall = panel === "medals";
+  const profileEditor = panel === "profile";
+  const standalone = medalHall || profileEditor;
   useEffect(() => setLanguage(lang), [lang]);
-  useEffect(() => setTheme(mode), [mode]);
-  useEffect(() => watchTheme(), []);
+
   useEffect(() => {
     const menus = () =>
       document.querySelectorAll<HTMLDetailsElement>("details.more[open]");
@@ -89,7 +104,7 @@ function App() {
     title.current?.focus({ preventScroll: true });
     title.current?.parentElement?.scrollTo(0, 0);
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, panel]);
   const [editing, setEditing] = useState<string | null>(null);
   const [home, setHome] = useState(0);
   const data = useLiveQuery(async () => {
@@ -106,7 +121,7 @@ function App() {
     today: "Today",
     calendar: "Calendar",
     review: "Review",
-    settings: "Settings",
+    settings: "Me",
   };
   const weeklyForm = id === "review" && new URLSearchParams(search).has("mode");
   const month = editing
@@ -128,7 +143,13 @@ function App() {
     void navigate("/today");
   }
   const heading = (
-    <h1 className={weeklyForm ? "sr-only" : ""} tabIndex={-1} ref={title}>
+    <h1
+      className={
+        weeklyForm || (id === "settings" && data && !panel) ? "sr-only" : ""
+      }
+      tabIndex={-1}
+      ref={title}
+    >
       {id === "today" ? (
         <button
           className="headHome"
@@ -144,70 +165,86 @@ function App() {
     </h1>
   );
   return (
-    <div className="layout" lang={lang === "en" ? "en" : "zh-CN"}>
-      <aside>
-        <strong>LifeLog</strong>
-        <nav aria-label={t("主导航", "Main navigation")}>
-          {pages.map(([key, name, path]) => (
-            <NavLink
-              key={key}
-              to={"/" + key}
-              aria-describedby={
-                key === "settings" && backup.due ? "backup-due" : undefined
-              }
-              onTouchStart={(event) => {
-                tap.current =
-                  event.touches.length === 1 ? event.touches[0]! : null;
-              }}
-              onTouchCancel={() => {
-                tap.current = null;
-              }}
-              onTouchEnd={(event) => {
-                const start = tap.current;
-                tap.current = null;
-                const end = event.changedTouches[0];
-                if (
-                  !start ||
-                  !end ||
-                  start.identifier !== end.identifier ||
-                  Math.hypot(
-                    start.clientX - end.clientX,
-                    start.clientY - end.clientY,
-                  ) > 10 ||
-                  !event.cancelable
-                )
-                  return;
-                // Handle the tap before keyboard dismissal can swallow the synthetic click.
-                event.preventDefault();
-                if (key !== id || search) void navigate("/" + key);
-              }}
-            >
-              <svg aria-hidden viewBox="0 0 24 24">
-                <path d={path} />
-              </svg>
-              <span>{t(name, english[key])}</span>
-              {key === "settings" && backup.due && (
-                <i className="navDot" aria-hidden="true" />
-              )}
-            </NavLink>
-          ))}
-        </nav>
-        {backup.due && (
-          <span id="backup-due" className="sr-only">
-            {t("有备份提醒", "Backup reminder")}
-          </span>
-        )}
-        <footer>
-          {id === "today" && backup.button}
-          {t(" 日记只保存在此浏览器 ", " Entries are stored in this browser ")}
-        </footer>
-      </aside>
-      <main className={id}>
+    <div
+      className={standalone ? "layout standaloneLayout" : "layout"}
+      lang={lang === "en" ? "en" : "zh-CN"}
+    >
+      {!standalone && (
+        <aside>
+          <strong>LifeLog</strong>
+          <nav aria-label={t("主导航", "Main navigation")}>
+            {pages.map(([key, name, path]) => (
+              <NavLink
+                key={key}
+                data-page={key}
+                to={"/" + key}
+                aria-describedby={
+                  key === "settings" && backup.due ? "backup-due" : undefined
+                }
+                onTouchStart={(event) => {
+                  tap.current =
+                    event.touches.length === 1 ? event.touches[0]! : null;
+                }}
+                onTouchCancel={() => {
+                  tap.current = null;
+                }}
+                onTouchEnd={(event) => {
+                  const start = tap.current;
+                  tap.current = null;
+                  const end = event.changedTouches[0];
+                  if (
+                    !start ||
+                    !end ||
+                    start.identifier !== end.identifier ||
+                    Math.hypot(
+                      start.clientX - end.clientX,
+                      start.clientY - end.clientY,
+                    ) > 10 ||
+                    !event.cancelable
+                  )
+                    return;
+                  // Handle the tap before keyboard dismissal can swallow the synthetic click.
+                  event.preventDefault();
+                  if (key !== id || search) void navigate("/" + key);
+                }}
+              >
+                <svg aria-hidden viewBox="0 0 24 24">
+                  <path d={path} />
+                </svg>
+                <span>{t(name, english[key])}</span>
+                {key === "settings" && backup.due && (
+                  <i className="navDot" aria-hidden="true" />
+                )}
+              </NavLink>
+            ))}
+          </nav>
+          {backup.due && (
+            <span id="backup-due" className="sr-only">
+              {t("有备份提醒", "Backup reminder")}
+            </span>
+          )}
+          <footer>
+            {id === "today" && backup.button}
+            {t(
+              " 日记只保存在此浏览器 ",
+              " Entries are stored in this browser ",
+            )}
+          </footer>
+        </aside>
+      )}
+      <main
+        className={
+          standalone
+            ? "settings standaloneMain" + (medalHall ? " medalMain" : "")
+            : id
+        }
+      >
         <Status updates={updates}>
           {backup.notice}
           {id === "today" && backup.reminder}
         </Status>
-        {id === "today" ? <div className="head">{heading}</div> : heading}
+        {!standalone &&
+          (id === "today" ? <div className="head">{heading}</div> : heading)}
         {data === undefined ? (
           <p>{t(" 正在打开本地日记… ", " Opening your diary… ")}</p>
         ) : !data ? (
@@ -226,59 +263,33 @@ function App() {
             onDay={setEditing}
           />
         ) : id === "settings" ? (
-          <>
-            <div className="settingsGrid">
-              <Model />
-              <div className="stack">
-                <Backup backup={backup} />
-                <Trash />
-                <section className="language">
-                  <h2>语言 · Language</h2>
-                  <div
-                    className="segments languageSwitch"
-                    role="group"
-                    aria-label="Language"
-                  >
-                    {(["zh", "en"] as const).map((code, i) => (
-                      <button
-                        key={code}
-                        aria-label={["中文", "English"][i]}
-                        aria-pressed={lang === code}
-                        onClick={() => {
-                          setLanguage(code);
-                          chooseLanguage(code);
-                        }}
-                      >
-                        <span aria-hidden="true">{["中", "EN"][i]}</span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-                <section className="language themeRow">
-                  <h2>{t("外观", "Appearance")}</h2>
-                  <div
-                    className="segments themeSwitch"
-                    role="group"
-                    aria-label={t("外观", "Appearance")}
-                  >
-                    {(["light", "dark"] as const).map((code, i) => (
-                      <button
-                        key={code}
-                        aria-pressed={mode === code}
-                        onClick={() => {
-                          setTheme(code);
-                          chooseTheme(code);
-                        }}
-                      >
-                        {t(["浅色", "深色"][i]!, ["Light", "Dark"][i]!)}
-                      </button>
-                    ))}
-                  </div>
-                </section>
-                <About updates={updates} />
-              </div>
-            </div>
-          </>
+          panel === "medals" ? (
+            <Medals />
+          ) : profileEditor ? (
+            <EditProfile titleRef={title} />
+          ) : panel ? (
+            <MePanel panel={panel} backup={backup} />
+          ) : (
+            <Me
+              backup={backup}
+              updates={updates}
+              lang={lang}
+              mode={mode}
+              style={style}
+              onLanguage={(value) => {
+                setLanguage(value);
+                chooseLanguage(value);
+              }}
+              onTheme={(value) => {
+                setTheme(value);
+                chooseTheme(value);
+              }}
+              onStyle={(value) => {
+                setStyle(value);
+                chooseStyle(value);
+              }}
+            />
+          )
         ) : id === "calendar" ? (
           <Calendar today={today} />
         ) : (

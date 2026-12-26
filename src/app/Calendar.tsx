@@ -1,3 +1,4 @@
+import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -76,12 +77,12 @@ export function Calendar({ today }: { today: string }) {
         className="search"
         type="search"
         aria-label={t(
-          "搜索全部日记和总结",
-          "Search diary entries and summaries",
+          "搜索日记、草稿和每日整理稿",
+          "Search entries, drafts and daily summaries",
         )}
         placeholder={t(
-          "搜索全部日记和总结",
-          "Search diary entries and summaries",
+          "搜索日记、草稿和每日整理稿",
+          "Search entries, drafts and daily summaries",
         )}
         value={q}
         onChange={(e) => search(e.target.value)}
@@ -121,12 +122,14 @@ export function Calendar({ today }: { today: string }) {
                 <p>{t(" 这一天还没有记录。 ", " No entry for this date. ")}</p>
               )}
               <div className="actions">
-                <Link className="btn primary" to={link}>
+                <Link className="btn primary actionFill" to={link}>
+                  <ActionIcon kind="edit" />
                   {raw
                     ? t("继续编辑", "Continue editing")
                     : t("写日记", "Write entry")}
                 </Link>
                 <Link className="btn soft mobile" to={link + "&summary=1"}>
+                  <ActionIcon kind="ai" />
                   {t(" AI 总结 ", " AI summary ")}
                 </Link>
               </div>

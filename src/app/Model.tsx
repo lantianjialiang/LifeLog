@@ -1,3 +1,4 @@
+import { ActionIcon } from "./ActionIcon";
 import { t, locale } from "./language";
 import { seal, unseal } from "../infra/ai/credentials";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -271,7 +272,10 @@ export function Model() {
 
   return (
     <section className="model">
-      <h2>{t(" 云端 AI 模型 ", " Cloud AI model ")}</h2>
+      <h2>
+        <ActionIcon kind="ai" />
+        {t(" 云端 AI 模型 ", " Cloud AI model ")}
+      </h2>
       <fieldset disabled={busy}>
         <p>
           {t(
@@ -341,12 +345,13 @@ export function Model() {
             />
           </label>
           <button onClick={() => update({ prompt: defaultPrompt })}>
+            <ActionIcon kind="restore" />
             {t(" 恢复默认提示词 ", " Reset default prompt ")}
           </button>
           {(
             ["weekPrompt", "monthPrompt", "yearPrompt", "allPrompt"] as const
           ).map((k, i) => (
-            <div key={k}>
+            <div className="promptGroup" key={k}>
               <label>
                 {
                   [
@@ -372,6 +377,7 @@ export function Model() {
                   })
                 }
               >
+                <ActionIcon kind="restore" />
                 {t(" 恢复默认 ", " Reset default ")}
                 {
                   [
@@ -392,15 +398,18 @@ export function Model() {
             "The connection test sends a short message and may incur a small charge. The encrypted key is stored in this browser. Clear the field and save to remove it.",
           )}
         </p>
-        <button onClick={() => save()}>
+        <button className="soft" onClick={() => save()}>
+          <ActionIcon kind="save" />
           {t(" 保存配置 ", " Save configuration ")}
         </button>
-        <button className="primary" onClick={() => void test()}>
+        <button className="primary actionFill" onClick={() => void test()}>
+          <ActionIcon kind="connect" />
           {t(" 测试连接并保存 ", " Test connection and save ")}
         </button>
       </fieldset>
       {busy && (
         <button onClick={() => ctrl.current?.abort()}>
+          <ActionIcon kind="cancel" />
           {t(" 取消测试 ", " Cancel test ")}
         </button>
       )}

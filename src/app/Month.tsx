@@ -1,8 +1,9 @@
+import { ActionIcon } from "./ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, bodyOf } from "../infra/db/local";
-import { range } from "../domain/dates";
+import { range, shiftDay, weekNumber } from "../domain/dates";
 import { dateName } from "./DayHeader";
 import { config } from "./Model";
 import { endpoint, failure } from "../infra/ai/local";
@@ -19,10 +20,9 @@ import {
   Figures,
   Next,
   chars,
-  compact,
   measure,
   streakRow,
-  topDays,
+  wordFigure,
   unrecorded,
   type Figure,
 } from "./Figures";
@@ -96,6 +96,39 @@ export function Month({ today }: { today: string }) {
         />
       )}
     </div>
+  );
+}
+function MonthJournals({ month }: { month: string }) {
+  const { from, to } = range(month + "-01", "month");
+  const weeks = useLiveQuery(
+    () => db.weeks.where("start").between(from, to, true, true).primaryKeys(),
+    [from, to],
+  );
+  const starts: string[] = [];
+  for (let day = from; day <= to; day = shiftDay(day, 1)) {
+    if (new Date(day).getUTCDay() === 1) starts.push(day);
+    if (day === to) break;
+  }
+  return (
+    <section className="monthJournals">
+      <h2>{t("本月周记", "Weekly journals")}</h2>
+      {starts.map((start) => (
+        <Link
+          className="lineRow"
+          key={start}
+          to={"/review?tab=week&week=" + start}
+        >
+          <span>
+            {t("第" + weekNumber(start) + "周", "Week " + weekNumber(start))}{" "}
+            {dateName(start)} – {dateName(shiftDay(start, 6))}
+          </span>
+          <small>
+            {weeks?.includes(start) ? t("已写", "Written") : t("查看", "Open")}{" "}
+            ›
+          </small>
+        </Link>
+      ))}
+    </section>
   );
 }
 function Periods({
@@ -276,6 +309,7 @@ function Periods({
   ][tab]!;
   const action = busy ? (
     <button onClick={() => controller.current?.abort()}>
+      <ActionIcon kind="cancel" />
       {t(" 取消生成 ", " Cancel generation ")}
     </button>
   ) : !n ? (
@@ -298,13 +332,15 @@ function Periods({
               );
         }}
       >
+        <ActionIcon kind="trash" />
         {t(" 清除旧总结 ", " Clear old summary ")}
       </button>
     ) : (
       <p>{t(" 暂无记录 ", " No entries ")}</p>
     )
   ) : !config.model ? (
-    <Link className="btn soft" to="/settings">
+    <Link className="btn soft" to="/settings?panel=model">
+      <ActionIcon kind="connect" />
       {t(" 连接 AI 模型 ", " Connect AI model ")}
     </Link>
   ) : (
@@ -312,9 +348,10 @@ function Periods({
       aria-label={
         saved && node.stale ? title + t("可更新", "can be updated") : undefined
       }
-      className={tab ? "primary" : "soft"}
+      className={tab ? "primary actionFill" : "soft actionFill"}
       onClick={() => void run()}
     >
+      <ActionIcon kind="ai" />
       {!saved
         ? t("生成", "Generate ") + title
         : node.stale
@@ -467,12 +504,7 @@ function Periods({
             to: "/today?day=" + day,
           })),
         },
-        {
-          key: "words",
-          value: compact(m.original) + " · " + compact(m.summary),
-          label: t("原文·整理稿", "Entry·draft"),
-          rows: topDays(days),
-        },
+        wordFigure(m, days),
         {
           key: "streak",
           value: m.longest + t(" 天", " days"),
@@ -486,33 +518,28 @@ function Periods({
             key: "days",
             value: n + t(" 天", " days"),
             label: t("记录", "Recorded"),
-            rows: months
-              .filter((key) => !days.some((p) => p.day.startsWith(key)))
-              .map((key) => ({
-                key,
-                text: periodText(key),
-                hint: t("查看 ›", "Open ›"),
-                onClick: () => {
-                  set(key);
-                  switchTab(0);
-                },
-              })),
-          },
-          {
-            key: "months",
-            value: children.length + t(" 个月", " months"),
-            label: t("覆盖", "Covered"),
-            rows: children.map((c) => ({
-              key: c.id,
-              text:
-                periodText(c.id) + " · " + c.days.length + t(" 天", " days"),
-              hint: "›",
-              onClick: () => {
-                set(c.id);
-                switchTab(0);
+            rows: [
+              {
+                key: "coverage",
+                text: t("覆盖月份", "Months covered"),
+                hint: String(children.length),
               },
-            })),
+              ...months.map((key) => {
+                const count =
+                  children.find((child) => child.id === key)?.days.length ?? 0;
+                return {
+                  key,
+                  text: periodText(key),
+                  hint: count + t(" 天 ›", " days ›"),
+                  onClick: () => {
+                    set(key);
+                    switchTab(0);
+                  },
+                };
+              }),
+            ],
           },
+          wordFigure(m, days),
           {
             key: "streak",
             value: m.longest + t(" 天", " days"),
@@ -539,12 +566,7 @@ function Periods({
               },
             })),
           },
-          {
-            key: "words",
-            value: compact(m.original) + " · " + compact(m.summary),
-            label: t("原文·整理稿", "Entry·draft"),
-            rows: topDays(days),
-          },
+          wordFigure(m, days),
           {
             key: "streak",
             value: m.longest + t(" 天", " days"),
@@ -702,6 +724,7 @@ function Periods({
         />
       )}
       {summary}
+      {tab === 0 && !busy && <MonthJournals month={month} />}
       <Next
         title={t(
           "下一步 · " + skipped.length + " 天待整理",

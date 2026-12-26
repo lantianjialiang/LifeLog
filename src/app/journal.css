@@ -109,15 +109,6 @@
   font-size: 12px;
   color: var(--text-2);
 }
-.statusBar .soft {
-  min-height: 36px;
-  padding: 0 14px;
-}
-.journal.typing .statusBar {
-  min-height: 0;
-  padding: 2px 0;
-  border-top: 0;
-}
 .sheet {
   display: flex;
   flex-direction: column;
@@ -458,22 +449,6 @@
     border-top: 1px solid var(--line);
     padding-top: 16px;
   }
-  .settingsGrid,
-  .settingsGrid > .stack {
-    gap: 0;
-  }
-  .settingsGrid section {
-    padding: 18px 0;
-    border-radius: 0;
-    border-top: 1px solid var(--line);
-  }
-  .settingsGrid .model {
-    padding-top: 0;
-    border-top: 0;
-  }
-  .settingsGrid .copyright {
-    padding-top: 12px;
-  }
   .recap .segments,
   .recap .between,
   .recap .lineRow {
@@ -604,36 +579,6 @@
 }
 .fullEditor h2 {
   margin: 0;
-}
-.language {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-.languageSwitch {
-  flex-shrink: 0;
-}
-.languageSwitch button {
-  flex: 0 0 48px;
-  width: 48px;
-  min-height: 44px;
-  padding: 0;
-  white-space: nowrap;
-  overflow-wrap: normal;
-  font-weight: 700;
-}
-.themeSwitch {
-  flex-shrink: 0;
-}
-.themeSwitch button {
-  flex: 1 0 auto;
-  min-height: 44px;
-  padding: 0 10px;
-  white-space: nowrap;
-  overflow-wrap: normal;
-  font-size: 13px;
 }
 .periodContent {
   display: flex;

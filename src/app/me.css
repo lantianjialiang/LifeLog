@@ -1,0 +1,550 @@
+:root[data-style="colorful"] {
+  --action-fill: linear-gradient(120deg, #315592, #444e9f);
+  --action-soft: linear-gradient(120deg, var(--accent-soft), #eeeaf9);
+  --nav-today: #2859a1;
+  --nav-calendar: #127754;
+  --nav-review: #9e471e;
+  --nav-settings: #3f509b;
+}
+
+:root[data-style="colorful"][data-theme="dark"] {
+  --action-fill: linear-gradient(120deg, #3860b4, #5452ac);
+  --action-soft: linear-gradient(120deg, var(--accent-soft), #302844);
+  --nav-today: #9bbbf9;
+  --nav-calendar: #85d7b2;
+  --nav-review: #f4b598;
+  --nav-settings: #b8bcfa;
+}
+
+[data-style="colorful"] .primary,
+[data-style="colorful"] .primary:enabled:hover {
+  background: var(--action-fill);
+}
+
+[data-style="colorful"] .soft {
+  background: var(--action-soft);
+}
+
+[data-style="colorful"] nav a[data-page="today"] {
+  --nav-ink: var(--nav-today);
+}
+
+[data-style="colorful"] nav a[data-page="calendar"] {
+  --nav-ink: var(--nav-calendar);
+}
+
+[data-style="colorful"] nav a[data-page="review"] {
+  --nav-ink: var(--nav-review);
+}
+
+[data-style="colorful"] nav a[data-page="settings"] {
+  --nav-ink: var(--nav-settings);
+}
+
+[data-style="colorful"] nav a svg {
+  color: var(--nav-ink);
+}
+
+[data-style="colorful"] nav a:is(.active, :hover) {
+  color: var(--nav-ink);
+  background: color-mix(in srgb, var(--nav-ink) 11%, var(--surface));
+}
+
+main.settings:has(.meHome, .mePanel) {
+  background: var(--bg);
+}
+.meHome,
+.mePanel {
+  width: min(100%, 640px);
+  margin-inline: auto;
+  display: grid;
+  gap: 10px;
+}
+
+.settings:has(.meHome) > [role="status"],
+.settings:has(.mePanel) > [role="status"],
+.settings:has(.mePanel) > h1 {
+  width: min(100%, 640px);
+  margin-inline: auto;
+  grid-column: 1/-1;
+}
+
+.meHome {
+  padding-block: 0 8px;
+}
+
+.meProfile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 4px 6px;
+}
+
+.profileAvatar {
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  object-fit: cover;
+  aspect-ratio: 1;
+}
+
+.meProfile b {
+  font-size: clamp(18px, 5.5vw, 24px);
+}
+
+.meProfile p {
+  margin-top: 2px;
+}
+
+.meStats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.meTile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 10px 14px;
+  border-radius: 17px;
+  background: var(--surface);
+}
+
+.meTileText {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.meTileText b {
+  font-size: 15px;
+}
+
+.meTileEnd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 36%;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.meTileEnd span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.meIcon svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-style="colorful"] .meIcon {
+  color: #fff;
+  background: linear-gradient(135deg, var(--icon-start), var(--icon-end));
+}
+
+.meIcon-days {
+  --icon-start: #379678;
+  --icon-end: #127054;
+}
+
+.meIcon-words {
+  --icon-start: #427fc1;
+  --icon-end: #2b5d9a;
+}
+
+.meIcon-weeks {
+  --icon-start: #d46b47;
+  --icon-end: #a84929;
+}
+
+.meIcon-trash,
+.meIcon-style {
+  --icon-start: #9275cc;
+  --icon-end: #694caa;
+}
+
+.meIcon-model {
+  --icon-start: #697dcc;
+  --icon-end: #4b59a8;
+}
+
+.meIcon-backup {
+  --icon-start: #3a94a7;
+  --icon-end: #237084;
+}
+
+.mePreferences {
+  padding-inline: 14px;
+  border-radius: 17px;
+  background: var(--surface);
+}
+
+.mePreference {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  gap: 10px;
+  font-size: 15px;
+}
+
+.mePreference + .mePreference {
+  border-top: 1px solid var(--line);
+}
+
+.mePreference small {
+  text-align: right;
+}
+
+a.meTile:hover,
+a.mePreference:hover,
+.meBack:hover {
+  color: var(--accent);
+}
+
+.meHome .segments {
+  min-width: 112px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-content: flex-end;
+  gap: 2px;
+  flex: none;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--accent-soft);
+}
+
+.meHome .segments button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  padding-inline: 8px;
+  height: auto;
+  background: transparent;
+  color: var(--text-2);
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.meHome .segments button[aria-pressed="true"] {
+  background: var(--surface-raised);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.meHome .copyright {
+  margin-top: 2px;
+}
+
+.meBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 44px;
+  color: var(--accent);
+}
+
+@media (max-width: 880px) {
+  nav a .navDot {
+    position: absolute;
+    top: 3px;
+    right: calc(50% - 17px);
+  }
+}
+
+@media (max-width: 360px) {
+  .meTileEnd {
+    max-width: 43%;
+  }
+  .meTile {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .meIcon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .meIcon svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.meProfileBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.meProfileName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meProfileAvatar {
+  flex: none;
+  display: block;
+  border-radius: 50%;
+}
+
+.meProfileName b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meProfileName .medalLink {
+  flex: none;
+}
+
+.meDisplayPreferences {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.meDisplayPreference {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 17px;
+  background: var(--surface);
+}
+
+.meDisplayPreference > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meDisplayPreference .segments {
+  width: 100%;
+}
+
+.meDisplayPreference .segments button {
+  min-width: 0;
+  padding-inline: 4px;
+}
+
+.profileHeader {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+}
+.profileHeader h1 {
+  text-align: center;
+  font-size: 20px;
+  line-height: 1.4;
+}
+.profileHeader .meBack {
+  width: 44px;
+  color: var(--text);
+}
+.profilePanel {
+  gap: 6px;
+}
+
+.profileEditor {
+  display: grid;
+  gap: 0;
+  padding-inline: 16px;
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.profileEditRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 64px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.profileEditRow > label:first-child {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.profileAvatarPicker {
+  position: relative;
+  justify-self: end;
+  border-radius: 50%;
+}
+
+.profileAvatarPicker:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.profileAvatarPicker .profileAvatar {
+  width: 72px;
+  height: 72px;
+}
+
+.profileAvatarPicker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  cursor: pointer;
+  border-radius: inherit;
+}
+
+.profileEditRow input:not([type="file"]) {
+  justify-self: end;
+  max-width: 300px;
+  text-align: end;
+}
+
+.profileReset,
+.profileRowMessage {
+  grid-column: 1/-1;
+  justify-self: end;
+}
+
+.profileRowMessage {
+  text-align: end;
+}
+
+.profileActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 12px;
+}
+
+.meIcon-language {
+  --icon-start: #427fc1;
+  --icon-end: #2b5d9a;
+}
+
+.meIcon-appearance {
+  --icon-start: #bd7b26;
+  --icon-end: #926019;
+}
+
+.meIcon-about {
+  --icon-start: #60908f;
+  --icon-end: #326d6b;
+}
+
+.mePreferenceName {
+  flex: 1;
+}
+
+.meAboutRow {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  border-top: 1px solid var(--line);
+}
+.meUpdate {
+  display: contents;
+}
+.meUpdate p {
+  grid-column: 1/-1;
+  padding-bottom: 10px;
+}
+.meAboutRow .soft {
+  padding-inline: 10px;
+}
+@media (max-width: 360px) {
+  .meAboutRow .soft {
+    padding-inline: 7px;
+  }
+  .meAboutRow .mePreference {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .meAboutRow .mePreference small {
+    white-space: nowrap;
+  }
+  .meAboutRow .mePreferenceName {
+    flex: 1 0 auto;
+  }
+}
+
+.meUpdate button {
+  max-width: 100%;
+  text-align: center;
+}
+
+.meUpdate p {
+  text-align: right;
+}
+
+.meExactCount summary {
+  justify-content: start;
+  padding: 0;
+  min-height: 32px;
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  text-align: left;
+}
+
+.meExactCount summary::after {
+  content: "›";
+  margin-left: 4px;
+}
+
+.meExactCount[open] summary::after {
+  transform: rotate(90deg);
+}
+
+.layout.standaloneLayout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.standaloneMain > [role="status"],
+.standaloneMain > h1 {
+  width: min(100%, 640px);
+  margin-inline: auto;
+  grid-column: 1/-1;
+}
+
+@media (max-width: 360px) {
+  .meDisplayPreference {
+    padding-inline: 8px;
+  }
+
+  .profileEditor {
+    padding-inline: 12px;
+  }
+}

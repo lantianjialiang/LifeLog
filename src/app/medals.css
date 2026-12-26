@@ -1,0 +1,179 @@
+.medalLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  flex: none;
+  color: var(--text-2);
+}
+.medalLink > span {
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 20px;
+  border: 1px solid currentColor;
+}
+.medalLink svg {
+  width: 15px;
+  height: 15px;
+}
+[data-style="colorful"] .medalLink {
+  color: var(--notice-ink);
+}
+[data-style="colorful"] .medalLink > span {
+  background: var(--notice-bg);
+  border-color: var(--notice-border);
+}
+.medalLink:hover > span {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.medalArt {
+  display: block;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 5px 6px #0003);
+}
+.medalArt svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.layout:has(.medalRoom),
+main.settings:has(.medalRoom) {
+  background:
+    radial-gradient(ellipse 100% 50% at 50% 0%, #424a7c, transparent 100%),
+    #1c203c;
+  color: #f4f5ff;
+}
+main.settings:has(.medalRoom) {
+  display: block;
+  padding: 14px 16px 32px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.medalMain .notice,
+.medalMain .updateNotice {
+  color: var(--text);
+}
+.medalRoom {
+  max-width: 560px;
+  margin: auto;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.medalRoom a {
+  color: inherit;
+  text-decoration: none;
+}
+.medalRoom a:focus-visible {
+  outline: 2px solid #ffdc87;
+  outline-offset: 3px;
+}
+.medalRoom h1 {
+  outline: none;
+  font-size: 21px;
+  line-height: 1.3;
+  color: #f7df98;
+  margin: 0;
+}
+.medalRoom .medalBack {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 64px;
+  font-size: 15px;
+}
+.medalHeading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin: 12px 0 20px;
+  color: #f7df98;
+  text-align: center;
+}
+.medalHeading p {
+  color: #ddca92;
+  font-size: 13px;
+  margin: 2px 0;
+}
+.medalHeading > span {
+  font:
+    italic 48px/1 Georgia,
+    serif;
+}
+.medalGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 6px;
+  text-align: center;
+}
+.medalGrid a {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 3px;
+  border-radius: 12px;
+  padding: 2px 0;
+}
+.medalGrid a:hover {
+  background: #ffffff0c;
+}
+.medalGrid .medalArt {
+  width: 84%;
+  max-width: 132px;
+  margin-bottom: 4px;
+}
+.medalGrid b {
+  font-size: clamp(12px, 3.4vw, 16px);
+  font-weight: 500;
+}
+.medalGrid small,
+.medalRoom .medalNote,
+.medalDetail small {
+  color: #b8bcd4;
+  font-size: clamp(11px, 2.9vw, 13px);
+}
+.medalRoom .medalNote {
+  text-align: center;
+  margin: 26px auto 0;
+  max-width: 35em;
+  line-height: 1.7;
+}
+.medalDetail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  margin-top: clamp(38px, 10dvh, 98px);
+}
+.medalDetail .medalArt {
+  width: 64%;
+  max-width: 320px;
+  margin-bottom: 26px;
+}
+.medalDetail h1 {
+  font-size: 25px;
+}
+.medalDetail p {
+  font-size: 16px;
+  color: #eef0ff;
+  margin: 0;
+}
+.medalDetail small {
+  font-size: 13px;
+}
+.medalDetail progress {
+  width: min(64%, 220px);
+  accent-color: #f4d17e;
+}
+@media (min-width: 881px) {
+  main.settings:has(.medalRoom) {
+    height: 100dvh;
+    padding-top: 28px;
+  }
+}

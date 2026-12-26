@@ -1,3 +1,4 @@
+import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { useEffect, useRef, useState } from "react";
 import license from "../../LICENSE?raw";
@@ -10,6 +11,7 @@ export function useUpdates() {
   const [message, setMessage] = useState("");
   const [checking, setChecking] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [ready, setReady] = useState(false);
   const registration = useRef<ServiceWorkerRegistration | undefined>(undefined);
 
   async function check(manual = false) {
@@ -54,6 +56,7 @@ export function useUpdates() {
         .then((reg) => {
           if (signal.aborted) return;
           registration.current = reg;
+          setReady(true);
           const watch = () => {
             const worker = reg.installing;
             if (!worker || !reg.active) return;
@@ -105,6 +108,7 @@ export function useUpdates() {
     offline,
     waiting,
     checking,
+    ready,
     applying,
     error,
     message,
@@ -116,7 +120,32 @@ export function useUpdates() {
 
 type Props = { updates: ReturnType<typeof useUpdates> };
 
-export function About({ updates }: Props) {
+export function CheckForUpdates({ updates }: Props) {
+  return (
+    <div className="meUpdate">
+      <button
+        className="soft"
+        disabled={
+          !updates.ready ||
+          updates.offline ||
+          updates.checking ||
+          updates.applying
+        }
+        onClick={updates.check}
+      >
+        <ActionIcon kind="restore" />
+        {updates.checking
+          ? t("正在检查…", "Checking…")
+          : t("检查更新", "Check for updates")}
+      </button>
+      {!updates.waiting && updates.message && (
+        <p role="status">{updates.message}</p>
+      )}
+    </div>
+  );
+}
+
+export function About() {
   return (
     <>
       <section className="about">
@@ -130,25 +159,7 @@ export function About({ updates }: Props) {
               {version}
             </p>
           </div>
-          <button
-            className="soft"
-            disabled={
-              !import.meta.env.PROD ||
-              !("serviceWorker" in navigator) ||
-              updates.offline ||
-              updates.checking ||
-              updates.applying
-            }
-            onClick={updates.check}
-          >
-            {updates.checking
-              ? t("正在检查…", "Checking…")
-              : t("检查更新", "Check for updates")}
-          </button>
         </div>
-        {!updates.waiting && updates.message && (
-          <p role="status">{updates.message}</p>
-        )}
         <details>
           <summary>
             {t(" 开源许可 ", " Open-source license ")}
@@ -201,6 +212,7 @@ export function Status({
             disabled={updates.applying}
             onClick={updates.apply}
           >
+            <ActionIcon kind="check" />
             {updates.applying
               ? t("正在更新…", "Updating…")
               : t("确认更新并重载", "Update and reload")}

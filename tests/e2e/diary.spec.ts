@@ -84,7 +84,7 @@ test("short home content stays at top and latest changes persist", async ({
     await expect(input).toHaveValue("版本" + i);
   }
   await input.blur();
-  await page.getByRole("button", { name: /整理这一篇/ }).click();
+  await page.getByRole("button", { name: /AI 总结/ }).click();
   await expect(page.getByText("整理稿", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "编辑", exact: true }),
