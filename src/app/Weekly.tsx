@@ -1,3 +1,4 @@
+import { registerEditor } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -19,7 +20,7 @@ import {
   wordFigure,
   unrecorded,
 } from "./Figures";
-import { Reading, Themes } from "./Reading";
+import { JournalPreview, Reading, Themes } from "./Reading";
 import { t } from "./language";
 import { composeWeek, serializePost } from "../features/blog/post";
 
@@ -74,6 +75,8 @@ function Week({
   const [busy, lock] = useState(false);
   const [blogMsg, setBlogMsg] = useState("");
   const editor = useRef<HTMLTextAreaElement>(null);
+  const pressingTool = useRef(false);
+  const [preview, showPreview] = useState(!!note?.text && !!mode);
   function returnToWriting() {
     list(false);
     editor.current?.focus({ preventScroll: true });
@@ -106,7 +109,7 @@ function Week({
           else await db.weeks.delete(start);
         });
         base.current = text.trim() ? next : undefined;
-        setStatus(t("已自动保存", "Saved"));
+        if (draft.current === text) setStatus(t("已自动保存", "Saved"));
         return true;
       })
       .catch(() => {
@@ -124,9 +127,14 @@ function Week({
     const savePending = () => {
       if (pending.current) void flush();
     };
+    const unregister = registerEditor(async () => {
+      savePending();
+      await queue.current;
+    });
     window.addEventListener("pagehide", savePending);
     document.addEventListener("visibilitychange", savePending);
     return () => {
+      unregister();
       savePending();
       ctrl.current?.abort();
       window.removeEventListener("pagehide", savePending);
@@ -223,6 +231,7 @@ function Week({
       base.current = next;
       draft.current = text;
       setValue(text);
+      showPreview(true);
       setStatus(t("周记已保存", "Weekly journal saved"));
     } catch (error) {
       setStatus(failure(error, c.signal));
@@ -305,7 +314,18 @@ function Week({
           >
             {t("‹ 回顾", "‹ Review")}
           </button>
-          <div className="journalActions">
+          <div
+            className="journalActions"
+            onPointerDown={() => {
+              pressingTool.current = true;
+            }}
+            onPointerUp={() => {
+              pressingTool.current = false;
+            }}
+            onPointerCancel={() => {
+              pressingTool.current = false;
+            }}
+          >
             <button
               className="soft"
               aria-expanded={listing}
@@ -384,17 +404,46 @@ function Week({
             )}
           </div>
         )}
-        <textarea
-          ref={editor}
-          aria-label={t("周记正文", "Weekly journal text")}
-          value={value}
-          readOnly={busy}
-          onChange={(e) => change(e.target.value)}
-          placeholder={t(
-            "写下这一周想记住的事。",
-            "What would you like to remember from this week?",
-          )}
-        />
+        {preview && value.trim() ? (
+          <JournalPreview
+            className="weeklyBody"
+            text={value}
+            label={t("编辑周记", "Edit journal")}
+            disabled={busy}
+            onEdit={() => showPreview(false)}
+          />
+        ) : (
+          <textarea
+            autoFocus={!busy}
+            ref={editor}
+            onBlur={(e) => {
+              const saved = pending.current ? flush() : queue.current;
+              if (
+                !pressingTool.current &&
+                !listing &&
+                !busy &&
+                !e.relatedTarget?.closest(".journalActions, .weekDays") &&
+                value.trim()
+              )
+                void saved.then((ok) => {
+                  if (
+                    ok &&
+                    value === draft.current &&
+                    document.activeElement !== editor.current
+                  )
+                    showPreview(true);
+                });
+            }}
+            aria-label={t("周记正文", "Weekly journal text")}
+            value={value}
+            readOnly={busy}
+            onChange={(e) => change(e.target.value)}
+            placeholder={t(
+              "写下这一周想记住的事。",
+              "What would you like to remember from this week?",
+            )}
+          />
+        )}
         <div className="weekTools">
           <button className="blogBtn" onClick={() => void copyBlog()}>
             <ActionIcon kind="copy" />
@@ -482,22 +531,37 @@ function Week({
       <section className="summaryBlock weekNote">
         <header>
           <h2>{t("我的周记", "My weekly journal")}</h2>
-          <button className="writeNote" onClick={() => go(start, "write")}>
-            <ActionIcon kind="edit" />
-            {note
-              ? t("编辑周记", "Edit journal")
-              : t("写周记", "Write journal")}
-          </button>
+          {!note?.text && (
+            <button
+              className="writeNote"
+              onClick={() => {
+                showPreview(false);
+                go(start, "write");
+              }}
+            >
+              <ActionIcon kind="edit" />
+              {t("写周记", "Write journal")}
+            </button>
+          )}
         </header>
         <p className="ready">{ready}</p>
-        <p className={"weekExcerpt" + (note?.text ? "" : " empty")}>
-          {note?.text || t("本周还没写。", "No journal for this week yet.")}
-        </p>
+        <JournalPreview
+          className={"weekExcerpt" + (note?.text ? "" : " empty")}
+          text={
+            note?.text || t("本周还没写。", "No journal for this week yet.")
+          }
+          label={t("编辑周记", "Edit journal")}
+          onEdit={() => {
+            showPreview(false);
+            go(start, "write");
+          }}
+        />
         <div className="weekTools">
           {config.model ? (
             <button
               className="soft"
               onClick={() => {
+                showPreview(false);
                 go(start, "write");
                 void generate();
               }}

@@ -482,7 +482,11 @@ export function MobileEditor({
         </Link>
       )}
       {error && <p role="alert">{error}</p>}
-      {mode === "original" ? <div className="prose">{bodyOf(base)}</div> : null}
+      {mode === "original" && (
+        <Link className="prose originalEdit" to={"/today?day=" + day}>
+          {bodyOf(base)}
+        </Link>
+      )}
       <div hidden={mode !== "summary"}>
         <Summary
           data={base}

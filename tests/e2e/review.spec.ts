@@ -113,10 +113,8 @@ test("calendar opens the selected summary and returns to the same date", async (
   await page.locator("h2.dateTitle").click();
   await expect(page.locator("details.more[open]")).toHaveCount(0);
   await generateDailySummary(page);
-  await page.getByRole("button", { name: "编辑总结", exact: true }).click();
+  await page.locator(".summaryCard .reading").click();
   await page.getByLabel("AI 总结").fill("闰日整理稿");
-  await page.getByRole("button", { name: "保存总结" }).click();
-  await expect(page.locator(".reading")).toHaveText("闰日整理稿");
   await page.getByText("‹ 返回").click();
   await expect(page.getByLabel(day)).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "AI 总结", exact: true }).click();

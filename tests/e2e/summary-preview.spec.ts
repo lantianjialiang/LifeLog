@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 const day = "2024-12-23";
 const original = "第一段原文\n\n第二段原文";
-const previous = "手动整理第一段\n\n手动整理第二段";
+const previous =
+  "## 20241223\n\n手动整理第一段\n\n手动整理第二段\n\n## 标签\n\n#手动整理";
 
 async function stored(page: Page) {
   return page.evaluate(
@@ -100,6 +101,12 @@ for (const width of [880, 881]) {
     if (mobile) await open.click();
     await expect(generate).toBeVisible();
     await expect(summary).toHaveCount(0);
+    const blankSummary = page.getByRole("button", { name: "编辑总结内容" });
+    await expect(blankSummary).toHaveText("点击落笔");
+    await blankSummary.press("Enter");
+    await expect(summary).toBeFocused();
+    await summary.press("Control+Enter");
+    await expect(blankSummary).toBeVisible();
     expect(calls).toBe(0);
     await expect(button("粘贴已有总结")).toHaveCount(0);
     await generate.click();
@@ -109,11 +116,17 @@ for (const width of [880, 881]) {
     const seeded = (await stored(page)).page!;
     expect(seeded.version).toBe(2);
     expect(seeded.entries[0]?.text).toBe(original);
-    await button("编辑总结").click();
+    await expect(button("编辑总结")).toHaveCount(0);
+    await page.getByText("生成的新总结 1", { exact: true }).click();
+    await expect(summary).toBeFocused();
+    await expect(summary).toHaveValue("生成的新总结 1");
+    await expect(page.locator(".summaryCard .reading")).toHaveCount(0);
     await summary.fill(previous);
-    await button("保存总结").click();
+    await expect(button("保存总结")).toHaveCount(0);
+    await page.locator(".summaryCard .aiHead h3").click();
     await expect(summary).toHaveCount(0);
     await expect(page.getByText("AI 总结已保存")).toBeVisible();
+    await expect(page.locator(".summaryCard .chips")).toHaveText("手动整理");
     const before = (await stored(page)).page!;
     expect(before.summary).toBe(previous);
 

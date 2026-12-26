@@ -1,4 +1,5 @@
 import { ActionIcon } from "./ActionIcon";
+import { registerEditor } from "./backupFlush";
 import { t, locale } from "./language";
 import { useGrowingTextarea } from "./useGrowingTextarea";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -54,8 +55,34 @@ export function Summary({
   const [error, setError] = useState("");
   const [busy, lock] = useState(false);
   const [saving, setSaving] = useState(false);
+  const pending = useRef<(() => Promise<void>) | null>(null);
+  const writing = useRef<Promise<void> | null>(null);
   const controller = useRef<AbortController | null>(null);
-  useLayoutEffect(() => () => controller.current?.abort(), []);
+  useLayoutEffect(() => {
+    function flush() {
+      return pending.current?.() ?? writing.current ?? Promise.resolve();
+    }
+    function flushOnHide() {
+      if (document.visibilityState === "hidden") void flush();
+    }
+    function finishOnOutsidePress(event: PointerEvent) {
+      const field = input.current;
+      if (field && document.activeElement === field && event.target !== field)
+        field.blur();
+    }
+    const unregister = registerEditor(flush);
+    document.addEventListener("pointerdown", finishOnOutsidePress, true);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", flushOnHide);
+    return () => {
+      controller.current?.abort();
+      void flush();
+      unregister();
+      document.removeEventListener("pointerdown", finishOnOutsidePress, true);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", flushOnHide);
+    };
+  }, [input]);
   useLayoutEffect(() => {
     if (disabled) controller.current?.abort();
   }, [disabled]);
@@ -90,7 +117,7 @@ export function Summary({
       );
       clearTimeout(timer);
       controller.current = null;
-      await save(result);
+      await save(result, true);
     } catch (error) {
       if (!c.signal.aborted || c.signal.reason === "timeout")
         setConnection(t("请检查连接", "Check connection"));
@@ -102,15 +129,16 @@ export function Summary({
     }
   }
 
-  async function save(text: string) {
+  async function save(text: string, generated = false) {
     setSaving(true);
     msg(t("正在保存总结…", "Saving summary…"));
-    onSaving?.(true);
+    if (generated) onSaving?.(true);
     setError("");
     try {
       await commit({ ...data, summary: text, stale: false });
       edit(null);
       msg(t("AI 总结已保存", "AI summary saved"));
+      return true;
     } catch {
       msg("");
       setError(
@@ -119,10 +147,33 @@ export function Summary({
           "The summary could not be saved. Check storage space or changes in other tabs.",
         ),
       );
+      return false;
     } finally {
       setSaving(false);
-      onSaving?.(false);
+      if (generated) onSaving?.(false);
     }
+  }
+
+  function startEditing() {
+    if (disabled || busy || saving) return;
+    msg("");
+    setError("");
+    edit(data.summary);
+  }
+
+  function change(text: string) {
+    edit(text);
+    const summary = text.trim() ? text : "";
+    function persist() {
+      pending.current = null;
+      const write = save(summary).then((saved) => {
+        writing.current = null;
+        if (!saved) pending.current = persist;
+      });
+      writing.current = write;
+      return write;
+    }
+    pending.current = summary === data.summary ? null : persist;
   }
 
   const copy = () =>
@@ -148,41 +199,62 @@ export function Summary({
           )}
         </p>
       )}
-      {data.summary && <Reading daily text={data.summary} />}
+      {editor !== null ? (
+        <textarea
+          className="summaryText"
+          ref={input}
+          aria-label={t("AI 总结", "AI summary")}
+          readOnly={saving || disabled}
+          autoFocus
+          value={editor}
+          onChange={(e) => change(e.target.value)}
+          onBlur={() => {
+            if (pending.current) void pending.current();
+            else if (!writing.current) edit(null);
+          }}
+          onKeyDown={(e) => {
+            if (
+              e.key === "Enter" &&
+              (e.ctrlKey || e.metaKey) &&
+              !e.nativeEvent.isComposing
+            ) {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+        />
+      ) : disabled || busy || saving ? (
+        data.summary && <Reading daily text={data.summary} />
+      ) : (
+        <div
+          className="summaryPreview"
+          role="button"
+          tabIndex={0}
+          aria-label={t("编辑总结内容", "Edit summary text")}
+          onClick={(e) => {
+            if (!(e.target instanceof Element && e.target.closest("a")))
+              startEditing();
+          }}
+          onKeyDown={(e) => {
+            if (
+              e.target === e.currentTarget &&
+              (e.key === "Enter" || e.key === " ")
+            ) {
+              e.preventDefault();
+              startEditing();
+            }
+          }}
+        >
+          {data.summary ? (
+            <Reading daily text={data.summary} />
+          ) : (
+            <p>{t("点击落笔", "Tap to write")}</p>
+          )}
+        </div>
+      )}
       {info && <p role="status">{info}</p>}
       {error && <p role="alert">{error}</p>}
-      {editor !== null ? (
-        <>
-          <textarea
-            ref={input}
-            aria-label={t("AI 总结", "AI summary")}
-            readOnly={saving || disabled}
-            autoFocus
-            value={editor}
-            onChange={(e) => edit(e.target.value)}
-          />
-          <div className="summaryActions">
-            <button
-              className="primary"
-              disabled={disabled || saving || !editor.trim()}
-              onClick={() => void save(editor)}
-            >
-              <ActionIcon kind="save" />
-              {t("保存总结", "Save summary")}
-            </button>
-            <button
-              disabled={saving}
-              onClick={() => {
-                edit(null);
-                msg("");
-                setError("");
-              }}
-            >
-              {t("放弃", "Discard")}
-            </button>
-          </div>
-        </>
-      ) : (
+      {editor === null && (
         <div className="summaryActions summaryChoices">
           {saving ? null : busy ? (
             <button onClick={() => controller.current?.abort()}>
@@ -200,21 +272,6 @@ export function Summary({
             </button>
           ) : (
             <ConnectModel />
-          )}
-          {data.summary && (
-            <button
-              className="summaryOption"
-              disabled={disabled || busy}
-              onClick={() => {
-                msg("");
-                setError("");
-                edit(data.summary);
-              }}
-            >
-              <ActionIcon kind="edit" />
-              {t("编辑总结", "Edit summary")}
-              <RowArrow />
-            </button>
           )}
           {data.summary && (
             <button className="summaryOption" onClick={copy}>

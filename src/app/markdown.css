@@ -1,0 +1,64 @@
+.journalPreview {
+  cursor: text;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 1.75;
+  min-height: 44px;
+}
+.journalPreview :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.1em;
+  margin: 1em 0 0.4em;
+  line-height: 1.45;
+}
+.journalPreview > :first-child {
+  margin-top: 0;
+}
+.journalPreview :is(ol, ul) {
+  padding-inline-start: 1.5em;
+  margin-block: 0.5em;
+}
+.journalPreview ul {
+  list-style: disc;
+}
+.journalPreview ol {
+  list-style: decimal;
+}
+.journalPreview blockquote {
+  margin: 0.7em 0;
+  padding-left: 1em;
+  border-left: 3px solid var(--line);
+}
+.journalPreview pre {
+  white-space: pre-wrap;
+}
+.journalPreview p {
+  white-space: pre-line;
+}
+.journalPreview.weeklyBody {
+  flex: 1 1 auto;
+  min-height: 100px;
+  overflow-y: auto;
+}
+.periodText {
+  min-width: 0;
+}
+.periodText textarea {
+  display: block;
+  color: var(--text);
+  background: transparent;
+  font-size: 17px;
+  line-height: 1.75;
+  padding: 0;
+  width: 100%;
+  height: auto;
+  min-height: 8em;
+  field-sizing: content;
+  border: 0;
+  outline: none;
+  resize: none;
+}
+.periodText .empty,
+.periodText [role="status"] {
+  color: var(--text-2);
+  font-size: 14px;
+}

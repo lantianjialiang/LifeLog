@@ -67,3 +67,20 @@ it("earns long-term milestones only at their thresholds", () => {
     shiftDay("2024-02-19", 51 * 7),
   );
 });
+
+it("distinguishes 30-, 100-, and 365-day totals from the comparable streaks", () => {
+  const pages = Array.from({ length: 365 }, (_, i) => entry(i * 2));
+  const { medals } = writingStats(pages, []);
+  for (const [total, streak, goal] of [
+    ["days30", "thirty", 30],
+    ["days100", "run100", 100],
+    ["days365", "run365", 365],
+  ] as const) {
+    expect(medals.find((m) => m.id === total)).toMatchObject({
+      progress: goal,
+      day: pages[goal - 1]!.day,
+    });
+    expect(medals.find((m) => m.id === streak)?.day).toBeUndefined();
+    expect(medals.find((m) => m.id === streak)?.progress).toBe(1);
+  }
+});

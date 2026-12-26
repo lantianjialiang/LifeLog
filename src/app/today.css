@@ -6,7 +6,7 @@
     flex: none;
     display: grid;
     gap: 8px;
-    padding-block: 2px 4px;
+    padding-block: 14px 4px;
     background: var(--surface);
   }
 
@@ -107,7 +107,8 @@
   }
 
   main.today:has(> .mobileJournal) {
-    scroll-padding-top: 145px;
+    padding-top: 0;
+    scroll-padding-top: 168px;
   }
 }
 
@@ -119,4 +120,13 @@
 
 .today:has(.mobileJournal) .todayTitle {
   display: none;
+}
+
+main a.prose.originalEdit {
+  display: block;
+  color: var(--text);
+  text-decoration: none;
+  cursor: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

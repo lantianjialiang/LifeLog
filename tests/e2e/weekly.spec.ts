@@ -113,7 +113,7 @@ test("weekly journal confirms replacement, saves AI output and changes UI langua
   await expect(journal).toHaveValue("我写的周记");
   page.once("dialog", (dialog) => void dialog.accept());
   await generate.click();
-  await expect(journal).toHaveValue("周记起稿");
+  await expect(page.locator(".weeklyBody")).toHaveText("周记起稿");
   await expect(page.getByText("周记已保存")).toBeVisible();
   expect(JSON.stringify(requests[2])).toContain("每日整理");
   expect(JSON.stringify(requests[2])).not.toContain("仅保存在原文");
@@ -144,18 +144,21 @@ test("weekly journal confirms replacement, saves AI output and changes UI langua
   ).toBeVisible();
 });
 
-test("monthly journal rows open their week and the selected entry", async ({
+test("monthly calendar week numbers open their week and the selected entry", async ({
   page,
 }) => {
   await page.goto("/#/today?day=2026-12-23");
   await page.getByLabel("日记原文").fill("散步");
   await expect(page.locator(".statusBar")).toContainText("日记已保存");
-  await page.goto("/#/review?tab=month");
-  await page.getByLabel("回顾月份").fill("2026-12");
-  await page
-    .locator(".monthJournals")
-    .getByText(/第52周/)
-    .click();
+  await page.goto("/#/review?tab=month&month=2027-01");
+  const rhythm = page.locator(".rhythm");
+  await expect(page.getByRole("heading", { name: "本月周记" })).toHaveCount(0);
+  await expect(rhythm.getByRole("link", { name: /第\d+周/ })).toHaveCount(5);
+  await rhythm.getByRole("link", { name: "第53周" }).click();
+  await expect(page).toHaveURL(/week=2026-12-28/);
+  await page.goBack();
+  await page.getByRole("button", { name: "上个月" }).click();
+  await rhythm.getByRole("link", { name: "第52周" }).click();
   await expect(page).toHaveURL(/week=2026-12-21/);
   await expect(page.locator(".weekEntries")).toHaveCount(0);
   await expect(page.locator(".next .lineRow")).toBeHidden();

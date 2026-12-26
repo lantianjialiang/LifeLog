@@ -122,12 +122,17 @@ export function Calendar({ today }: { today: string }) {
             )}{" "}
             {weekday(day)}
           </h2>
-          <p className="prose">
-            {raw ||
-              (pages
+          {raw ? (
+            <Link className="prose originalEdit" to={"/today?day=" + day}>
+              {raw}
+            </Link>
+          ) : (
+            <p className="prose">
+              {pages
                 ? t("这一天还没有记录。", "No entry for this date.")
-                : t("正在读取日记…", "Loading entry…"))}
-          </p>
+                : t("正在读取日记…", "Loading entry…")}
+            </p>
+          )}
         </article>
       </div>
     );

@@ -81,6 +81,11 @@ export async function generate(
     generatedAt: Date.now(),
     source: source(node),
   };
-  await db.reviews.put(saved);
+  await db.transaction("rw", db.reviews, async () => {
+    const current = await db.reviews.get(id);
+    if (current?.revision !== node.saved?.revision)
+      throw Error("总结已在其他位置修改，请重新打开。");
+    await db.reviews.put(saved);
+  });
   node.saved = saved;
 }

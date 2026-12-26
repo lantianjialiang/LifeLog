@@ -159,15 +159,12 @@ test.describe("mobile tab activation", () => {
     for (const content of ["日记总结内容。".repeat(80), "修改后的总结"]) {
       await diary.blur();
       await open.tap();
-      await page.getByRole("button", { name: "编辑总结", exact: true }).tap();
+      await page.locator(".summaryCard .reading").tap();
       await summary.fill(content);
-      const done = page.getByRole("button", { name: "保存总结" });
-      await done.scrollIntoViewIfNeeded();
-      await expect(done).toBeInViewport();
-      expect((await done.boundingBox())!.y).toBeGreaterThan(
-        (await summary.boundingBox())!.y,
-      );
-      await done.tap();
+      const original = page.getByRole("button", { name: "原文", exact: true });
+      await original.tap();
+      await expect(original).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "整理稿", exact: true }).tap();
       await expect(page.locator(".reading")).toHaveText(content);
       await page.reload();
       await expect(diary).toHaveValue("原文");
@@ -331,6 +328,13 @@ test("long diary keeps save status and actions above the writing area", async ({
     .poll(() => main.evaluate((el) => el.scrollTop))
     .toBeGreaterThan(500);
   await expect(status).toBeInViewport();
+  const header = page.locator(".mobileJournalHeader");
+  await expect
+    .poll(
+      async () =>
+        (await header.boundingBox())!.y - (await main.boundingBox())!.y,
+    )
+    .toBeLessThanOrEqual(0.5);
   await expect(page.getByRole("button", { name: /AI 总结/ })).toBeInViewport();
   const menu = page.getByLabel("更多");
   await expect(menu).toBeInViewport();

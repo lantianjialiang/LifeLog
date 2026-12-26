@@ -12,10 +12,12 @@ import {
   build,
   period,
   plan,
+  source,
   generate,
   usable,
 } from "../features/review/reviews";
-import { Reading, Chips, Themes, sections, linesOf } from "./Reading";
+import { PeriodText } from "./PeriodText";
+import { Themes, sections, linesOf } from "./Reading";
 import { Rhythm, levelOf, type Cell } from "./Rhythm";
 import {
   Figures,
@@ -105,39 +107,6 @@ export function Month({ today }: { today: string }) {
     </div>
   );
 }
-function MonthJournals({ month }: { month: string }) {
-  const { from, to } = range(month + "-01", "month");
-  const weeks = useLiveQuery(
-    () => db.weeks.where("start").between(from, to, true, true).primaryKeys(),
-    [from, to],
-  );
-  const starts: string[] = [];
-  for (let day = from; day <= to; day = shiftDay(day, 1)) {
-    if (new Date(day).getUTCDay() === 1) starts.push(day);
-    if (day === to) break;
-  }
-  return (
-    <section className="monthJournals">
-      <h2>{t("本月周记", "Weekly journals")}</h2>
-      {starts.map((start) => (
-        <Link
-          className="lineRow"
-          key={start}
-          to={"/review?tab=week&week=" + start}
-        >
-          <span>
-            {t("第" + weekNumber(start) + "周", "Week " + weekNumber(start))}{" "}
-            {dateName(start)} – {dateName(shiftDay(start, 6))}
-          </span>
-          <small>
-            {weeks?.includes(start) ? t("已写", "Written") : t("查看", "Open")}{" "}
-            ›
-          </small>
-        </Link>
-      ))}
-    </section>
-  );
-}
 function Periods({
   today,
   tab,
@@ -159,14 +128,12 @@ function Periods({
     pages: (await db.pages.toArray()).filter((p) => p.entries.length),
     cache: new Map((await db.reviews.toArray()).map((r) => [r.id, r])),
   }));
-  const [info, msg] = useState(""),
-    [full, expand] = useState(false);
+  const [info, msg] = useState("");
   const controller = useRef<AbortController | null>(null);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
     top.current?.closest("main")?.scrollTo(0, 0);
-    expand(false);
     msg("");
   }, [id]);
   if (!data) return <p>{t(" 正在读取回顾… ", " Loading review… ")}</p>;
@@ -273,7 +240,22 @@ function Periods({
           endpoint(config.base) +
           "?",
       );
-    if (!confirm(note)) return;
+    const replaced = tasks
+      .filter((task) => task.saved)
+      .map((task) => periodText(task.id));
+    if (
+      !confirm(
+        (replaced.length
+          ? t(
+              "将替换以下总结，包含手动修改的内容：",
+              "This replaces summaries including your edits for ",
+            ) +
+            replaced.join(", ") +
+            "\n"
+          : "") + note,
+      )
+    )
+      return;
     lock(true);
     const c = new AbortController();
     controller.current = c;
@@ -368,9 +350,33 @@ function Periods({
           : t("重新生成", "Regenerate")}
     </button>
   );
-  const first = part("本月一句话");
+
   const timeline = linesOf(part(tab ? "时间线" : "重要的事"));
-  const annualPreview = tab === 1 && !!(part("年度关键词") || timeline.length);
+  // Keep the date drill-down rows separate from the editable prose.
+  const linkedSection = ["重要的事", "时间线", "人生阶段"][tab]!;
+  const preview = part(linkedSection)
+    ? parts
+        .filter((p) => !p.title.startsWith(linkedSection))
+        .map((p) => (p.title ? "## " + p.title + "\n" : "") + p.body)
+        .join("\n\n")
+    : saved?.text;
+  const journal = (saved || (tab !== 2 && n > 0)) && (
+    <PeriodText
+      key={id}
+      id={id}
+      source={source(node)}
+      saved={saved}
+      preview={preview}
+      disabled={busy}
+      label={
+        [
+          t("月记正文", "Monthly journal text"),
+          t("年记正文", "Annual journal text"),
+          t("全部总结正文", "All-time summary text"),
+        ][tab]!
+      }
+    />
+  );
   const months = Array.from({ length: 12 }, (_, i) => year + "-" + pad(i + 1));
   const yearSpan = [...new Set(days.map((p) => p.day.slice(0, 4)))];
   const generated = saved?.generatedAt
@@ -421,6 +427,7 @@ function Periods({
     columns = 7,
     blanks = 0,
     header: string[] | undefined,
+    rowLinks: { label: string; title: string; to: string }[] | undefined,
     caption = "";
   if (!tab) {
     const last = Number(monthEnd.slice(-2));
@@ -442,9 +449,22 @@ function Periods({
       };
     });
     header = weekdays();
+    const firstWeek = range(monthStart, "week").from;
+    rowLinks = Array.from(
+      { length: Math.ceil((blanks + last) / columns) },
+      (_, i) => {
+        const start = shiftDay(firstWeek, i * columns);
+        const number = weekNumber(start);
+        return {
+          label: String(number),
+          title: t("第" + number + "周", "Week " + number),
+          to: "/review?tab=week&week=" + start,
+        };
+      },
+    );
     caption = t(
-      "节奏 · 深浅表示原文字数，点选日期进入当天",
-      "Rhythm · shade shows entry length. Select a date to open it.",
+      "深浅表示字数 · 点周号看整周，点日期看日记",
+      "Rhythm · shade shows entry length. Select a week number or date to open it.",
     );
   } else if (tab === 1) {
     const values = months.map(sumOf);
@@ -570,7 +590,7 @@ function Periods({
         ];
   const summary = !tab ? (
     <section className="summaryBlock">
-      <h2>{t(" 本月 AI 总结 ", " Monthly AI summary ")}</h2>
+      <h2>{t(" 我的月记 ", " Monthly journal ")}</h2>
       {n > 0 && <p className="ready">{ready}</p>}
       {!saved && n > 0 && (
         <p>
@@ -593,6 +613,7 @@ function Periods({
           )}
         </p>
       )}
+      {journal}
       {action}
     </section>
   ) : tab === 1 ? (
@@ -600,27 +621,11 @@ function Periods({
       <div className="between">
         <h2>
           {year}
-          {t(" 年总结 ", " annual summary ")}
+          {t(" 年记 ", " annual journal ")}
         </h2>
-        {saved && (
-          <details className="more reviewMore">
-            <summary aria-label={t("更多", "More")}>⋯</summary>
-            <div>
-              <button
-                onClick={(e) => {
-                  expand(!full);
-                  e.currentTarget.closest("details")?.removeAttribute("open");
-                }}
-              >
-                {full
-                  ? t("收起", "Collapse")
-                  : t("查看完整总结", "View full summary")}
-              </button>
-            </div>
-          </details>
-        )}
       </div>
       {n > 0 && <p className="ready">{ready}</p>}
+      {journal}
       {action}
     </section>
   ) : (
@@ -638,6 +643,7 @@ function Periods({
               generated}
         </p>
       )}
+      {journal}
       {action}
       {!n && (
         <Link className="lineRow" to="/today">
@@ -654,6 +660,7 @@ function Periods({
       columns={columns}
       header={header}
       blanks={blanks}
+      rowLinks={rowLinks}
     />
   );
   return (
@@ -718,7 +725,6 @@ function Periods({
       )}
       {n > 0 && <Figures key={id} items={figures} />}
       {(tab === 0 || n > 0) && rhythm}
-      {tab === 0 && !busy && <MonthJournals month={month} />}
       {summary}
       <Next
         title={t(
@@ -735,30 +741,10 @@ function Periods({
         }))}
       />
       {info && <p role="status">{info}</p>}
-      {saved &&
-        (!tab ? (
-          <>
-            {first ? <Reading text={first} /> : <Reading text={saved.text} />}
-          </>
-        ) : tab === 1 && part("年度关键词") ? (
-          <>
-            <h2>{t("年度关键词", "Keywords")}</h2>
-            <Chips
-              items={linesOf(part("年度关键词")).flatMap((line) =>
-                line.split(/[：:—（(]/)[0]!.split(/[、，,]/),
-              )}
-            />
-          </>
-        ) : tab === 1 && !annualPreview ? (
-          <Reading text={saved.text} />
-        ) : null)}
-      {tab !== 2 &&
-      saved &&
-      timeline.length > 0 &&
-      (tab ? annualPreview : first) ? (
+      {tab !== 2 && saved && timeline.length > 0 ? (
         <>
           {tab === 1 && <h2>{t("时间线", "Timeline")}</h2>}
-          {timeline.slice(0, tab ? timeline.length : 2).map((line, i) => {
+          {timeline.map((line, i) => {
             const match = /(\d{1,2})月(?:(\d{1,2})日)?/.exec(line);
             if (!match || Number(match[1]) < 1 || Number(match[1]) > 12)
               return (
@@ -793,9 +779,6 @@ function Periods({
           })}
         </>
       ) : null}
-      {annualPreview && part("我的变化") && (
-        <Reading text={"## 我的变化\n" + part("我的变化")} />
-      )}
       {tab === 2 && n > 0 && (
         <>
           <h2>{t("人生阶段", "Life stages")}</h2>
@@ -814,33 +797,6 @@ function Periods({
         </>
       )}
       <Themes days={days} />
-      {tab === 2 && saved && (
-        <Reading
-          text={
-            part("人生阶段")
-              ? parts
-                  .filter(
-                    (p) =>
-                      !p.title.startsWith("人生阶段") &&
-                      !p.title.includes("反复出现"),
-                  )
-                  .map((p) => "## " + p.title + "\n" + p.body)
-                  .join("\n")
-              : saved.text
-          }
-        />
-      )}
-      {saved && !tab && first && (
-        <>
-          <button className="lineRow" onClick={() => expand(!full)}>
-            {full
-              ? t("收起", "Collapse")
-              : t("查看完整总结", "View full summary")}
-            <span>›</span>
-          </button>
-          {full && <Reading text={saved.text} />}
-        </>
-      )}
       {!tab && past.length > 0 && (
         <>
           <h2>{t(" 那年今日 ", " On this day ")}</h2>
@@ -852,7 +808,7 @@ function Periods({
           ))}
         </>
       )}
-      {tab === 1 && full && saved && <Reading text={saved.text} />}
+
       {tab === 2 && n > 0 && (
         <p className="footnote">
           {t(

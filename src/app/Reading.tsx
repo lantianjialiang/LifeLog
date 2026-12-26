@@ -1,3 +1,5 @@
+import Markdown from "react-markdown";
+import "./markdown.css";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { bodyOf, type Page } from "../infra/db/local";
@@ -134,5 +136,48 @@ export function Reading({
         );
       })}
     </article>
+  );
+}
+
+// Never fetch resources embedded in private entries or generated summaries.
+export function JournalPreview({
+  text,
+  label,
+  onEdit,
+  className = "",
+  disabled = false,
+}: {
+  text: string;
+  label: string;
+  onEdit: () => void;
+  className?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <div
+      role="button"
+      aria-label={label}
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled}
+      className={"reading journalPreview " + className}
+      onClick={() => {
+        if (!disabled && !window.getSelection()?.toString()) onEdit();
+      }}
+      onKeyDown={(e) => {
+        if (!disabled && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onEdit();
+        }
+      }}
+    >
+      <Markdown
+        components={{
+          img: ({ alt }) => <span>{alt}</span>,
+          a: ({ children }) => <span>{children}</span>,
+        }}
+      >
+        {text.replace(/^\s*```(?:markdown|md)\s*\n([\s\S]*?)\n```\s*$/i, "$1")}
+      </Markdown>
+    </div>
   );
 }

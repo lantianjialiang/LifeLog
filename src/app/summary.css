@@ -96,21 +96,26 @@ main:is(.today, .review) .summaryChoices .summaryOption:has(> .actionIcon) {
   margin-left: auto;
   color: var(--text-2);
 }
-.summaryCard .summaryActions:not(.summaryChoices) {
-  flex-direction: row-reverse;
+.summaryPreview {
+  min-height: 48px;
+  cursor: text;
 }
-.summaryCard .summaryActions:not(.summaryChoices) button {
-  flex: 1;
-  padding: 6px 12px;
-  min-width: fit-content;
+.summaryPreview > p {
+  color: var(--text-2);
 }
-.journal.sheet .summaryCard textarea {
-  min-height: clamp(160px, 32dvh, 380px);
+.summaryCard textarea.summaryText {
+  min-height: 48px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
   font-size: 16px;
-  line-height: 1.75;
-  resize: vertical;
+  line-height: 1.7;
+  resize: none;
+  background: transparent;
+  outline: none;
 }
 .summaryCard :is(button, a):focus-visible,
+.summaryPreview:focus-visible,
 .more summary:focus-visible,
 .weekTools :focus-visible {
   outline: 2px solid var(--accent);

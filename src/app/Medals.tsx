@@ -11,6 +11,7 @@ import {
 import { t, locale } from "./language";
 import { MedalArt } from "./MedalArt";
 import { ActionIcon } from "./ActionIcon";
+import { MedalShare } from "./MedalShare";
 import "./medals.css";
 
 const wall = "/settings?panel=medals";
@@ -25,7 +26,7 @@ function description(id: MedalId) {
   const copy: Record<MedalId, [string, string, string, string]> = {
     days30: [
       "月满手记",
-      "Thirty entries",
+      "Thirty days logged",
       "累计记录 30 天",
       "Write on 30 different days",
     ],
@@ -122,7 +123,7 @@ function description(id: MedalId) {
     ],
     thirty: [
       "岁月长河",
-      "Thirty days",
+      "Thirty-day streak",
       "连续记录 30 天",
       "Write for 30 consecutive days",
     ],
@@ -161,8 +162,18 @@ function description(id: MedalId) {
   const [zh, en, rule, english] = copy[id];
   return { name: t(zh, en), rule: t(rule, english) };
 }
+function dayMetric(id: MedalId) {
+  if (id === "seven" || id === "thirty" || id.startsWith("run"))
+    return t("最长连续", "Longest streak");
+  if (id.startsWith("days") || id === "three") return t("累计", "Total");
+}
+
 function progress(m: Milestone) {
-  if (m.day) return t("已获得", "Earned");
+  const metric = dayMetric(m.id);
+  if (m.day) {
+    const earned = t("已获得", "Earned");
+    return metric ? metric + " · " + earned : earned;
+  }
   if (m.goal === 1)
     return (
       {
@@ -178,6 +189,7 @@ function progress(m: Milestone) {
   if (m.id.startsWith("weeks"))
     return m.progress + "/" + m.goal + t(" 篇", " journals");
   return (
+    (metric ? metric + " " : "") +
     m.progress +
     "/" +
     m.goal +
@@ -250,6 +262,13 @@ export function Medals() {
   if (!stats)
     return <p role="status">{t("正在读取勋章…", "Loading medals…")}</p>;
   const count = stats.medals.filter((m) => m.day).length;
+  const copy = active && description(active.id);
+  const earnedDate = active?.day
+    ? new Date(active.day).toLocaleDateString(locale(), {
+        timeZone: "UTC",
+        dateStyle: "long",
+      })
+    : undefined;
   return (
     <div className="medalRoom" ref={root}>
       <Link
@@ -273,22 +292,19 @@ export function Medals() {
         <ActionIcon kind="back" />
         {active ? t("返回", "Back") : t("我", "Me")}
       </Link>
-      {active ? (
+      {active && copy ? (
         <div className="medalDetail">
           <Art m={active} />
           <div className="medalDetailText">
-            <h1 tabIndex={-1}>{description(active.id).name}</h1>
-            <p>{description(active.id).rule}</p>
-            {active.day ? (
+            <h1 tabIndex={-1}>{copy.name}</h1>
+            <p>{copy.rule}</p>
+            {earnedDate ? (
               <small>
                 {t("已获得 · ", "Earned · ")}
                 {active.id === "weekly" || active.id.startsWith("weeks")
                   ? t("周记起始日 ", "Week of ")
                   : t("记录日期 ", "Entry date ")}
-                {new Date(active.day).toLocaleDateString(locale(), {
-                  timeZone: "UTC",
-                  dateStyle: "long",
-                })}
+                {earnedDate}
               </small>
             ) : (
               <>
@@ -311,6 +327,16 @@ export function Medals() {
               </>
             )}
           </div>
+          {earnedDate && (
+            <MedalShare
+              key={active.id}
+              id={active.id}
+              name={copy.name}
+              rule={copy.rule}
+              date={earnedDate}
+              artwork={<Art m={active} />}
+            />
+          )}
         </div>
       ) : (
         <>

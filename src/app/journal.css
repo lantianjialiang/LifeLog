@@ -727,13 +727,6 @@
 .weeklyEditor:has(.weekDays) > textarea {
   padding-top: 6px;
 }
-.weekExcerpt {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  white-space: pre-wrap;
-}
 .backupActions {
   display: grid;
   grid-template-columns: 1fr 1fr;

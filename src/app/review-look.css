@@ -33,16 +33,16 @@
   flex: 0 0 auto;
   white-space: nowrap;
 }
-.monthJournals {
-  padding: 12px 0;
+.rhythmWeek {
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--accent);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
-.monthJournals h2 {
-  font-size: 17px;
-  margin: 0;
-}
-.monthJournals small {
-  flex: none;
-  color: var(--text-2);
+.rhythmWeek:hover {
+  background: var(--accent-soft);
 }
 .figureRow button.figure:hover {
   background: var(--accent-soft);
@@ -74,7 +74,6 @@
     main
     :is(
       .summaryBlock,
-      .monthJournals,
       .calDetail > section,
       .calendarPanel,
       .searchResults,
