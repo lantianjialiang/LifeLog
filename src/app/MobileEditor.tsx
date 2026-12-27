@@ -25,7 +25,6 @@ import { Summary, type DraftStatus } from "./Summary";
 import { config } from "./Model";
 import { dateName, weekday, nextWeek, WeekDates } from "./DayHeader";
 import { shiftDay } from "../domain/dates";
-import { useGrowingTextarea } from "./useGrowingTextarea";
 import "./today.css";
 
 export type EditorSnapshot = {
@@ -108,17 +107,18 @@ export function MobileEditor({
   const queue = useRef(Promise.resolve());
   const persisted = useRef(saved?.text ?? bodyOf(page ?? blank(day)));
   const pending = useRef<((preserve?: boolean) => void) | null>(null);
-  const input = useGrowingTextarea(mode === "write" ? text : "");
+  const input = useRef<HTMLTextAreaElement>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.closest("main")?.scrollTo(0, 0);
   }, [mode]);
   useEffect(() => {
-    if (focus) {
-      input.current?.focus();
-      input.current?.setSelectionRange(text.length, text.length);
-    }
-  }, [focus, input]);
+    const editor = input.current;
+    if (!focus || !editor) return;
+    editor.focus();
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+    editor.scrollTop = editor.scrollHeight;
+  }, [focus]);
   useEffect(() => {
     mounted.current = true;
     const flush = () => pending.current?.();

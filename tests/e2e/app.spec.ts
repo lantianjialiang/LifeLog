@@ -84,14 +84,15 @@ test.describe("mobile tab activation", () => {
     await page.goto("/");
     const diary = page.getByLabel("日记原文");
     await diary.fill("简短的日记");
-    expect(await diary.evaluate((el) => el.clientHeight)).toBeGreaterThan(480);
-    await diary.fill("比较长的日记内容。".repeat(80));
-    expect(await diary.evaluate((el) => el.clientHeight)).toBeGreaterThan(320);
+    const writingHeight = await diary.evaluate((el) => el.clientHeight);
+    expect(writingHeight).toBeGreaterThan(480);
+    await diary.fill("比较长的日记内容。\n".repeat(80));
+    expect(await diary.evaluate((el) => el.clientHeight)).toBe(writingHeight);
     expect(
       await diary.evaluate((el) => el.scrollHeight - el.clientHeight),
-    ).toBeLessThanOrEqual(1);
+    ).toBeGreaterThan(0);
     await diary.fill("短日记");
-    expect(await diary.evaluate((el) => el.clientHeight)).toBeGreaterThan(480);
+    expect(await diary.evaluate((el) => el.clientHeight)).toBe(writingHeight);
     await diary.blur();
     await page.getByRole("link", { name: "我" }).tap();
     await page.getByText("AI 模型", { exact: true }).tap();
@@ -110,6 +111,81 @@ test.describe("mobile tab activation", () => {
           .evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBeLessThanOrEqual(1);
     }
+  });
+  test("typing keeps the caret visible in the diary above the keyboard", async ({
+    page,
+  }) => {
+    await page.goto("/#/today");
+    const diary = page.getByLabel("日记原文");
+    const lines = Array.from(
+      { length: 70 },
+      (_, index) => `日记第${index + 1}行`,
+    );
+    const entry = lines.join("\n");
+    await diary.fill(entry);
+    const fullHeight = await diary.evaluate((el) => el.clientHeight);
+
+    const visibleHeight = 440;
+    const offsetTop = 60;
+    await page.evaluate(
+      ({ visibleHeight, offsetTop }) => {
+        const viewport = window.visualViewport!;
+        Object.defineProperties(viewport, {
+          height: { configurable: true, value: visibleHeight },
+          offsetTop: { configurable: true, value: offsetTop },
+        });
+        viewport.dispatchEvent(new Event("resize"));
+        viewport.dispatchEvent(new Event("scroll"));
+      },
+      { visibleHeight, offsetTop },
+    );
+
+    const header = page.locator(".mobileJournalHeader");
+    await expect
+      .poll(async () => (await header.boundingBox())!.y)
+      .toBeGreaterThanOrEqual(offsetTop - 1);
+    await expect
+      .poll(() => diary.evaluate((el) => el.getBoundingClientRect().bottom))
+      .toBeLessThanOrEqual(offsetTop + visibleHeight + 1);
+    const keyboardHeight = await diary.evaluate((el) => el.clientHeight);
+    expect(keyboardHeight).toBeGreaterThan(60);
+    expect(keyboardHeight).toBeLessThan(fullHeight);
+
+    await diary.evaluate((el: HTMLTextAreaElement) => {
+      el.setSelectionRange(el.value.length, el.value.length);
+      el.scrollTop = 0;
+    });
+    await page.keyboard.press("x");
+    await expect(diary).toHaveValue(entry + "x");
+    await expect
+      .poll(() =>
+        diary.evaluate(
+          (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
+        ),
+      )
+      .toBeLessThanOrEqual(2);
+
+    const earlierPosition = "日记第1行\n日记第2行".length;
+    await diary.evaluate((el: HTMLTextAreaElement, position) => {
+      el.setSelectionRange(position, position);
+    }, earlierPosition);
+    await page.keyboard.press("y");
+    await expect(diary).toHaveValue(
+      entry.slice(0, earlierPosition) +
+        "y" +
+        entry.slice(earlierPosition) +
+        "x",
+    );
+    await expect
+      .poll(() =>
+        diary.evaluate((el) => {
+          const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+          const secondLineCenter = lineHeight * 1.5 - el.scrollTop;
+          return secondLineCenter >= 0 && secondLineCenter <= el.clientHeight;
+        }),
+      )
+      .toBe(true);
+    await expect(header.getByLabel("更多")).toBeInViewport();
   });
   test("one navigation per tap even when no click follows", async ({
     page,
@@ -323,22 +399,19 @@ test("long diary keeps save status and actions above the writing area", async ({
   await expect(status).toContainText("日记已保存");
   await expect(status).toContainText("2000");
   const main = page.locator("main");
-  await main.evaluate((el) => (el.scrollTop = 0));
+  await diary.evaluate((el) => (el.scrollTop = 0));
   expect((await status.boundingBox())!.y).toBeLessThan(
     (await diary.boundingBox())!.y,
   );
-  await main.evaluate((el) => (el.scrollTop = 600));
-  await expect
-    .poll(() => main.evaluate((el) => el.scrollTop))
-    .toBeGreaterThan(500);
-  await expect(status).toBeInViewport();
   const header = page.locator(".mobileJournalHeader");
+  const headerTop = (await header.boundingBox())!.y;
+  await diary.evaluate((el) => (el.scrollTop = 600));
   await expect
-    .poll(
-      async () =>
-        (await header.boundingBox())!.y - (await main.boundingBox())!.y,
-    )
-    .toBeLessThanOrEqual(0.5);
+    .poll(() => diary.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(500);
+  expect(await main.evaluate((el) => el.scrollTop)).toBeLessThanOrEqual(1);
+  await expect(status).toBeInViewport();
+  expect((await header.boundingBox())!.y).toBeCloseTo(headerTop);
   await expect(page.getByRole("button", { name: /AI 总结/ })).toBeInViewport();
   const menu = page.getByLabel("更多");
   await expect(menu).toBeInViewport();
