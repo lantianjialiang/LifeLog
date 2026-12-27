@@ -90,7 +90,7 @@ test("short home content stays at top and latest changes persist", async ({
     page.getByRole("link", { name: "连接 AI 模型", exact: true }),
   ).toBeVisible();
   await page.getByLabel("更多").click();
-  await expect(page.locator(".more button")).toHaveText(["删除日记"]);
+  await expect(page.locator(".more button")).toHaveText(["复制", "删除"]);
   await page.reload();
   await expect(input).toHaveValue("版本5");
 });
@@ -198,7 +198,7 @@ test("future dates are disabled and the open menu icon is centered", async ({
   await expect(page.locator(".statusBar")).toContainText("日记已保存");
   const menu = page.getByLabel("更多");
   await menu.click();
-  await expect(page.getByText("删除日记", { exact: true })).toBeVisible();
+  await expect(page.getByText("删除", { exact: true })).toBeVisible();
   const box = (await menu.boundingBox())!,
     icon = (await menu.locator("svg").boundingBox())!;
   expect(

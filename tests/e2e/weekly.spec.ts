@@ -35,7 +35,7 @@ test("weekly editor previews diary inline and returns without leaving", async ({
   await expect(editor).toHaveValue("这周的草稿");
   await expect(editor).toHaveJSProperty("selectionStart", 2);
 });
-test("weekly journal confirms replacement, saves AI output and changes UI language", async ({
+test("weekly journal keeps manual edits and changes UI language", async ({
   page,
 }) => {
   const requests: Record<string, unknown>[] = [];
@@ -80,9 +80,6 @@ test("weekly journal confirms replacement, saves AI output and changes UI langua
   await expect(page.locator(".mobileWeek .seven button")).toHaveCount(7);
   await diary.blur();
   await page.getByRole("button", { name: /AI 总结/ }).click();
-  page.on("dialog", async (dialog) => {
-    if (!dialog.message().includes("替换现有周记")) await dialog.accept();
-  });
   await page.getByRole("button", { name: "生成总结", exact: true }).click();
   await expect(page.getByText("每日整理")).toBeVisible();
   await page.goto("/#/review?tab=week&week=2026-12-21");
@@ -91,34 +88,14 @@ test("weekly journal confirms replacement, saves AI output and changes UI langua
   await page.getByRole("button", { name: "‹ 回顾" }).click();
   await expect(page.getByText("我写的周记")).toBeVisible();
   await page.getByRole("button", { name: "编辑", exact: true }).click();
-  const generate = page.getByRole("button", { name: "重新生成", exact: true });
-  page.once("dialog", (dialog) => {
-    expect(dialog.message()).toContain("替换现有周记");
-    void dialog.dismiss();
-  });
-  await generate.click();
-  const preview = page.locator(".weeklyBody");
-  await expect(preview).toHaveText("我写的周记");
-  expect(requests).toHaveLength(1);
-  page.once("dialog", (dialog) => {
-    expect(dialog.message()).toContain("1 天的 AI 整理稿");
-    void dialog.accept();
-  });
-  await generate.click();
   await expect(page.locator(".journalEditor [role=status]")).toContainText(
-    "500",
+    "5 字",
   );
-  await expect(preview).toHaveText("我写的周记");
-  page.once("dialog", (dialog) => void dialog.accept());
-  await generate.click();
-  await expect(preview).toHaveText("周记起稿");
-  await expect(page.getByText("周记已保存")).toBeVisible();
-  expect(JSON.stringify(requests[2])).toContain("每日整理");
-  expect(JSON.stringify(requests[2])).not.toContain("仅保存在原文");
+  await expect(page.locator(".weeklyBody")).toHaveText("我写的周记");
   await page.getByRole("button", { name: "‹ 回顾" }).click();
-  await expect(page.locator(".reviewExcerpt")).toContainText("周记起稿");
+  await expect(page.locator(".reviewExcerpt")).toContainText("我写的周记");
   await page.reload();
-  await expect(page.locator(".reviewExcerpt")).toContainText("周记起稿");
+  await expect(page.locator(".reviewExcerpt")).toContainText("我写的周记");
   await page.getByRole("link", { name: "我" }).click();
   const english = page.getByRole("button", { name: "English", exact: true });
   const chinese = page.getByRole("button", { name: "中文", exact: true });
@@ -147,7 +124,7 @@ test("weekly journal menu deletes the journal", async ({ page }) => {
   await page.getByRole("button", { name: "写周记", exact: true }).click();
   await page.getByLabel("周记正文").fill("要删掉的周记");
   await page.getByLabel("更多").click();
-  await expect(page.locator(".more button")).toHaveText(["删除"]);
+  await expect(page.locator(".more button")).toHaveText(["复制", "删除"]);
   page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "删除", exact: true }).click();
   await expect(page.getByText("本周还没写。")).toBeVisible();

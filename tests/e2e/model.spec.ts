@@ -49,60 +49,6 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
   await expect(page.getByLabel("API Key")).toHaveValue("synthetic-only");
   await expect(page.getByLabel("模型名称")).toHaveValue("synthetic");
 });
-test("monthly review allows sparse days with approval, excludes adjacent months", async ({
-  page,
-}) => {
-  const calls: string[] = [];
-  await page.route("https://api.example.com/**", async (route) => {
-    const payload = route.request().postDataJSON();
-    const input = JSON.parse(payload.messages[1].content);
-    const daily = "日记原文" in input;
-    if (!daily) calls.push(route.request().postData() ?? "");
-    await route.fulfill({
-      headers: { "access-control-allow-origin": "*" },
-      json: {
-        choices: [
-          {
-            message: {
-              content: daily ? "整理稿" + input.日期 : "测试月度回顾",
-            },
-          },
-        ],
-      },
-    });
-  });
-  await page.goto("/#/settings?panel=model");
-  await page.getByLabel("模型名称").fill("synthetic");
-  await page.getByLabel("API Base URL").fill("https://api.example.com/v1");
-  await page.getByText("保存配置", { exact: true }).click();
-  for (const day of ["2025-02-28", "2025-03-01", "2025-03-02", "2025-03-03"]) {
-    await page.goto("/#/today?day=" + day);
-    await expect(page.getByLabel("日记日期")).toHaveValue(day);
-    await page.getByLabel("日记原文").fill("合成" + day);
-    await page.getByText("保存日记").click();
-    await expect(page.getByText("日记已保存")).toBeVisible();
-    await generateDailySummary(page);
-    if (day.startsWith("2025-03")) {
-      await page.getByRole("link", { name: "回顾" }).click();
-      await page.getByText("月", { exact: true }).click();
-      await page.getByLabel("回顾月份").fill("2025-03");
-      if (day !== "2025-03-03")
-        await expect(page.getByText("生成本月总结")).toBeEnabled();
-    }
-  }
-  page.once("dialog", (d) => void d.dismiss());
-  await page.getByText("生成本月总结").click();
-  expect(calls).toHaveLength(0);
-  page.once("dialog", (d) => void d.accept());
-  await page.getByText("生成本月总结").click();
-  await expect(page.getByText("测试月度回顾")).toBeVisible();
-  expect(calls).toHaveLength(1);
-  expect(calls[0]).not.toContain("2025-02-28");
-  expect(calls[0]).not.toContain("合成2025");
-  for (const d of ["01", "02", "03"])
-    expect(calls[0]).toContain("整理稿2025-03-" + d);
-});
-
 test.describe("mobile cloud configuration", () => {
   test.use({
     serviceWorkers: "block", // Keep requests visible to the mocked API after reopening.

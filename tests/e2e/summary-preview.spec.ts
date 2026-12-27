@@ -71,6 +71,7 @@ for (const style of ["plain", "colorful"] as const) {
       name: "重新生成",
       exact: true,
     });
+    const more = page.getByLabel("更多", { exact: true });
     const copy = page.getByRole("button", { name: "复制", exact: true });
     const long = Array.from(
       { length: 80 },
@@ -86,7 +87,7 @@ for (const style of ["plain", "colorful"] as const) {
     const scroll = page.locator(".dailyDraftBody");
     async function expectVisibleActions(scroller: typeof scroll) {
       await expect(regenerate).toBeInViewport({ ratio: 1 });
-      await expect(copy).toBeInViewport({ ratio: 1 });
+      await expect(more).toBeInViewport({ ratio: 1 });
       expect(
         await scroller.evaluate((field) => {
           field.scrollTop = field.scrollHeight;
@@ -94,7 +95,7 @@ for (const style of ["plain", "colorful"] as const) {
         }),
       ).toBeGreaterThan(0);
       await expect(regenerate).toBeInViewport({ ratio: 1 });
-      await expect(copy).toBeInViewport({ ratio: 1 });
+      await expect(more).toBeInViewport({ ratio: 1 });
     }
     for (const height of [844, 530]) {
       await page.setViewportSize({ width: 390, height });
@@ -107,10 +108,18 @@ for (const style of ["plain", "colorful"] as const) {
       await expectVisibleActions(scroll);
     }
     await page.getByRole("button", { name: "原文", exact: true }).click();
-    await expect(page.locator(".originalEdit")).toHaveText(original);
+    const originalField = page.getByRole("textbox", { name: "日记原文" });
+    await expect(originalField).toHaveValue(original);
+    await originalField.fill(original + "\n\n补充一句");
+    await expect
+      .poll(async () => (await stored(page)).page?.entries[0]?.text)
+      .toBe(original + "\n\n补充一句");
     await page.getByRole("button", { name: "整理稿", exact: true }).click();
     await preview.click();
     await expect(draft).toHaveValue(long);
+    await more.click();
+    await expect(copy).toBeInViewport({ ratio: 1 });
+    await expect(copy.locator(".actionIcon[data-kind='copy']")).toBeVisible();
   });
 }
 
@@ -136,15 +145,56 @@ for (const style of ["plain", "colorful"] as const) {
     const draft = page.getByRole("textbox", { name: "AI 总结" });
     await draft.fill("一二三");
     await expect(status).toContainText("3 字");
-    await expect(
-      sheet.locator(".dailyDraftActions .summaryOption"),
-    ).toHaveCount(2);
-    await expect(
-      page.getByRole("link", { name: /连接 AI 模型/ }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "复制", exact: true }),
-    ).toBeVisible();
+    await expect(sheet.locator(".dailyDraftActions")).toHaveCount(0);
+    const connect = page.getByRole("link", { name: /连接 AI 模型/ });
+    await expect(connect).toBeVisible();
+    const more = page.getByLabel("更多", { exact: true });
+    const header = page.locator(".dailyDraftPage > .between");
+    await expect(header.locator(".topAction")).toHaveCount(1);
+    const actionBox = (await connect.boundingBox())!;
+    const moreBox = (await more.boundingBox())!;
+    expect(Math.abs(actionBox.y - moreBox.y)).toBeLessThan(12);
+    expect(actionBox.x).toBeLessThan(moreBox.x);
+    await more.click();
+    const copy = page.getByRole("button", { name: "复制", exact: true });
+    await expect(copy).toBeVisible();
+    await expect(copy.locator(".actionIcon[data-kind='copy']")).toBeVisible();
+    const menuBox = (await page
+      .locator("details.more[open] > div")
+      .boundingBox())!;
+    expect(menuBox.width).toBeGreaterThanOrEqual(115);
+    expect(menuBox.width).toBeLessThan(140);
+    expect(await copy.boundingBox()).toMatchObject({ height: 48 });
+
+    const summaryStatus = await status.boundingBox();
+    const summaryDate = await page
+      .locator(".dailyDraftPage > .dateTitle")
+      .boundingBox();
+    const previewStyle = await page
+      .locator(".dailyDraftBody .journalPreview")
+      .evaluate((node) => {
+        const css = getComputedStyle(node);
+        return [css.fontSize, css.lineHeight, css.borderTopWidth].join("|");
+      });
+    await page.getByRole("button", { name: "原文", exact: true }).click();
+    const originalStatus = await page
+      .locator(".originalBody .dailyDraftStatus")
+      .boundingBox();
+    const originalDate = await page
+      .locator(".dailyDraftPage > .dateTitle")
+      .boundingBox();
+    expect(Math.abs(originalDate!.y - summaryDate!.y)).toBeLessThan(0.5);
+    expect(Math.abs(originalStatus!.y - summaryStatus!.y)).toBeLessThan(0.5);
+    expect(
+      Math.abs(originalStatus!.height - summaryStatus!.height),
+    ).toBeLessThan(0.5);
+    const originalStyle = await page
+      .getByRole("textbox", { name: "日记原文" })
+      .evaluate((node) => {
+        const css = getComputedStyle(node);
+        return [css.fontSize, css.lineHeight, css.borderTopWidth].join("|");
+      });
+    expect(originalStyle).toBe(previewStyle);
   });
 }
 

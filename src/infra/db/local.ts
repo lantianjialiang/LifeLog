@@ -31,7 +31,12 @@ export type Review = {
   revision: string;
   generatedAt?: number;
 };
-export type Weekly = { start: string; text: string; updated: string };
+export type Weekly = {
+  start: string;
+  text: string;
+  updated: string;
+  source?: string;
+};
 export type Deleted = {
   id: string;
   page: Page;

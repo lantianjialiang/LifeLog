@@ -172,10 +172,12 @@ test.describe("mobile tab activation", () => {
     await diary.fill("新原文");
     await diary.blur();
     await open.tap();
-    await expect(page.getByText("原文已变化，请核对旧总结。")).toBeVisible();
+    await expect(page.getByText("原文已修改")).toBeVisible();
     await expect(page.locator(".reading")).toHaveText("修改后的总结");
     await page.getByText("原文", { exact: true }).tap();
-    await expect(page.locator(".prose")).toHaveText("新原文");
+    await expect(page.getByRole("textbox", { name: "日记原文" })).toHaveValue(
+      "新原文",
+    );
   });
 });
 test("persistence request and offline license", async ({ page }) => {
@@ -339,7 +341,7 @@ test("long diary keeps save status and actions above the writing area", async ({
   const menu = page.getByLabel("更多");
   await expect(menu).toBeInViewport();
   await menu.click();
-  await expect(page.getByText("删除日记", { exact: true })).toBeInViewport();
+  await expect(page.getByText("删除", { exact: true })).toBeInViewport();
   await expect(page.getByRole("button", { name: /编辑原文/ })).toHaveCount(0);
 });
 
@@ -354,7 +356,7 @@ test("deleting during autosave keeps the latest original in trash", async ({
   await diary.fill("最后一次修改");
   await page.getByLabel("更多").click();
   page.once("dialog", (d) => void d.accept());
-  await page.getByText("删除日记", { exact: true }).click();
+  await page.getByText("删除", { exact: true }).click();
   await expect(diary).toHaveValue("");
   await page.getByRole("link", { name: "我", exact: true }).click();
   await page.getByText("最近删除", { exact: true }).click();

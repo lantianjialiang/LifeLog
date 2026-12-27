@@ -125,6 +125,9 @@
 main a.prose.originalEdit {
   display: block;
   color: var(--text);
+  font-size: 17px;
+  line-height: 1.75;
+  margin: 0;
   text-decoration: none;
   cursor: text;
   white-space: pre-wrap;
@@ -156,7 +159,7 @@ main.today:has(> .dailyDraftPlain) {
   gap: 12px;
 }
 
-.dailyDraftPage > :not(.dailyDraftPanel, .originalEdit) {
+.dailyDraftPage > :not(.dailyDraftPanel, .originalEdit, .originalBody) {
   flex: none;
 }
 
@@ -167,7 +170,8 @@ main.today:has(> .dailyDraftPlain) {
   padding-inline: 0 10px;
 }
 
-.dailyDraftPage > .originalEdit {
+.dailyDraftPage > .originalEdit,
+.dailyDraftPage > .originalBody {
   flex: 1;
   min-height: 0;
   overflow: auto;

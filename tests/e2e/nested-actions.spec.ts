@@ -20,7 +20,7 @@ for (const [style, theme, width] of [
       const menu = page.getByLabel("更多", { exact: true });
       await menu.click();
       await expect(
-        page.getByRole("button", { name: "删除日记" }),
+        page.getByRole("button", { name: "删除", exact: true }),
       ).toBeVisible();
       const trigger = (await menu.boundingBox())!;
       const icon = (await menu.locator("svg").boundingBox())!;
@@ -32,7 +32,7 @@ for (const [style, theme, width] of [
       expect(
         Math.abs(icon.y + icon.height / 2 - trigger.y - trigger.height / 2),
       ).toBeLessThan(1);
-      await page.getByRole("button", { name: "删除日记" }).focus();
+      await page.getByRole("button", { name: "删除", exact: true }).focus();
       await page.keyboard.press("Escape");
       await expect(menu).toBeFocused();
       await expect(page.locator("details.more[open]")).toHaveCount(0);
@@ -40,11 +40,10 @@ for (const [style, theme, width] of [
     await checkMore();
     await page.getByRole("button", { name: "AI 总结" }).click();
     await checkMore();
-    const actions = page.locator(".summaryOption");
-    await expect(actions).toHaveCount(2);
+    const actions = page.locator(".dailyDraftPage .topAction");
+    await expect(actions).toHaveCount(1);
     await expect(page.getByText("粘贴已有总结")).toHaveCount(0);
-    for (const action of await actions.all())
-      expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(actions.locator(".actionIcon")).toHaveCount(0);
     await page.goto("/#/review?tab=week&week=2024-02-26");
     await page.getByRole("button", { name: "写周记", exact: true }).click();
     await page.getByLabel("周记正文").fill("这周换了一条路回家。");

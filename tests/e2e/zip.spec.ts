@@ -212,7 +212,7 @@ test("immediate export includes pending desktop draft and recoverable trash", as
   await page.getByLabel("日记原文").fill("待恢复的记录");
   await expect(page.locator(".statusBar")).toContainText("日记已保存");
   await page.getByLabel("更多").click();
-  await page.getByText("删除日记", { exact: true }).click();
+  await page.getByText("删除", { exact: true }).click();
   await expect(page.getByLabel("日记原文")).toHaveValue("");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/#/today?day=2024-03-04");

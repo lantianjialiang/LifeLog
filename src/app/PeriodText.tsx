@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { db, type Review } from "../infra/db/local";
 import { JournalPreview } from "./Reading";
-import { CopyMarkdown } from "./ReviewDraft";
+import { copyMarkdown } from "./ReviewDraft";
 import { ActionIcon } from "./ActionIcon";
 import { EntryMenu } from "./EntryMenu";
 import { registerEditor } from "./backupFlush";
@@ -168,7 +168,23 @@ export function PeriodText({
             pressingTool.current = false;
           }}
         >
+          {renderAction(async () => {
+            if (deletingRef.current) return false;
+            if (!(await flush())) return false;
+            draft.current = null;
+            edit(null);
+            return base.current;
+          })}
           <EntryMenu>
+            <button
+              disabled={!(value ?? saved?.text ?? "").trim()}
+              onClick={() =>
+                void copyMarkdown(value ?? saved?.text ?? "", message)
+              }
+            >
+              <ActionIcon kind="copy" />
+              {t("复制", "Copy")}
+            </button>
             <button
               className="danger"
               disabled={disabled || deleting || (!saved && !value?.trim())}
@@ -184,6 +200,10 @@ export function PeriodText({
         <h2 className="dateTitle">{title}</h2>
         <p role="status">
           {status || t("修改自动保存", "Edits save automatically")}
+          <span className="reviewDraftCount">
+            {Array.from(value ?? saved?.text ?? "").length}
+            {t(" 字", " chars")}
+          </span>
         </p>
         {info && <p role="status">{info}</p>}
         <div className="periodText">
@@ -223,16 +243,6 @@ export function PeriodText({
             />
           )}
         </div>
-      </div>
-      <div className="reviewDraftActions">
-        {renderAction(async () => {
-          if (deletingRef.current) return false;
-          if (!(await flush())) return false;
-          draft.current = null;
-          edit(null);
-          return base.current;
-        })}
-        <CopyMarkdown text={value ?? saved?.text ?? ""} onStatus={message} />
       </div>
     </div>
   );

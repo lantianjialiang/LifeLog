@@ -20,9 +20,8 @@ test("All four reviews open full editors, copy Markdown and persist edits", asyn
   await entry.blur();
   const preview = page.locator(".weeklyBody");
   await expect(preview.locator("strong")).toHaveText("江边");
-  await page
-    .getByRole("button", { name: "复制 Markdown", exact: true })
-    .click();
+  await page.getByLabel("更多", { exact: true }).click();
+  await page.getByRole("button", { name: "复制", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => sessionStorage.getItem("copied")))
     .toBe(markdown);
@@ -54,7 +53,8 @@ test("All four reviews open full editors, copy Markdown and persist edits", asyn
     const bold = page.locator(".periodText strong");
     await expect(bold).toHaveText("江边");
     await page.evaluate(() => sessionStorage.removeItem("copied"));
-    await page.getByRole("button", { name: "复制 Markdown" }).click();
+    await page.getByLabel("更多", { exact: true }).click();
+    await page.getByRole("button", { name: "复制", exact: true }).click();
     await expect
       .poll(() => page.evaluate(() => sessionStorage.getItem("copied")))
       .toBe(markdown);
@@ -69,12 +69,10 @@ test("All four reviews open full editors, copy Markdown and persist edits", asyn
     const longText = ("江边散步。".repeat(45) + "\n\n").repeat(30);
     await text.fill(longText);
     await text.blur();
-    await expect(page.locator(".reviewDraftActions")).toBeInViewport({
+    await expect(page.locator(".reviewDraftCount")).toBeVisible();
+    await expect(page.getByLabel("更多", { exact: true })).toBeInViewport({
       ratio: 1,
     });
-    await expect(
-      page.getByRole("button", { name: "复制 Markdown" }),
-    ).toBeInViewport({ ratio: 1 });
     await page.getByRole("button", { name: "‹ 回顾" }).click();
     await expect(page.locator(".reviewExcerpt")).toHaveCSS(
       "-webkit-line-clamp",

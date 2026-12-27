@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
 
-test("review keeps entry text private and shares one model connection action", async ({
+test("review keeps entry text private and shows model connection only in editors", async ({
   page,
 }) => {
   await page.goto("/#/today?day=2024-02-29");
@@ -17,14 +17,21 @@ test("review keeps entry text private and shares one model connection action", a
     await expect(page.getByText("窗外的雨停了。")).toHaveCount(0);
     await expect(page.getByText("读全文")).toHaveCount(0);
   }
+  await page.goto("/#/review?tab=week&week=2024-02-26");
+  await expect(
+    page.getByRole("link", { name: "连接 AI 模型", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "写周记", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "连接 AI 模型", exact: true }),
+  ).toHaveCount(1);
+  await page.getByRole("button", { name: "‹ 回顾" }).click();
   await page.getByRole("button", { name: "月", exact: true }).click();
+  await page.getByLabel("回顾月份").fill("2024-02");
   await page.getByRole("button", { name: "写月记", exact: true }).click();
-  const connect = page.getByRole("link", {
-    name: "连接 AI 模型",
-    exact: true,
-  });
-  await expect(connect).toHaveAttribute("href", "#/settings?panel=model");
-  await expect(connect).toHaveClass(/summaryOption/);
+  await expect(
+    page.getByRole("link", { name: "连接 AI 模型", exact: true }),
+  ).toHaveCount(1);
   await page.getByRole("button", { name: "‹ 回顾" }).click();
   await page.setViewportSize({ width: 320, height: 844 });
   await page.getByRole("button", { name: "月", exact: true }).click();
@@ -32,4 +39,37 @@ test("review keeps entry text private and shares one model connection action", a
   await page.getByRole("link", { name: "2024-03-19" }).click();
   await expect(page).toHaveURL(/today\?day=2024-03-19$/);
   await expect(page.getByLabel("日记原文")).toHaveValue("");
+});
+
+test("review pages keep the same gap between period navigation and figures", async ({
+  page,
+}) => {
+  await page.goto("/#/today?day=2026-12-26");
+  await page.getByLabel("日记原文").fill("测试留白");
+  await expect(page.getByText("日记已保存")).toBeVisible();
+  const gaps: number[] = [];
+  for (const url of [
+    "/#/review?tab=week&week=2026-12-21",
+    "/#/review?tab=month&month=2026-12",
+    "/#/review?tab=year&month=2026",
+    "/#/review?tab=all",
+  ]) {
+    await page.goto(url);
+    await expect(page.locator(".period")).toBeVisible();
+    await expect(page.locator(".figures")).toBeVisible();
+    await expect(page.locator(".periodActions")).toBeHidden();
+    gaps.push(
+      await page.evaluate(() => {
+        const period = document
+          .querySelector(".period")!
+          .getBoundingClientRect();
+        const figures = document
+          .querySelector(".figures")!
+          .getBoundingClientRect();
+        return Math.round(figures.top - period.bottom);
+      }),
+    );
+  }
+  expect(new Set(gaps).size).toBe(1);
+  expect(gaps[0]).toBeLessThan(30);
 });

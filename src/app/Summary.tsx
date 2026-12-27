@@ -2,7 +2,13 @@ import { ActionIcon } from "./ActionIcon";
 import { registerEditor } from "./backupFlush";
 import { t, locale } from "./language";
 import { useGrowingTextarea } from "./useGrowingTextarea";
-import { useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router-dom";
 import { config, useConnection, setConnection } from "./Model";
 import { JournalPreview, Reading } from "./Reading";
@@ -27,12 +33,12 @@ function RowArrow() {
   );
 }
 
-export function ConnectModel() {
+export function ConnectModel({ plain = false }: { plain?: boolean }) {
   return (
     <Link className="btn summaryOption" to="/settings?panel=model">
-      <ActionIcon kind="connect" />
+      {!plain && <ActionIcon kind="connect" />}
       {t("连接 AI 模型", "Connect AI model")}
-      <RowArrow />
+      {!plain && <RowArrow />}
     </Link>
   );
 }
@@ -42,12 +48,20 @@ export function Summary({
   disabled,
   commit,
   onSaving,
+  registerCopy,
+  registerGenerate,
+  onBusy,
   sheet = false,
 }: {
   data: Content;
   disabled: boolean;
   commit: (next: Content) => Promise<void>;
   onSaving?: (busy: boolean) => void;
+  registerCopy?: (copy: (() => void) | null) => void;
+  registerGenerate?: (
+    actions: { generate: () => void; cancel: () => void } | null,
+  ) => void;
+  onBusy?: (busy: boolean) => void;
   sheet?: boolean;
 }) {
   const status = useConnection();
@@ -197,15 +211,44 @@ export function Summary({
     }
   }
 
-  const copy = () =>
-    void navigator.clipboard
-      .writeText(sheet ? (editor ?? data.summary) : data.summary)
-      .then(() => msg(t("已复制", "Copied")))
-      .catch(() =>
-        msg(
-          t("复制失败，请手动复制", "Copy failed. Select the text to copy it."),
+  const copy = useCallback(
+    () =>
+      void navigator.clipboard
+        .writeText(sheet ? (editor ?? data.summary) : data.summary)
+        .then(() => msg(t("已复制", "Copied")))
+        .catch(() =>
+          msg(
+            t(
+              "复制失败，请手动复制",
+              "Copy failed. Select the text to copy it.",
+            ),
+          ),
         ),
-      );
+    [sheet, editor, data.summary],
+  );
+  const register = useRef(registerCopy);
+  register.current = registerCopy;
+  const generateRef = useRef<() => void>(() => {});
+  generateRef.current = () => void generate();
+  const cancelRef = useRef<() => void>(() => {});
+  cancelRef.current = () => controller.current?.abort();
+  const registerGen = useRef(registerGenerate);
+  registerGen.current = registerGenerate;
+  useEffect(() => {
+    if (!sheet) return;
+    register.current?.(copy);
+    registerGen.current?.({
+      generate: () => generateRef.current(),
+      cancel: () => cancelRef.current(),
+    });
+    return () => {
+      register.current?.(null);
+      registerGen.current?.(null);
+    };
+  }, [copy, sheet]);
+  useEffect(() => {
+    if (sheet) onBusy?.(busy);
+  }, [busy, sheet, onBusy]);
 
   const body =
     editor !== null ? (
@@ -271,6 +314,39 @@ export function Summary({
     );
 
   const draftChars = Array.from(editor ?? data.summary).length;
+  const actions = (
+    <>
+      {saving ? null : busy ? (
+        <button disabled={saving} onClick={() => controller.current?.abort()}>
+          <ActionIcon kind="cancel" />
+          {t("取消生成", "Cancel generation")}
+        </button>
+      ) : config.model ? (
+        <button
+          className="summaryOption"
+          disabled={disabled || !data.entries.length}
+          onClick={() => void generate()}
+        >
+          <ActionIcon kind={data.summary ? "restore" : "ai"} />
+          {data.summary
+            ? t("重新生成", "Regenerate")
+            : t("生成总结", "Generate summary")}
+        </button>
+      ) : (
+        <ConnectModel />
+      )}
+      {data.summary && (
+        <button
+          className="summaryOption"
+          disabled={!(editor ?? data.summary)}
+          onClick={copy}
+        >
+          <ActionIcon kind="copy" />
+          {t("复制", "Copy")}
+        </button>
+      )}
+    </>
+  );
   return (
     <section className={"summaryCard" + (sheet ? " dailyDraft" : "")}>
       {sheet ? (
@@ -307,45 +383,8 @@ export function Summary({
       {sheet ? <div className="dailyDraftBody">{body}</div> : body}
       {!sheet && info && <p role="status">{info}</p>}
       {!sheet && error && <p role="alert">{error}</p>}
-      {(sheet || editor === null) && (
-        <div
-          className={
-            sheet ? "dailyDraftActions" : "summaryActions summaryChoices"
-          }
-        >
-          {!sheet && saving ? null : busy ? (
-            <button
-              disabled={saving}
-              onClick={() => controller.current?.abort()}
-            >
-              <ActionIcon kind="cancel" />
-              {t("取消生成", "Cancel generation")}
-            </button>
-          ) : config.model ? (
-            <button
-              className="summaryOption"
-              disabled={disabled || !data.entries.length}
-              onClick={() => void generate()}
-            >
-              <ActionIcon kind={sheet && data.summary ? "restore" : "ai"} />
-              {sheet && data.summary
-                ? t("重新生成", "Regenerate")
-                : t("生成总结", "Generate summary")}
-            </button>
-          ) : (
-            <ConnectModel />
-          )}
-          {(sheet || data.summary) && (
-            <button
-              className="summaryOption"
-              disabled={!(editor ?? data.summary)}
-              onClick={copy}
-            >
-              <ActionIcon kind="copy" />
-              {t("复制", "Copy")}
-            </button>
-          )}
-        </div>
+      {!sheet && editor === null && (
+        <div className="summaryActions summaryChoices">{actions}</div>
       )}
     </section>
   );

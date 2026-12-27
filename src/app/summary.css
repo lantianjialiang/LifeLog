@@ -126,9 +126,6 @@ main:is(.today, .review) .summaryChoices .summaryOption:has(> .actionIcon) {
   flex: 1;
   align-self: stretch;
   min-height: 0;
-}
-
-.journal.sheet.dailyDraftPlain .summaryCard.dailyDraft {
   margin: 0;
   gap: 8px;
 }
@@ -144,6 +141,7 @@ main:is(.today, .review) .summaryChoices .summaryOption:has(> .actionIcon) {
   min-height: 0;
   overflow: auto;
   overscroll-behavior-y: contain;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .dailyDraftBody :is(.summaryPreview, .journalPreview) {
@@ -156,9 +154,10 @@ main:is(.today, .review) .summaryChoices .summaryOption:has(> .actionIcon) {
 
 .dailyDraftStatus {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
+  align-items: center;
+  gap: 2px 12px;
   font-size: 13px;
   color: var(--text-2);
 }
@@ -180,56 +179,43 @@ main:is(.today, .review) .summaryChoices .summaryOption:has(> .actionIcon) {
   margin-inline-end: 6px;
 }
 
-.summaryCard textarea.dailyDraftText {
+.dailyDraftBody textarea.dailyDraftText {
   flex: 1;
   field-sizing: fixed;
   min-height: 0;
   width: 100%;
-  padding: 4px 0;
+  padding: 0;
   border: 0;
   border-radius: 0;
   outline: none;
   background: transparent;
+  font-family: inherit;
+  font-size: 17px;
   line-height: 1.75;
+  resize: none;
   overflow: auto;
   overscroll-behavior-y: contain;
 }
 
-.dailyDraftActions {
-  display: flex;
-  flex: none;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-
-.dailyDraftActions > :is(button, a) {
+/* 顶部操作：与「返回」「⋯」同排，朴素文字、无图标无填充 */
+.topAction {
   display: inline-flex;
-  flex: 1;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding-inline: 8px;
-}
-
-.dailyDraftActions .rowArrow {
-  display: none;
-}
-.dailyDraftPlain .dailyDraftActions {
-  border: 0;
-  padding-top: 0;
-}
-main.today .dailyDraftPlain .dailyDraftActions > :is(button, a) {
-  border: 0;
-  border-radius: 12px;
+  padding-inline: 4px;
   min-height: 44px;
-  color: var(--text);
-  background: var(--bg);
-  font-size: 15px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
 }
-.dailyDraftPlain .dailyDraftActions .actionIcon {
-  display: none;
+.topAction:disabled {
+  color: var(--text-2);
+  opacity: 0.7;
+}
+.dailyDraftPage > .originalBody {
+  overflow: hidden;
 }
 .dailyDraftBody .journalPreview {
   font-size: 17px;
@@ -247,10 +233,4 @@ main.today .dailyDraftPlain .dailyDraftActions > :is(button, a) {
 }
 .dailyDraftBody .journalPreview > :first-child {
   margin-top: 0;
-}
-[data-style="colorful"] .dailyDraftActions > :is(button, a):first-child {
-  border-color: transparent;
-  background: var(--accent-fill);
-  color: var(--on-accent);
-  font-weight: 700;
 }

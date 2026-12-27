@@ -2,7 +2,13 @@ import { EntryMenu } from "./EntryMenu";
 import { registerEditor } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   blank,
@@ -16,6 +22,7 @@ import {
   type Draft,
 } from "../infra/db/local";
 import { Summary } from "./Summary";
+import { config } from "./Model";
 import { dateName, weekday, nextWeek, WeekDates } from "./DayHeader";
 import { shiftDay } from "../domain/dates";
 import { useGrowingTextarea } from "./useGrowingTextarea";
@@ -259,15 +266,34 @@ export function MobileEditor({
   }
   const hasDraft = fromCalendar && !!saved;
   const plain = document.documentElement.dataset.style === "plain";
+  const copySummary = useRef<(() => void) | null>(null);
+  const setCopy = useCallback((fn: (() => void) | null) => {
+    copySummary.current = fn;
+  }, []);
+  const [summaryBusy, setSummaryBusy] = useState(false);
+  const summaryActions = useRef<{
+    generate: () => void;
+    cancel: () => void;
+  } | null>(null);
+  const setGenerate = useCallback(
+    (actions: { generate: () => void; cancel: () => void } | null) => {
+      summaryActions.current = actions;
+    },
+    [],
+  );
   const menu = base && (
     <EntryMenu>
+      <button disabled={!base.summary} onClick={() => copySummary.current?.()}>
+        <ActionIcon kind="copy" />
+        {t("复制", "Copy")}
+      </button>
       <button
         className="danger"
         disabled={busy || settling || hasDraft}
         onClick={() => void remove()}
       >
         <ActionIcon kind="trash" />
-        {t("删除日记", "Delete entry")}
+        {t("删除", "Delete")}
       </button>
     </EntryMenu>
   );
@@ -450,7 +476,30 @@ export function MobileEditor({
           {plain && <ActionIcon kind="back" />}
           {plain ? t("返回", "Back") : t(" ‹ 返回 ", " ‹ Back ")}
         </button>
-        {menu}
+        <div className="journalActions">
+          {config.model ? (
+            <button
+              className="plain topAction"
+              disabled={
+                hasDraft || settling || (!summaryBusy && !base.entries.length)
+              }
+              onClick={() =>
+                summaryActions.current?.[summaryBusy ? "cancel" : "generate"]()
+              }
+            >
+              {summaryBusy
+                ? t("取消生成", "Cancel generation")
+                : base.summary
+                  ? t("重新生成", "Regenerate")
+                  : t("生成总结", "Generate summary")}
+            </button>
+          ) : (
+            <Link className="plain topAction" to="/settings?panel=model">
+              {t("连接 AI 模型", "Connect AI model")}
+            </Link>
+          )}
+          {menu}
+        </div>
       </div>
       <div className="segments">
         {(["original", "summary"] as const).map((m, i) => (
@@ -458,7 +507,9 @@ export function MobileEditor({
             key={m}
             disabled={settling || busy}
             aria-pressed={mode === m}
-            onClick={() => {
+            onClick={async () => {
+              pending.current?.();
+              await queue.current;
               view(m);
             }}
           >
@@ -478,17 +529,54 @@ export function MobileEditor({
         </Link>
       )}
       {error && <p role="alert">{error}</p>}
-      {mode === "original" && (
-        <Link className="prose originalEdit" to={"/today?day=" + day}>
-          {bodyOf(base)}
-        </Link>
-      )}
+      {mode === "original" &&
+        (hasDraft ? (
+          <Link className="prose originalEdit" to={"/today?day=" + day}>
+            {bodyOf(base)}
+          </Link>
+        ) : (
+          <div className="dailyDraftBody originalBody">
+            <div className="dailyDraftStatus">
+              <span role="status">{info}</span>
+              <span className="dailyDraftCount">
+                {Array.from(text).length}
+                {t(" 字", " chars")}
+              </span>
+            </div>
+            <textarea
+              className="dailyDraftText"
+              aria-label={t("日记原文", "Diary entry")}
+              value={text}
+              readOnly={settling}
+              placeholder={t(
+                "写点什么都可以，一句话也算。",
+                "Write anything, even a single sentence.",
+              )}
+              onChange={(e) => change(e.target.value)}
+            />
+            {needsCommit && (
+              <button
+                className="primary actionFill"
+                disabled={settling || !text.trim()}
+                onClick={() => void saveDraft()}
+              >
+                <ActionIcon kind="save" />
+                {base
+                  ? t("保存修改", "Save changes")
+                  : t("保存日记", "Save entry")}
+              </button>
+            )}
+          </div>
+        ))}
       <div className="dailyDraftPanel" hidden={mode !== "summary"}>
         <Summary
           data={base}
           disabled={hasDraft || settling}
           commit={saveSummary}
           onSaving={lock}
+          registerCopy={setCopy}
+          registerGenerate={setGenerate}
+          onBusy={setSummaryBusy}
           sheet
         />
       </div>

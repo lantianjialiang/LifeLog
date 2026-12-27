@@ -259,10 +259,6 @@ a.mePreference:hover,
   font-weight: 700;
 }
 
-.meHome .copyright {
-  margin-top: 2px;
-}
-
 .meBack {
   display: inline-flex;
   align-items: center;
@@ -556,6 +552,7 @@ a.mePreference:hover,
 .licenseInfo {
   display: flex;
   justify-content: center;
+  align-items: baseline;
   flex-wrap: wrap;
   gap: 4px 10px;
   margin: 0;

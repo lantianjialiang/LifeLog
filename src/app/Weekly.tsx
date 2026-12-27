@@ -13,7 +13,7 @@ import {
   type Weekly as Note,
 } from "../infra/db/local";
 import { range, shiftDay, weekNumber } from "../domain/dates";
-import { usable } from "../features/review/reviews";
+import { usable, weekSource } from "../features/review/reviews";
 import { endpoint, request, weekPrompt, failure } from "../infra/ai/local";
 import { dateName, weekday } from "./DayHeader";
 import { config } from "./Model";
@@ -28,7 +28,7 @@ import {
 } from "./Figures";
 import { JournalPreview, Reading, Themes } from "./Reading";
 import { EntryMenu } from "./EntryMenu";
-import { CopyMarkdown, ReviewCard } from "./ReviewDraft";
+import { ChildSummaries, copyMarkdown, ReviewCard } from "./ReviewDraft";
 import { NotePrompt } from "./NotePrompt";
 import { t } from "./language";
 
@@ -109,7 +109,12 @@ function Week({
     queue.current = queue.current
       .then(async () => {
         if (text === (base.current?.text ?? "")) return true;
-        const next = { start, text, updated: new Date().toISOString() };
+        const next = {
+          start,
+          text,
+          updated: new Date().toISOString(),
+          source: weekSource(pages),
+        };
         await db.transaction("rw", db.weeks, async () => {
           const current = await db.weeks.get(start);
           if (JSON.stringify(current) !== JSON.stringify(base.current))
@@ -224,7 +229,12 @@ function Week({
           entries: sources.map((p) => p.day + "\n" + p.summary),
         },
       );
-      const next = { start, text, updated: new Date().toISOString() };
+      const next = {
+        start,
+        text,
+        updated: new Date().toISOString(),
+        source: weekSource(pages),
+      };
       await db.transaction("rw", db.weeks, async () => {
         const current = await db.weeks.get(start);
         c.signal.throwIfAborted();
@@ -251,6 +261,27 @@ function Week({
       lock(false);
     }
   }
+  const ai = config.model ? (
+    <button
+      className="plain topAction"
+      disabled={deleting}
+      onClick={() => (busy ? ctrl.current?.abort() : void generate())}
+    >
+      {busy
+        ? t("取消起稿", "Cancel drafting")
+        : mode
+          ? value.trim()
+            ? t("重新生成", "Regenerate")
+            : t("AI 起稿", "Draft with AI")
+          : note?.text
+            ? t("重新生成周记", "Regenerate weekly journal")
+            : t("用 AI 起稿", "Draft with AI")}
+    </button>
+  ) : mode ? (
+    <Link className="plain topAction" to="/settings?panel=model">
+      {t("连接 AI 模型", "Connect AI model")}
+    </Link>
+  ) : null;
   async function removeNote() {
     if (busy || deletingRef.current || (!base.current && !draft.current.trim()))
       return;
@@ -289,33 +320,13 @@ function Week({
       setDeleting(false);
     }
   }
-  const ai = config.model ? (
-    <button
-      className="soft"
-      disabled={deleting}
-      onClick={() => (busy ? ctrl.current?.abort() : void generate())}
-    >
-      <ActionIcon kind={busy ? "cancel" : "ai"} />
-      {busy
-        ? t("取消起稿", "Cancel drafting")
-        : value.trim()
-          ? t("重新生成", "Regenerate")
-          : t("AI 起稿", "Draft with AI")}
-    </button>
-  ) : (
-    <Link className="btn soft" to="/settings?panel=model">
-      <ActionIcon kind="connect" />
-      {t("连接 AI 模型", "Connect AI model")}
-    </Link>
-  );
-
   if (mode)
     return (
       <div className="journal sheet fullEditor journalEditor reviewDraft">
         <div className="between">
           <button
             className="plain"
-            disabled={deleting}
+            disabled={busy || deleting}
             onClick={async () => {
               ctrl.current?.abort();
               if (await flush()) {
@@ -346,7 +357,15 @@ function Week({
               <ActionIcon kind="book" />
               {t("本周日记", "This week")}
             </button>
+            {ai}
             <EntryMenu>
+              <button
+                disabled={!value.trim()}
+                onClick={() => void copyMarkdown(value, setStatus)}
+              >
+                <ActionIcon kind="copy" />
+                {t("复制", "Copy")}
+              </button>
               <button
                 className="danger"
                 disabled={busy || deleting || (!value.trim() && !note)}
@@ -362,6 +381,10 @@ function Week({
           <h2 className="dateTitle">{title}</h2>
           <p role="status">
             {dates} · {status || t("自动保存", "Autosaves")}
+            <span className="reviewDraftCount">
+              {Array.from(value).length}
+              {t(" 字", " chars")}
+            </span>
           </p>
           {listing && (
             <div
@@ -477,10 +500,6 @@ function Week({
               />
             )}
           </div>
-        </div>
-        <div className="reviewDraftActions">
-          {ai}
-          <CopyMarkdown text={value} onStatus={setStatus} />
         </div>
       </div>
     );
@@ -600,6 +619,31 @@ function Week({
           ›
         </button>
       </div>
+      <div className="periodActions">
+        {ai}
+        {batch.current ? (
+          <button
+            className="plain topAction"
+            onClick={() => batch.current?.abort()}
+          >
+            {t("取消整理", "Cancel organizing")}
+          </button>
+        ) : (
+          toTidy.length > 0 &&
+          config.model && (
+            <button
+              className="plain topAction"
+              onClick={() => void organizeWeek()}
+            >
+              {t(
+                `全部整理（${toTidy.length} 天）`,
+                `Organize all (${toTidy.length} days)`,
+              )}
+            </button>
+          )
+        )}
+      </div>
+      {batchStatus && <p role="status">{batchStatus}</p>}
       <Figures key={start} items={figures} />
       <Rhythm
         caption={t(
@@ -608,33 +652,6 @@ function Week({
         )}
         cells={cells}
       />
-      {batch.current ? (
-        <button
-          className="primary weekOrganize"
-          onClick={() => batch.current?.abort()}
-        >
-          {t("取消整理", "Cancel organizing")}
-        </button>
-      ) : (
-        toTidy.length > 0 &&
-        (config.model ? (
-          <button
-            className="primary weekOrganize"
-            onClick={() => void organizeWeek()}
-          >
-            <ActionIcon kind="ai" />
-            {t(
-              `全部整理（${toTidy.length} 天）`,
-              `Organize all (${toTidy.length} days)`,
-            )}
-          </button>
-        ) : (
-          <Link className="btn primary weekOrganize" to="/settings?panel=model">
-            {t("连接 AI 模型", "Connect AI model")}
-          </Link>
-        ))
-      )}
-      {batchStatus && <p role="status">{batchStatus}</p>}
       {note?.text ? (
         <ReviewCard
           title={t("周记", "Weekly journal")}
@@ -659,21 +676,20 @@ function Week({
           onWrite={() => go(start, "write")}
           ready={ready}
           empty={t("本周还没写。", "No journal for this week yet.")}
-        >
-          {config.model ? (
-            <button
-              className="soft"
-              onClick={() => {
-                go(start, "write");
-                void generate();
-              }}
-            >
-              <ActionIcon kind="ai" />
-              {t("用 AI 起稿", "Draft with AI")}
-            </button>
-          ) : null}
-        </NotePrompt>
+        />
       )}
+      <ChildSummaries
+        title={t("每日整理稿", "Daily AI drafts")}
+        rows={pages.map((p) => ({
+          key: p.day,
+          label: dateName(p.day) + " " + weekday(p.day),
+          text: p.summary,
+          hint: p.stale
+            ? t("整理稿可更新", "Draft can be updated")
+            : t("尚未生成", "Not generated"),
+          to: "/today?day=" + p.day + "&summary=1",
+        }))}
+      />
       <Themes days={pages} limit={6} />
       <Next
         collapsed

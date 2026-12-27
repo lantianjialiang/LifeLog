@@ -7,12 +7,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   const calls: string[] = [];
   await page.route("https://api.example.com/**", async (route) => {
     calls.push(route.request().postDataJSON().messages[1].content);
-    const content = [
-      "## 今日纪事\n整理正文\n## 标签\n散步、散步",
-      "## 本月一句话\n月度记录",
-      "## 时间线\n- 12月 开始散步\n## 我的变化\n年度记录",
-      "## 人生阶段\n2026年 新阶段\n## 一直在意的事\n健康",
-    ][calls.length - 1];
+    const content = "## 今日纪事\n整理正文\n## 标签\n散步、散步";
     await route.fulfill({
       headers: { "access-control-allow-origin": "*" },
       json: { choices: [{ message: { content } }] },
@@ -38,29 +33,36 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await expect(page.getByLabel("日记原文")).toHaveValue("私密原文");
   await page.goto("/#/review");
   await page.getByText("全部", { exact: true }).click();
-  page.once("dialog", (d) => {
-    expect(d.message()).toContain("需先补生成");
-    void d.accept();
-  });
-  await page.getByText("生成全部总结").click();
-  await expect(page.locator(".reviewExcerpt")).toBeVisible();
-  expect(calls[1]).toContain("整理正文");
-  expect(calls[1]).not.toContain("私密原文");
-  expect(calls[2]).not.toContain("整理正文");
-  expect(calls[2]).toContain("月度记录");
-  expect(calls[2]).not.toContain("私密原文");
-  expect(calls[3]).toContain("年度记录");
-  expect(calls[3]).not.toContain("月度记录");
-  expect(calls[3]).not.toContain("整理正文");
-  expect(calls[3]).not.toContain("私密原文");
-  expect(calls.slice(1).map((call) => Object.keys(JSON.parse(call)))).toEqual([
-    ["日期", "每日 AI 整理稿"],
-    ["日期", "月总结"],
-    ["日期", "年总结"],
-  ]);
+  await expect(page.getByText("生成全部总结")).toBeVisible();
+  for (const [tab, writeLabel, field, body] of [
+    ["月", "写月记", "月记正文", "## 本月一句话\n月度记录"],
+    [
+      "年",
+      "写年记",
+      "年记正文",
+      "## 时间线\n- 12月 开始散步\n## 我的变化\n年度记录",
+    ],
+    [
+      "全部",
+      "写全部总结",
+      "全部总结正文",
+      "## 人生阶段\n2026年 新阶段\n## 一直在意的事\n健康",
+    ],
+  ] as const) {
+    await page.getByText(tab, { exact: true }).click();
+    await page.getByRole("button", { name: writeLabel, exact: true }).click();
+    await page.getByRole("textbox", { name: field }).fill(body);
+    await page.getByRole("button", { name: "‹ 回顾" }).click();
+  }
+  await page.getByText("全部", { exact: true }).click();
+  await expect(page.locator(".reviewExcerpt")).toContainText("新阶段");
+  expect(calls).toHaveLength(1);
   await page.reload();
   await page.getByText("全部", { exact: true }).click();
-  await page.getByRole("button", { name: /新阶段/ }).click();
+  await page
+    .locator(".rhythm")
+    .getByRole("button", { name: "2026", exact: true })
+    .click();
   await expect(page.getByRole("heading", { name: "时间线" })).toBeVisible();
   await page.getByRole("button", { name: /12月 开始散步/ }).click();
   await expect(page.getByText("月度记录")).toBeVisible();
@@ -72,7 +74,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await expect(page.getByText("原文已修改")).toBeVisible();
   await page.getByLabel("更多").click();
   page.once("dialog", (d) => void d.accept());
-  await page.getByText("删除日记").click();
+  await page.getByText("删除", { exact: true }).click();
   await expect(page.getByText(/已移至最近删除/)).toBeVisible();
   await page.goto("/#/settings?panel=trash");
   await page.getByText("恢复", { exact: true }).click();
@@ -82,12 +84,20 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await page.getByLabel("回顾月份").fill("2026-12");
   for (const tab of ["月", "年", "全部"]) {
     await page.getByText(tab, { exact: true }).click();
-    await expect(page.locator(".reviewCard small")).toContainText("可更新");
+    await expect(
+      page.getByRole("button", { name: /重新生成|更新.*总结|生成.*总结/ }),
+    ).toBeVisible();
   }
   await page.getByRole("button", { name: "编辑全部总结" }).click();
-  await page.getByRole("button", { name: /可更新/ }).click();
-  await expect(page.getByText(/没有可用的每日 AI 整理稿/)).toBeVisible();
-  expect(calls).toHaveLength(4);
+  await expect(page.locator(".reviewDraftCount")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /重新生成|更新.*总结|生成.*总结/ }),
+  ).toBeVisible();
+  await page.getByLabel("更多", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "复制", exact: true }),
+  ).toBeVisible();
+  expect(calls).toHaveLength(1);
 });
 
 test("calendar opens the selected summary and returns to the same date", async ({
@@ -198,4 +208,95 @@ test("full-width mobile reviews show rhythm, figures and drill-down", async ({
   await expect(page.getByLabel("日记原文")).toHaveValue("闰日记录");
   await page.goto("/#/settings?panel=model");
   await expect(page.getByLabel("模型名称")).toHaveCSS("width", "322px");
+});
+
+test("review chains daily drafts, weekly, monthly, annual and all-time summaries", async ({
+  page,
+}) => {
+  const payloads: Record<string, unknown>[] = [];
+  await page.route("https://api.example.com/**", async (route) => {
+    const input = JSON.parse(
+      route.request().postDataJSON().messages[1].content,
+    ) as Record<string, unknown>;
+    payloads.push(input);
+    const source =
+      "每日 AI 整理稿" in input
+        ? "每日 AI 整理稿"
+        : "周记" in input
+          ? "周记"
+          : "月总结" in input
+            ? "月总结"
+            : "年总结" in input
+              ? "年总结"
+              : "日记原文";
+    const content =
+      source === "日记原文"
+        ? "每日整理 " + input.日期
+        : source === "每日 AI 整理稿"
+          ? "周记起稿"
+          : source === "周记"
+            ? "月记起稿"
+            : source === "月总结"
+              ? "年记起稿"
+              : "全部总结起稿";
+    await route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: { choices: [{ message: { content } }] },
+    });
+  });
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "lifelog-ai-settings",
+      JSON.stringify({
+        base: "https://api.example.com/v1",
+        remote: true,
+        model: "test",
+      }),
+    ),
+  );
+  for (const day of ["2026-12-21", "2026-12-22", "2026-12-23"]) {
+    await page.goto("/#/today?day=" + day);
+    await page.getByLabel("日记原文").fill("原文 " + day);
+    await page.getByLabel("日记原文").blur();
+    await page.getByRole("button", { name: "AI 总结", exact: true }).click();
+    await generateDailySummary(page);
+  }
+  await page.goto("/#/review?tab=week&week=2026-12-21");
+  await expect(page.locator(".childSummaries")).toContainText("每日整理稿");
+  await expect(page.locator(".childSummaries")).toContainText(
+    "每日整理 2026-12-22",
+  );
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "用 AI 起稿", exact: true }).click();
+  await expect(page.locator(".reviewExcerpt")).toHaveText("周记起稿");
+
+  await page.goto("/#/review?tab=month&month=2026-12");
+  await expect(page.locator(".childSummaries")).toContainText("周记");
+  await expect(page.locator(".childSummaries")).toContainText("周记起稿");
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "生成本月总结", exact: true }).click();
+  await expect(page.locator(".reviewExcerpt")).toHaveText("月记起稿");
+  const monthly = payloads.find((p) => "周记" in p)!;
+  expect(JSON.stringify(monthly["周记"])).toContain("周记起稿");
+  expect(JSON.stringify(monthly["周记"])).not.toContain("原文 2026-12-22");
+
+  await page.goto("/#/review?tab=year&month=2026-12");
+  await expect(page.locator(".childSummaries")).toContainText("月记");
+  await expect(page.locator(".childSummaries")).toContainText("月记起稿");
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "生成年总结", exact: true }).click();
+  await expect(page.locator(".reviewExcerpt")).toHaveText("年记起稿");
+  expect(
+    JSON.stringify(payloads.find((p) => "月总结" in p)!["月总结"]),
+  ).toContain("月记起稿");
+
+  await page.goto("/#/review?tab=all&month=2026-12");
+  await expect(page.locator(".childSummaries")).toContainText("年总结");
+  await expect(page.locator(".childSummaries")).toContainText("年记起稿");
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "生成全部总结", exact: true }).click();
+  await expect(page.locator(".reviewExcerpt")).toHaveText("全部总结起稿");
+  expect(
+    JSON.stringify(payloads.find((p) => "年总结" in p)!["年总结"]),
+  ).toContain("年记起稿");
 });

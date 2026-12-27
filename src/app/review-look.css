@@ -70,32 +70,23 @@
     linear-gradient(135deg, #c5adff, #8164dd);
 }
 @media (max-width: 880px) {
-  [data-style="colorful"]
-    main:is(.calendar, .review):not(:has(.journalEditor)) {
+  main:is(.calendar, .review):not(:has(.journalEditor)) {
     background: var(--bg);
   }
-  [data-style="colorful"] main.review .recap {
+  main.review .recap {
     background: transparent;
   }
-  [data-style="colorful"] .periodContent {
+  .periodContent {
     gap: 10px;
   }
-  [data-style="colorful"]
-    main
-    :is(
-      .summaryBlock,
-      .calDetail > section,
-      .calendarPanel,
-      .searchResults,
-      .next,
-      .themes
-    ) {
+  main :is(.summaryBlock, .next, .themes),
+  main.calendar :is(.calendarPanel, .searchResults, .calDetail > section) {
     background: var(--surface);
     border: none;
     border-radius: 16px;
     padding: 14px;
   }
-  [data-style="colorful"] main.calendar input.search {
+  main.calendar input.search {
     border: none;
     background: var(--surface);
     border-radius: 24px;
@@ -126,6 +117,49 @@
   }
 }
 
+.childSummaries {
+  display: grid;
+  gap: 0;
+}
+.childSummaries h2 {
+  margin: 0 0 4px;
+}
+.childSummaries .childRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: stretch;
+  gap: 10px;
+  text-align: left;
+}
+.childSummaries .childLabel {
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.childSummaries .childExcerpt {
+  color: var(--text-2);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+.periodActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 44px;
+}
+.periodActions:empty {
+  display: none;
+}
+.periodActions [role="status"] {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
 .noteCard header,
 .noteTools {
   display: flex;

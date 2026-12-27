@@ -1,13 +1,9 @@
-import { ConnectModel } from "./Summary";
-import { ActionIcon } from "./ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, bodyOf, type Review } from "../infra/db/local";
 import { range, shiftDay, weekNumber } from "../domain/dates";
 import { dateName } from "./DayHeader";
-import { config } from "./Model";
-import { endpoint, failure } from "../infra/ai/local";
 import {
   build,
   period,
@@ -15,8 +11,11 @@ import {
   source,
   generate,
   usable,
+  weekSource,
 } from "../features/review/reviews";
-import { ReviewCard } from "./ReviewDraft";
+import { config } from "./Model";
+import { endpoint, failure } from "../infra/ai/local";
+import { ChildSummaries, ReviewCard } from "./ReviewDraft";
 import { PeriodText } from "./PeriodText";
 import { Themes, sections, linesOf } from "./Reading";
 import { Rhythm, levelOf, type Cell } from "./Rhythm";
@@ -143,6 +142,7 @@ function Periods({
   const data = useLiveQuery(async () => ({
     pages: (await db.pages.toArray()).filter((p) => p.entries.length),
     cache: new Map((await db.reviews.toArray()).map((r) => [r.id, r])),
+    weeks: await db.weeks.toArray(),
   }));
   const [info, msg] = useState("");
   const controller = useRef<AbortController | null>(null);
@@ -153,9 +153,9 @@ function Periods({
     msg("");
   }, [id]);
   if (!data) return <p>{t(" 正在读取回顾… ", " Loading review… ")}</p>;
-  const { pages, cache } = data;
+  const { pages, cache, weeks } = data;
   const days = pages.filter((p) => id === "all" || p.day.startsWith(id));
-  const node = build(id, days, cache),
+  const node = build(id, pages, cache, weeks),
     saved = node.saved;
   const past = pages
     .filter((p) => p.day < today && p.day.slice(5) === today.slice(5))
@@ -170,11 +170,17 @@ function Periods({
       switchTab(tab, d.toISOString().slice(0, 7));
   }
   const tasks = plan(node);
-  const pendingDays = tasks
-    .filter((t) => t.id.length === 7)
-    .flatMap((t) => t.days);
-  const skipped = pendingDays.filter((p) => !usable(p));
-  const blocked = tasks.find((t) => t.id.length === 7 && !t.days.some(usable));
+  const monthTasks = tasks.filter((t) => t.id.length === 7);
+  const skipped = monthTasks
+    .flatMap((t) => t.children.flatMap((c) => c.days))
+    .filter((p) => !usable(p));
+  const blocked = tasks.find(
+    (t) => t.id.length === 7 && !t.children.some((c) => c.week?.text.trim()),
+  );
+  const weekInputs = monthTasks.flatMap((t) =>
+    t.children.filter((c) => c.week?.text.trim()),
+  );
+  const staleWeeks = weekInputs.filter((c) => c.stale);
   async function run(prepare?: () => Promise<Review | undefined | false>) {
     if (prepare) {
       const latest = await prepare();
@@ -184,15 +190,14 @@ function Periods({
     if (blocked) {
       msg(
         t(
-          periodText(blocked.id) + "没有可用的每日 AI 整理稿，请先生成或更新。",
-          "No usable daily AI drafts for " +
+          periodText(blocked.id) + "没有可用的周记，请先生成或更新。",
+          "No usable weekly journal for " +
             periodText(blocked.id) +
-            " yet. Create or update them first.",
+            " yet. Create or update it first.",
         ),
       );
       return;
     }
-
     const missing = tasks.slice(0, -1).filter((x) => !x.saved);
     const note =
       (missing.length
@@ -219,22 +224,19 @@ function Periods({
               " requests in total.\n",
           )
         : "") +
-      (pendingDays.length
+      (weekInputs.length
         ? t(
-            "月总结只发送 " +
-              (pendingDays.length - skipped.length) +
-              " 天的每日 AI 整理稿和日期。",
-            "The monthly summary only sends " +
-              (pendingDays.length - skipped.length) +
-              " days of daily AI drafts and dates. ",
+            "月总结只发送 " + weekInputs.length + " 周的周记。",
+            "Monthly summaries only send " +
+              weekInputs.length +
+              " weekly journal(s). ",
           )
         : "") +
-      (skipped.length
+      (staleWeeks.length
         ? t(
-            "将跳过 " + skipped.length + " 天缺失或过期的整理稿。",
-            "Skipping " +
-              skipped.length +
-              " days with missing or outdated drafts. ",
+            "其中 " + staleWeeks.length + " 周在日记更新后尚未重新生成。",
+            staleWeeks.length +
+              " week(s) have not been regenerated since their entries changed. ",
           )
         : "") +
       (tab > 0
@@ -312,9 +314,6 @@ function Periods({
       lock(false);
     }
   }
-  const parts = sections(saved?.text ?? "");
-  const part = (name: string) =>
-    parts.find((p) => p.title.startsWith(name))?.body ?? "";
   const title = [
     t("本月总结", "monthly summary"),
     t("年总结", "annual summary"),
@@ -325,14 +324,16 @@ function Periods({
     connect = true,
   ) =>
     busy ? (
-      <button onClick={() => controller.current?.abort()}>
-        <ActionIcon kind="cancel" />
-        {t(" 取消生成 ", " Cancel generation ")}
+      <button
+        className="plain topAction"
+        onClick={() => controller.current?.abort()}
+      >
+        {t("取消生成", "Cancel generation")}
       </button>
     ) : !n ? (
       saved ? (
         <button
-          className="soft"
+          className="plain topAction"
           onClick={() => {
             if (
               confirm(
@@ -351,29 +352,25 @@ function Periods({
                 );
           }}
         >
-          <ActionIcon kind="trash" />
-          {t(" 清除旧总结 ", " Clear old summary ")}
+          {t("清除旧总结", "Clear old summary")}
         </button>
-      ) : (
-        <p>{t(" 暂无记录 ", " No entries ")}</p>
-      )
+      ) : null
     ) : !config.model ? (
       connect ? (
-        <div className="summaryChoices">
-          <ConnectModel />
-        </div>
+        <Link className="plain topAction" to="/settings?panel=model">
+          {t("连接 AI 模型", "Connect AI model")}
+        </Link>
       ) : null
     ) : (
       <button
+        className="plain topAction"
         aria-label={
           saved && node.stale
             ? title + t("可更新", "can be updated")
             : undefined
         }
-        className={tab ? "primary actionFill" : "soft actionFill"}
         onClick={() => void run(prepare)}
       >
-        <ActionIcon kind="ai" />
         {!saved
           ? t("生成", "Generate ") + title
           : node.stale
@@ -381,7 +378,9 @@ function Periods({
             : t("重新生成", "Regenerate")}
       </button>
     );
-
+  const parts = sections(saved?.text ?? "");
+  const part = (name: string) =>
+    parts.find((p) => p.title.startsWith(name))?.body ?? "";
   const timeline = linesOf(part(tab ? "时间线" : "重要的事"));
   const journalTitle = [
     t("月记", "Monthly journal"),
@@ -668,10 +667,79 @@ function Periods({
       onWrite={() => openEditor(true)}
       ready={n > 0 ? ready : undefined}
       empty={emptyText}
-    >
-      {n > 0 ? renderAction(undefined, false) : null}
-    </NotePrompt>
+    />
   );
+  const periodActions = (
+    <div className="periodActions">
+      {renderAction(undefined, false)}
+      {info && <p role="status">{info}</p>}
+    </div>
+  );
+  const weekGroups = new Map<string, typeof days>();
+  for (const p of days) {
+    const start = range(p.day, "week").from;
+    if (!weekGroups.has(start)) weekGroups.set(start, []);
+    weekGroups.get(start)!.push(p);
+  }
+  const weekMap = new Map(weeks.map((w) => [w.start, w]));
+  const childSummaries =
+    tab === 0 ? (
+      <ChildSummaries
+        title={t("周记", "Weekly journals")}
+        rows={[...weekGroups].map(([start, list]) => {
+          const week = weekMap.get(start);
+          return {
+            key: start,
+            label: t(`第${weekNumber(start)}周`, `Week ${weekNumber(start)}`),
+            text: week?.text,
+            hint: week
+              ? week.source !== weekSource(list)
+                ? t("周记可更新", "Journal can be updated")
+                : t("尚未生成", "Not generated")
+              : t("尚未生成", "Not generated"),
+            to: "/review?tab=week&week=" + start,
+          };
+        })}
+      />
+    ) : tab === 1 ? (
+      <ChildSummaries
+        title={t("月记", "Monthly journals")}
+        rows={months
+          .filter((key) => days.some((p) => p.day.startsWith(key)))
+          .map((key) => {
+            const review = cache.get(key);
+            return {
+              key,
+              label: periodText(key),
+              text: review?.text,
+              hint: review
+                ? node.children.find((c) => c.id === key)?.stale
+                  ? t("月记可更新", "Journal can be updated")
+                  : t("尚未生成", "Not generated")
+                : t("尚未生成", "Not generated"),
+              to: "/review?tab=month&month=" + key,
+            };
+          })}
+      />
+    ) : (
+      <ChildSummaries
+        title={t("年总结", "Annual summaries")}
+        rows={yearSpan.map((key) => {
+          const review = cache.get(key);
+          return {
+            key,
+            label: periodText(key),
+            text: review?.text,
+            hint: review
+              ? node.children.find((c) => c.id === key)?.stale
+                ? t("年总结可更新", "Summary can be updated")
+                : t("尚未生成", "Not generated")
+              : t("尚未生成", "Not generated"),
+            onClick: () => switchTab(1, key + "-01"),
+          };
+        })}
+      />
+    );
   const rhythm = (
     <Rhythm
       cells={cells}
@@ -742,9 +810,11 @@ function Periods({
           </button>
         </div>
       )}
+      {periodActions}
       {n > 0 && <Figures key={id} items={figures} />}
       {(tab === 0 || n > 0) && rhythm}
       {summary}
+      {childSummaries}
       {tab === 2 && !n && (
         <Link className="lineRow" to="/today">
           {t(" 写今天的日记 ", " Write today's entry ")}
@@ -765,7 +835,6 @@ function Periods({
           to: "/today?day=" + p.day + "&summary=1",
         }))}
       />
-      {info && <p role="status">{info}</p>}
       {tab !== 2 && saved && timeline.length > 0 ? (
         <>
           {tab === 1 && <h2>{t("时间线", "Timeline")}</h2>}
@@ -804,23 +873,6 @@ function Periods({
           })}
         </>
       ) : null}
-      {tab === 2 && n > 0 && (
-        <>
-          <h2>{t("人生阶段", "Life stages")}</h2>
-          {children.map((c) => (
-            <button
-              className="lineRow"
-              key={c.id}
-              disabled={busy}
-              onClick={() => switchTab(1, c.days.at(-1)!.day.slice(0, 7))}
-            >
-              {linesOf(part("人生阶段")).find((line) => line.includes(c.id)) ??
-                t(c.id + "年", c.id)}
-              <span>›</span>
-            </button>
-          ))}
-        </>
-      )}
       <Themes days={days} />
       {!tab && past.length > 0 && (
         <>
