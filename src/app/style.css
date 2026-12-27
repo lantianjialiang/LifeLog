@@ -640,10 +640,18 @@ summary {
   a.mobile {
     display: flex;
   }
+  html,
+  body {
+    overflow: hidden;
+  }
   .layout {
+    position: fixed;
+    top: var(--app-top, 0px);
+    left: 0;
+    right: 0;
     display: flex;
     flex-direction: column;
-    height: 100dvh;
+    height: var(--available-height, 100dvh);
     padding-top: env(safe-area-inset-top);
     background: var(--bg);
   }

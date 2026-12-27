@@ -161,11 +161,13 @@ test.describe("mobile tab activation", () => {
       await open.tap();
       await page.locator(".summaryCard .reading").tap();
       await summary.fill(content);
-      const original = page.getByRole("button", { name: "原文", exact: true });
-      await original.tap();
-      await expect(original).toHaveAttribute("aria-pressed", "true");
-      await page.getByRole("button", { name: "整理稿", exact: true }).tap();
-      await expect(page.locator(".reading")).toHaveText(content);
+      await summary.blur();
+      await expect(
+        page.locator(".dailyDraftHeading [role='status']"),
+      ).toHaveText("AI 总结已保存");
+      await expect(
+        page.getByRole("button", { name: "原文", exact: true }),
+      ).toHaveCount(0);
       await page.reload();
       await expect(diary).toHaveValue("原文");
     }
@@ -174,7 +176,7 @@ test.describe("mobile tab activation", () => {
     await open.tap();
     await expect(page.getByText("原文已修改")).toBeVisible();
     await expect(page.locator(".reading")).toHaveText("修改后的总结");
-    await page.getByText("原文", { exact: true }).tap();
+    await page.getByRole("button", { name: /返回/ }).tap();
     await expect(page.getByRole("textbox", { name: "日记原文" })).toHaveValue(
       "新原文",
     );

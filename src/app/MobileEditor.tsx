@@ -21,7 +21,7 @@ import {
   type Page,
   type Draft,
 } from "../infra/db/local";
-import { Summary } from "./Summary";
+import { Summary, type DraftStatus } from "./Summary";
 import { config } from "./Model";
 import { dateName, weekday, nextWeek, WeekDates } from "./DayHeader";
 import { shiftDay } from "../domain/dates";
@@ -86,9 +86,18 @@ export function MobileEditor({
           ? entrySaved()
           : t("停笔后自动保存日记", "Diary entry saves automatically"),
   );
-  const [mode, view] = useState<"write" | "original" | "summary">(
+  const [mode, view] = useState<"write" | "summary">(
     fromCalendar ? "summary" : "write",
   );
+  const [draftStatus, setDraftStatus] = useState<DraftStatus>({
+    info: "",
+    chars: Array.from(base?.summary ?? "").length,
+    stale: base?.stale ?? false,
+    error: "",
+  });
+  const updateDraftStatus = useCallback((status: DraftStatus) => {
+    setDraftStatus(status);
+  }, []);
   const [error, showError] = useState("");
   const [busy, lock] = useState(false);
   const [settling, setSettling] = useState(false);
@@ -501,25 +510,28 @@ export function MobileEditor({
           {menu}
         </div>
       </div>
-      <div className="segments">
-        {(["original", "summary"] as const).map((m, i) => (
-          <button
-            key={m}
-            disabled={settling || busy}
-            aria-pressed={mode === m}
-            onClick={async () => {
-              pending.current?.();
-              await queue.current;
-              view(m);
-            }}
-          >
-            {i ? t("整理稿", "AI draft") : t("原文", "Original")}
-          </button>
-        ))}
+      <div className="dailyDraftHeading">
+        <h2 className="dateTitle">
+          {dateName(day)} {weekday(day)}
+        </h2>
+        <div className="dailyDraftStatus">
+          <span role="status">
+            {draftStatus.info && draftStatus.info !== t("自动保存", "Autosaved")
+              ? draftStatus.info
+              : info}
+          </span>
+          <span className="dailyDraftCount">
+            {draftStatus.chars}
+            {t(" 字", " chars")}
+          </span>
+          {draftStatus.stale && (
+            <span className="staleHint">
+              {t("原文已修改", "Original updated")}
+            </span>
+          )}
+          {draftStatus.error && <span role="alert">{draftStatus.error}</span>}
+        </div>
       </div>
-      <h2 className="dateTitle">
-        {dateName(day)} {weekday(day)}
-      </h2>
       {hasDraft && (
         <Link className="btn soft" to={"/today?day=" + day}>
           {t(
@@ -529,46 +541,7 @@ export function MobileEditor({
         </Link>
       )}
       {error && <p role="alert">{error}</p>}
-      {mode === "original" &&
-        (hasDraft ? (
-          <Link className="prose originalEdit" to={"/today?day=" + day}>
-            {bodyOf(base)}
-          </Link>
-        ) : (
-          <div className="dailyDraftBody originalBody">
-            <div className="dailyDraftStatus">
-              <span role="status">{info}</span>
-              <span className="dailyDraftCount">
-                {Array.from(text).length}
-                {t(" 字", " chars")}
-              </span>
-            </div>
-            <textarea
-              className="dailyDraftText"
-              aria-label={t("日记原文", "Diary entry")}
-              value={text}
-              readOnly={settling}
-              placeholder={t(
-                "写点什么都可以，一句话也算。",
-                "Write anything, even a single sentence.",
-              )}
-              onChange={(e) => change(e.target.value)}
-            />
-            {needsCommit && (
-              <button
-                className="primary actionFill"
-                disabled={settling || !text.trim()}
-                onClick={() => void saveDraft()}
-              >
-                <ActionIcon kind="save" />
-                {base
-                  ? t("保存修改", "Save changes")
-                  : t("保存日记", "Save entry")}
-              </button>
-            )}
-          </div>
-        ))}
-      <div className="dailyDraftPanel" hidden={mode !== "summary"}>
+      <div className="dailyDraftPanel">
         <Summary
           data={base}
           disabled={hasDraft || settling}
@@ -577,6 +550,7 @@ export function MobileEditor({
           registerCopy={setCopy}
           registerGenerate={setGenerate}
           onBusy={setSummaryBusy}
+          onStatus={updateDraftStatus}
           sheet
         />
       </div>

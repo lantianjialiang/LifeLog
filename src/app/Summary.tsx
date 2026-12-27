@@ -43,6 +43,13 @@ export function ConnectModel({ plain = false }: { plain?: boolean }) {
   );
 }
 
+export type DraftStatus = {
+  info: string;
+  chars: number;
+  stale: boolean;
+  error: string;
+};
+
 export function Summary({
   data,
   disabled,
@@ -51,6 +58,7 @@ export function Summary({
   registerCopy,
   registerGenerate,
   onBusy,
+  onStatus,
   sheet = false,
 }: {
   data: Content;
@@ -62,6 +70,7 @@ export function Summary({
     actions: { generate: () => void; cancel: () => void } | null,
   ) => void;
   onBusy?: (busy: boolean) => void;
+  onStatus?: (status: DraftStatus) => void;
   sheet?: boolean;
 }) {
   const status = useConnection();
@@ -314,6 +323,16 @@ export function Summary({
     );
 
   const draftChars = Array.from(editor ?? data.summary).length;
+  useEffect(() => {
+    if (sheet)
+      onStatus?.({
+        info: info || t("自动保存", "Autosaved"),
+        chars: draftChars,
+        stale: data.stale,
+        error,
+      });
+  }, [sheet, onStatus, info, draftChars, data.stale, error]);
+
   const actions = (
     <>
       {saving ? null : busy ? (
@@ -349,21 +368,7 @@ export function Summary({
   );
   return (
     <section className={"summaryCard" + (sheet ? " dailyDraft" : "")}>
-      {sheet ? (
-        <div className="dailyDraftStatus">
-          <span role="status">{info || t("自动保存", "Autosaved")}</span>
-          <span className="dailyDraftCount">
-            {draftChars}
-            {t(" 字", " chars")}
-          </span>
-          {data.stale && (
-            <span className="staleHint">
-              {t("原文已修改", "Original updated")}
-            </span>
-          )}
-          {error && <span role="alert">{error}</span>}
-        </div>
-      ) : (
+      {!sheet && (
         <>
           <AIHead
             description={

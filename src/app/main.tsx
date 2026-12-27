@@ -71,16 +71,46 @@ function App() {
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const resize = () =>
-      document.documentElement.style.setProperty(
-        "--available-height",
-        viewport.height + "px",
-      );
-    resize();
-    viewport.addEventListener("resize", resize);
+    let frame = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      const apply = () => {
+        // On iOS the keyboard pans the visual viewport (offsetTop) while shrinking
+        // its height; adding them gives the area above the keyboard, and positioning
+        // the app at offsetTop keeps it flush with both the top and the keyboard.
+        const height = viewport.height + viewport.offsetTop;
+        document.documentElement.style.setProperty(
+          "--available-height",
+          height + "px",
+        );
+        document.documentElement.style.setProperty(
+          "--app-top",
+          viewport.offsetTop + "px",
+        );
+        document.documentElement.dataset.keyboard =
+          window.innerHeight - height > 120 ||
+          height < window.screen.height - 240
+            ? "open"
+            : "closed";
+      };
+      frame = requestAnimationFrame(apply);
+      timer = setTimeout(apply, 300);
+    };
+    measure();
+    viewport.addEventListener("resize", measure);
+    viewport.addEventListener("scroll", measure);
+    window.addEventListener("resize", measure);
     return () => {
-      viewport.removeEventListener("resize", resize);
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      viewport.removeEventListener("resize", measure);
+      viewport.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
       document.documentElement.style.removeProperty("--available-height");
+      document.documentElement.style.removeProperty("--app-top");
+      delete document.documentElement.dataset.keyboard;
     };
   }, []);
   const updates = useUpdates();

@@ -127,7 +127,7 @@ main:is(.today, .review) .summaryChoices .summaryOption:has(> .actionIcon) {
   align-self: stretch;
   min-height: 0;
   margin: 0;
-  gap: 8px;
+  gap: 0;
 }
 
 .dailyDraft > :not(.dailyDraftBody) {
@@ -156,7 +156,7 @@ main:is(.today, .review) .summaryChoices .summaryOption:has(> .actionIcon) {
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 2px 12px;
   font-size: 13px;
   color: var(--text-2);
@@ -177,6 +177,11 @@ main:is(.today, .review) .summaryChoices .summaryOption:has(> .actionIcon) {
 .dailyDraftCount::before {
   content: "·";
   margin-inline-end: 6px;
+}
+
+html[data-keyboard="open"] .dailyDraftBody,
+html[data-keyboard="open"] .reviewDraftScroll {
+  padding-bottom: 0;
 }
 
 .dailyDraftBody textarea.dailyDraftText {
@@ -213,9 +218,6 @@ main:is(.today, .review) .summaryChoices .summaryOption:has(> .actionIcon) {
 .topAction:disabled {
   color: var(--text-2);
   opacity: 0.7;
-}
-.dailyDraftPage > .originalBody {
-  overflow: hidden;
 }
 .dailyDraftBody .journalPreview {
   font-size: 17px;

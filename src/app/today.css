@@ -122,22 +122,11 @@
   display: none;
 }
 
-main a.prose.originalEdit {
-  display: block;
-  color: var(--text);
-  font-size: 17px;
-  line-height: 1.75;
-  margin: 0;
-  text-decoration: none;
-  cursor: text;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 main.today:has(> .dailyDraftPage) {
   display: flex;
   flex-direction: column;
   height: var(--available-height, 100dvh);
+  padding-bottom: 0;
   min-height: 0;
   overflow: hidden;
 }
@@ -159,7 +148,7 @@ main.today:has(> .dailyDraftPlain) {
   gap: 12px;
 }
 
-.dailyDraftPage > :not(.dailyDraftPanel, .originalEdit, .originalBody) {
+.dailyDraftPage > :not(.dailyDraftPanel) {
   flex: none;
 }
 
@@ -170,11 +159,24 @@ main.today:has(> .dailyDraftPlain) {
   padding-inline: 0 10px;
 }
 
-.dailyDraftPage > .originalEdit,
-.dailyDraftPage > .originalBody {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
+.dailyDraftHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.dailyDraftHeading .dateTitle {
+  margin: 4px 0 8px;
+}
+
+.dailyDraftHeading .dailyDraftStatus {
+  font-size: 12px;
+  gap: 0 6px;
+}
+
+.dailyDraftHeading .dailyDraftCount::before {
+  margin-inline-end: 4px;
 }
 
 .dailyDraftPanel {
@@ -191,5 +193,8 @@ main.today:has(> .dailyDraftPlain) {
   .layout:has(.dailyDraftPage) {
     height: var(--available-height, 100dvh);
     min-height: 0;
+  }
+  main.today:has(> .dailyDraftPlain) {
+    padding-bottom: 0;
   }
 }

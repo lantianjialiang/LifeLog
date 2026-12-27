@@ -98,3 +98,32 @@ test("daily and review editor menus share the same size", async ({ page }) => {
   expect(weekly.height).toBe(daily.height);
   expect(weeklyFont).toBe(dailyFont);
 });
+
+test("review editors fill the visible area without a forced minimum height", async ({
+  page,
+}) => {
+  await page.goto("/#/review?tab=week&week=2026-12-21");
+  await page.getByRole("button", { name: "写周记", exact: true }).click();
+  const field = page.getByLabel("周记正文");
+  await field.fill("一二三");
+  const minHeight = await field.evaluate(
+    (node) => getComputedStyle(node).minHeight,
+  );
+  expect(minHeight).toBe("0px");
+  const gap = await page.evaluate(() => {
+    const scroll = document
+      .querySelector(".reviewDraftScroll")!
+      .getBoundingClientRect();
+    const main = document.querySelector("main.review")!.getBoundingClientRect();
+    return Math.abs(scroll.bottom - main.bottom);
+  });
+  expect(gap).toBeLessThan(1);
+  await page.getByRole("button", { name: "‹ 回顾" }).click();
+  await page.getByRole("button", { name: "月", exact: true }).click();
+  await page.getByRole("button", { name: "写月记", exact: true }).click();
+  const monthly = page.getByLabel("月记正文");
+  await monthly.fill("一二三");
+  expect(
+    await monthly.evaluate((node) => getComputedStyle(node).minHeight),
+  ).toBe("0px");
+});
