@@ -1,4 +1,5 @@
-import { build, source } from "../../features/review/reviews";
+import { build, source, weekSource } from "../../features/review/reviews";
+import { range } from "../../domain/dates";
 import type { Extras } from "../export/archive";
 import {
   db,
@@ -142,12 +143,29 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
         changes.map(({ data }, i) => nextPage(data, old[i])),
       );
       if (plan.extras) {
-        await db.weeks.bulkAdd(plan.extras.weeks);
         const localPages = (await db.pages.toArray()).filter(
           (p) => p.entries.length,
         );
         const archived = new Map(
           (plan.reviewPages ?? []).map((p) => [p.day, p]),
+        );
+        await db.weeks.bulkAdd(
+          plan.extras.weeks.map((week) => {
+            if (!week.source?.startsWith("zip:")) return week;
+            const days = week.source.slice(4);
+            const end = range(week.start, "week").to;
+            const pages = localPages.filter(
+              (p) => p.day >= week.start && p.day <= end,
+            );
+            const same =
+              JSON.stringify(pages.map((p) => p.day)) === days &&
+              pages.every(
+                (p) =>
+                  JSON.stringify(snapshot(p)) ===
+                  JSON.stringify(archived.get(p.day)),
+              );
+            return { ...week, source: same ? weekSource(pages) : "" };
+          }),
         );
         if (plan.extras.drafts?.length) {
           const pages = await db.pages.bulkGet(
@@ -179,6 +197,7 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
         const reviews = new Map(
           (await db.reviews.toArray()).map((p) => [p.id, p]),
         );
+        const weeks = await db.weeks.toArray();
         for (const review of plan.extras.reviews) {
           let incoming = review;
           if (review.id.length === 7 && review.source.startsWith("zip:")) {
@@ -193,7 +212,9 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
               );
             incoming = {
               ...review,
-              source: same ? source(build(review.id, pages, reviews)) : "",
+              source: same
+                ? source(build(review.id, pages, reviews, weeks))
+                : "",
             };
           }
           await db.reviews.add(incoming);

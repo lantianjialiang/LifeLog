@@ -162,9 +162,9 @@ for (const style of ["plain", "colorful"] as const) {
     const menuBox = (await page
       .locator("details.more[open] > div")
       .boundingBox())!;
-    expect(menuBox.width).toBeGreaterThanOrEqual(115);
-    expect(menuBox.width).toBeLessThan(140);
-    expect(await copy.boundingBox()).toMatchObject({ height: 48 });
+    expect(menuBox.width).toBeGreaterThanOrEqual(90);
+    expect(menuBox.width).toBeLessThan(105);
+    expect(await copy.boundingBox()).toMatchObject({ height: 46 });
 
     const summaryStatus = await status.boundingBox();
     const summaryDate = await page

@@ -33,6 +33,7 @@ const separator = "\n\n---\n\n";
 const weekMeta = z.strictObject({
   start: z.iso.date().refine((day) => new Date(day).getUTCDay() === 1),
   updated: z.iso.datetime(),
+  source: z.string().optional(),
 });
 const reviewMeta = z.strictObject({
   id: z.string().regex(/^(?:all|\d{4}(?:-(?:0[1-9]|1[0-2]))?)$/),
@@ -201,7 +202,11 @@ export async function pack(
             : extras
               ? "LifeLog-local-3"
               : "LifeLog-local-2",
-        weeks: extras?.weeks.map(({ start, updated }) => ({ start, updated })),
+        weeks: extras?.weeks.map(({ start, updated, source }) => ({
+          start,
+          updated,
+          source,
+        })),
         reviews: extras?.reviews.map(
           ({ id, source, revision, generatedAt }) => ({
             id,

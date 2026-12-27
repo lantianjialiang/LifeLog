@@ -1,7 +1,7 @@
 import { flushEditors } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t, language, locale } from "./language";
-import { build } from "../features/review/reviews";
+import { weekSource } from "../features/review/reviews";
 import { useEffect, useState } from "react";
 import {
   db,
@@ -15,7 +15,7 @@ import {
   type Preview,
   type Choice,
 } from "../infra/db/restore";
-import { stamp } from "../domain/dates";
+import { range, stamp } from "../domain/dates";
 import { useConfig, restoreCloud } from "./Model";
 import { readProfile } from "./Profile";
 import { theme, interfaceStyle } from "./theme";
@@ -144,7 +144,19 @@ export function useBackup(
         days.map(snapshot),
         config.model ? config : undefined,
         {
-          weeks,
+          weeks: weeks.map((week) => {
+            const end = range(week.start, "week").to;
+            const records = days.filter(
+              (p) => p.entries.length && p.day >= week.start && p.day <= end,
+            );
+            return week.source === weekSource(records)
+              ? {
+                  ...week,
+                  source: "zip:" + JSON.stringify(records.map((p) => p.day)),
+                }
+              : week;
+          }),
+          reviews,
           drafts,
           trash,
           settings: {
@@ -153,23 +165,6 @@ export function useBackup(
             style: interfaceStyle(),
             profile: readProfile(),
           },
-          reviews: reviews.map((review) => {
-            if (review.id.length !== 7) return review;
-            const records = days.filter(
-              (p) => p.entries.length && p.day.startsWith(review.id),
-            );
-            const node = build(
-              review.id,
-              records,
-              new Map([[review.id, review]]),
-            );
-            return node.stale
-              ? review
-              : {
-                  ...review,
-                  source: "zip:" + JSON.stringify(records.map((p) => p.day)),
-                };
-          }),
         },
         password || undefined,
       );

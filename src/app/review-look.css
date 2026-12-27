@@ -76,8 +76,12 @@
   main.review .recap {
     background: transparent;
   }
-  .periodContent {
-    gap: 10px;
+  main.review .periodContent,
+  main.review .weeklyReview {
+    gap: 8px;
+  }
+  main.review .period {
+    margin-bottom: 0;
   }
   main :is(.summaryBlock, .next, .themes),
   main.calendar :is(.calendarPanel, .searchResults, .calDetail > section) {
@@ -209,7 +213,7 @@ main.review .noteCard .writeNote:has(> .actionIcon) {
 }
 main.review
   :is(.noteTools, .journalEditor .journalActions)
-  :is(button, a.btn):has(> .actionIcon) {
+  > :is(button, a.btn):has(> .actionIcon) {
   color: var(--accent);
   font-weight: 500;
   background: transparent;
@@ -221,18 +225,18 @@ main.review
 }
 main.review
   :is(.noteTools, .journalEditor .journalActions)
-  :is(button, a.btn):has(> .actionIcon):hover {
+  > :is(button, a.btn):has(> .actionIcon):hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 main.review
   :is(.noteTools, .journalEditor .journalActions)
-  :is(button, a.btn).danger:has(> .actionIcon) {
+  > :is(button, a.btn).danger:has(> .actionIcon) {
   color: var(--danger);
 }
 main.review
   :is(.noteTools, .journalEditor .journalActions)
-  :is(button, a.btn).danger:has(> .actionIcon):hover {
+  > :is(button, a.btn).danger:has(> .actionIcon):hover {
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 9%, transparent);
   text-decoration: none;
@@ -250,9 +254,17 @@ main.review
   background: none;
   color: inherit;
 }
-main.review :is(.noteCard, .journalEditor) .actionIcon svg {
+main.review
+  :is(.noteCard, .journalEditor)
+  :is(.writeNote, .noteTools > *, .journalActions > *)
+  > .actionIcon
+  svg {
   width: 17px;
   height: 17px;
+}
+main.review .journalEditor .journalActions .more > div button .actionIcon svg {
+  width: 18px;
+  height: 18px;
 }
 .journalEditor .between,
 .journalEditor .journalActions {

@@ -14,7 +14,8 @@ import {
   unpackWithPassword,
 } from "../../src/infra/export/archive";
 import { inspectImport, restore } from "../../src/infra/db/restore";
-import { db } from "../../src/infra/db/local";
+import { db, snapshot } from "../../src/infra/db/local";
+import { build, source, weekSource } from "../../src/features/review/reviews";
 const at = "2024-02-29T15:59:59Z";
 const p = {
   day: "2024-02-29",
@@ -202,4 +203,52 @@ it("v4 restores drafts against new versions and preserves trash expiry", async (
   await db.drafts.add(d);
   await expect(restore(plan, {})).rejects.toThrow();
   expect(await db.drafts.get(day)).toEqual(d);
+});
+
+it("keeps weekly source and month review fresh after zip round trip", async () => {
+  await Promise.all([
+    db.pages.clear(),
+    db.weeks.clear(),
+    db.reviews.clear(),
+    db.drafts.clear(),
+    db.trash.clear(),
+  ]);
+  const day = "2026-12-26";
+  const page = {
+    day,
+    entries: [{ at: "2026-12-26T10:00:00Z", text: "原文" }],
+    summary: "整理稿",
+    stale: false,
+    version: 2,
+    updated: "2026-12-26T10:00:00Z",
+  };
+  const week = {
+    start: "2026-12-21",
+    text: "周记内容",
+    updated: "2026-12-27T00:00:00Z",
+    source: "zip:" + JSON.stringify([day]),
+  };
+  const month = {
+    id: "2026-12",
+    text: "月记内容",
+    revision: "rev",
+    source: source(
+      build("2026-12", [page], new Map(), [{ ...week, source: "" }]),
+    ),
+    generatedAt: Date.parse(week.updated),
+  };
+  const blob = await pack([snapshot(page)], undefined, {
+    weeks: [week],
+    reviews: [month],
+  });
+  const { records, extras } = await unpack(blob);
+  expect(extras?.weeks[0]).toEqual(week);
+  await restore(await inspectImport(records, extras), {});
+  const pages = await db.pages.toArray();
+  const weeks = await db.weeks.toArray();
+  const reviews = new Map((await db.reviews.toArray()).map((r) => [r.id, r]));
+  expect(weeks[0]?.source).toBe(weekSource(pages));
+  const node = build("2026-12", pages, reviews, weeks);
+  expect(node.children[0]?.stale).toBe(false);
+  expect(node.stale).toBe(false);
 });

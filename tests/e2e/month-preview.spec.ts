@@ -71,5 +71,30 @@ test("review pages keep the same gap between period navigation and figures", asy
     );
   }
   expect(new Set(gaps).size).toBe(1);
-  expect(gaps[0]).toBeLessThan(30);
+  expect(gaps[0]).toBe(8);
+});
+
+test("daily and review editor menus share the same size", async ({ page }) => {
+  await page.goto("/#/today?day=2026-12-26");
+  await page.getByLabel("日记原文").fill("测试菜单");
+  await expect(page.getByText("日记已保存")).toBeVisible();
+  await page.getByLabel("更多", { exact: true }).click();
+  const daily = (await page.locator("details.more[open] > div").boundingBox())!;
+  const dailyFont = await page
+    .locator("details.more[open] > div button")
+    .first()
+    .evaluate((node) => getComputedStyle(node).fontSize);
+  await page.goto("/#/review?tab=week&week=2026-12-21");
+  await page.getByRole("button", { name: "写周记", exact: true }).click();
+  await page.getByLabel("更多", { exact: true }).click();
+  const weekly = (await page
+    .locator("details.more[open] > div")
+    .boundingBox())!;
+  const weeklyFont = await page
+    .locator("details.more[open] > div button")
+    .first()
+    .evaluate((node) => getComputedStyle(node).fontSize);
+  expect(weekly.width).toBe(daily.width);
+  expect(weekly.height).toBe(daily.height);
+  expect(weeklyFont).toBe(dailyFont);
 });
