@@ -27,7 +27,6 @@ import {
   measure,
   streakRow,
   wordFigure,
-  unrecorded,
   type Figure,
 } from "./Figures";
 import { Weekly } from "./Weekly";
@@ -422,7 +421,6 @@ function Periods({
         day: "numeric",
       })
     : "";
-  const recorded = new Set(days.map((p) => p.day));
   const byDay = new Map(days.map((p) => [p.day, p]));
   const m = measure(days);
   const children = node.children;
@@ -573,15 +571,11 @@ function Periods({
           key: "days",
           value: n + t(" 天", " days"),
           label: t("记录", "Recorded"),
-          rows: unrecorded(
-            monthStart,
-            monthEnd < today ? monthEnd : today,
-            recorded,
-          ).map((day) => ({
-            key: day,
-            text: dateName(day),
-            hint: t("补写 ›", "Write ›"),
-            to: "/today?day=" + day,
+          rows: days.map((page) => ({
+            key: page.day,
+            text: dateName(page.day),
+            hint: chars(page) + t(" 字 ›", " chars ›"),
+            to: "/today?day=" + page.day,
           })),
         },
         wordFigure(m),

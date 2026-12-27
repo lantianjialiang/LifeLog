@@ -4,7 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { z } from "zod";
-import { db, bodyOf, type Page, type Weekly as Note } from "../infra/db/local";
+import {
+  db,
+  bodyOf,
+  save,
+  snapshot,
+  type Page,
+  type Weekly as Note,
+} from "../infra/db/local";
 import { range, shiftDay, weekNumber } from "../domain/dates";
 import { usable } from "../features/review/reviews";
 import { endpoint, request, weekPrompt, failure } from "../infra/ai/local";
@@ -18,7 +25,6 @@ import {
   measure,
   streakRow,
   wordFigure,
-  unrecorded,
 } from "./Figures";
 import { JournalPreview, Reading, Themes } from "./Reading";
 import { EntryMenu } from "./EntryMenu";
@@ -47,9 +53,7 @@ export function Weekly({ today }: { today: string }) {
   );
   if (data?.start !== start)
     return <p>{t("正在读取周记…", "Loading weekly journal…")}</p>;
-  return (
-    <Week key={start} {...data} end={end} today={today} mode={mode} go={go} />
-  );
+  return <Week key={start} {...data} end={end} mode={mode} go={go} />;
 }
 
 function Week({
@@ -57,13 +61,11 @@ function Week({
   end,
   pages,
   note,
-  today,
   mode,
   go,
 }: {
   start: string;
   end: string;
-  today: string;
   pages: Page[];
   note?: Note;
   mode: string | null;
@@ -75,6 +77,11 @@ function Week({
   const [openDay, showDay] = useState<string | null>(null);
   const selectedEntry = pages.find((p) => p.day === openDay) ?? pages.at(-1);
   const [busy, lock] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
+  const [batchStatus, setBatchStatus] = useState("");
+  const batch = useRef<AbortController | null>(null);
+  useEffect(() => () => batch.current?.abort(), []);
   const editor = useRef<HTMLTextAreaElement>(null);
   const pressingTool = useRef(false);
   const [preview, showPreview] = useState(!!note?.text);
@@ -95,6 +102,7 @@ function Week({
   const draft = useRef(value);
   const ctrl = useRef<AbortController | null>(null);
   function flush() {
+    if (deletingRef.current) return queue.current;
     clearTimeout(pending.current);
     pending.current = undefined;
     const text = draft.current;
@@ -143,7 +151,7 @@ function Week({
     };
   }, []); // The editor is keyed by its week.
   function change(text: string) {
-    if (ctrl.current) return;
+    if (ctrl.current || deletingRef.current) return;
     draft.current = text;
     setValue(text);
     setStatus(t("正在保存…", "Saving…"));
@@ -160,7 +168,7 @@ function Week({
   const title = t(`第${number}周周记`, `Week ${number} journal`);
   const sources = pages.filter(usable);
   async function generate() {
-    if (ctrl.current) return;
+    if (ctrl.current || deletingRef.current) return;
     if (!sources.length) {
       setStatus(
         t(
@@ -244,35 +252,47 @@ function Week({
     }
   }
   async function removeNote() {
-    clearTimeout(pending.current);
-    pending.current = undefined;
-    if (!base.current && !draft.current.trim()) return;
+    if (busy || deletingRef.current || (!base.current && !draft.current.trim()))
+      return;
     if (
       !confirm(
         t(
           "删除周记后无法恢复，确定删除？",
-          "Deleting this weekly journal cannot be undone. Continue?",
+          "Delete this weekly journal permanently?",
         ),
       )
     )
       return;
-    ctrl.current?.abort();
-    if (!(await flush())) return;
+    deletingRef.current = true;
+    setDeleting(true);
+    clearTimeout(pending.current);
+    pending.current = undefined;
     try {
-      await db.weeks.delete(start);
+      await queue.current;
+      await db.transaction("rw", db.weeks, async () => {
+        const current = await db.weeks.get(start);
+        if (JSON.stringify(current) !== JSON.stringify(base.current))
+          throw Error("conflict");
+        await db.weeks.delete(start);
+      });
+      base.current = undefined;
+      draft.current = "";
+      setValue("");
+      showPreview(false);
+      list(false);
+      setStatus("");
+      go(start);
     } catch {
       setStatus(t("删除失败，请重试。", "Could not delete it. Try again."));
-      return;
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
     }
-    base.current = undefined;
-    draft.current = "";
-    setValue("");
-    setStatus(t("周记已删除", "Weekly journal deleted"));
-    go(start);
   }
   const ai = config.model ? (
     <button
       className="soft"
+      disabled={deleting}
       onClick={() => (busy ? ctrl.current?.abort() : void generate())}
     >
       <ActionIcon kind={busy ? "cancel" : "ai"} />
@@ -295,6 +315,7 @@ function Week({
         <div className="between">
           <button
             className="plain"
+            disabled={deleting}
             onClick={async () => {
               ctrl.current?.abort();
               if (await flush()) {
@@ -326,7 +347,11 @@ function Week({
               {t("本周日记", "This week")}
             </button>
             <EntryMenu>
-              <button className="danger" onClick={() => void removeNote()}>
+              <button
+                className="danger"
+                disabled={busy || deleting || (!value.trim() && !note)}
+                onClick={() => void removeNote()}
+              >
                 <ActionIcon kind="trash" />
                 {t("删除", "Delete")}
               </button>
@@ -435,7 +460,7 @@ function Week({
                 }}
                 aria-label={t("周记正文", "Weekly journal text")}
                 value={value}
-                readOnly={busy}
+                readOnly={busy || deleting}
                 onChange={(e) => change(e.target.value)}
                 onKeyDown={(event) => {
                   if (
@@ -459,7 +484,6 @@ function Week({
         </div>
       </div>
     );
-  const recorded = new Set(pages.map((p) => p.day));
   const m = measure(pages);
   const maxChars = Math.max(0, ...pages.map(chars));
   const cells = Array.from({ length: 7 }, (_, i) => {
@@ -479,14 +503,12 @@ function Week({
       key: "days",
       value: pages.length + t(" 天", " days"),
       label: t("记录", "Recorded"),
-      rows: unrecorded(start, end < today ? end : today, recorded).map(
-        (day) => ({
-          key: day,
-          text: dateName(day),
-          hint: t("补写 ›", "Write ›"),
-          to: "/today?day=" + day,
-        }),
-      ),
+      rows: pages.map((page) => ({
+        key: page.day,
+        text: dateName(page.day),
+        hint: chars(page) + t(" 字 ›", " chars ›"),
+        to: "/today?day=" + page.day,
+      })),
     },
     wordFigure(m),
     {
@@ -497,6 +519,57 @@ function Week({
     },
   ];
   const toTidy = pages.filter((p) => !usable(p));
+  async function organizeWeek() {
+    if (batch.current || !toTidy.length) return;
+    if (
+      !confirm(
+        t(
+          `将向 ${endpoint(config.base)} 逐日发送 ${toTidy.length} 天的日记原文，已有的过期整理稿将被替换。继续吗？`,
+          `Send ${toTidy.length} diary entries separately to ${endpoint(config.base)}? Outdated drafts will be replaced.`,
+        ),
+      )
+    )
+      return;
+    const controller = new AbortController();
+    batch.current = controller;
+    let completed = 0;
+    try {
+      for (const page of toTidy) {
+        controller.signal.throwIfAborted();
+        setBatchStatus(
+          t(
+            `正在整理 ${completed + 1}/${toTidy.length} · ${page.day}`,
+            `Organizing ${completed + 1}/${toTidy.length} · ${page.day}`,
+          ),
+        );
+        const timeout = setTimeout(() => controller.abort("timeout"), 90000);
+        try {
+          const summary = await request(config, controller.signal, {
+            day: page.day,
+            entries: page.entries.map((entry) => entry.text),
+          });
+          controller.signal.throwIfAborted();
+          await save(
+            { ...snapshot(page), summary, stale: false },
+            page.version,
+          );
+          completed++;
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+      setBatchStatus(
+        t(`已整理 ${completed} 天`, `Organized ${completed} days`),
+      );
+    } catch (error) {
+      setBatchStatus(
+        t(`已整理 ${completed} 天 · `, `Organized ${completed} days · `) +
+          failure(error, controller.signal),
+      );
+    } finally {
+      batch.current = null;
+    }
+  }
   const ready = t(
     "本周 " +
       pages.length +
@@ -535,14 +608,44 @@ function Week({
         )}
         cells={cells}
       />
+      {batch.current ? (
+        <button
+          className="primary weekOrganize"
+          onClick={() => batch.current?.abort()}
+        >
+          {t("取消整理", "Cancel organizing")}
+        </button>
+      ) : (
+        toTidy.length > 0 &&
+        (config.model ? (
+          <button
+            className="primary weekOrganize"
+            onClick={() => void organizeWeek()}
+          >
+            <ActionIcon kind="ai" />
+            {t(
+              `全部整理（${toTidy.length} 天）`,
+              `Organize all (${toTidy.length} days)`,
+            )}
+          </button>
+        ) : (
+          <Link className="btn primary weekOrganize" to="/settings?panel=model">
+            {t("连接 AI 模型", "Connect AI model")}
+          </Link>
+        ))
+      )}
+      {batchStatus && <p role="status">{batchStatus}</p>}
       {note?.text ? (
         <ReviewCard
-          title={title}
+          title={t("周记", "Weekly journal")}
           editLabel={t("编辑", "Edit")}
           text={note.text}
           meta={
             t("更新于 ", "Updated ") +
-            new Date(note.updated).toLocaleDateString(t("zh-CN", "en"))
+            new Date(note.updated).toLocaleDateString(t("zh-CN", "en"), {
+              month: "long",
+              day: "numeric",
+            })
           }
           onEdit={() => {
             showPreview(true);

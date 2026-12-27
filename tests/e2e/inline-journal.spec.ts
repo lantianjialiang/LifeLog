@@ -83,5 +83,14 @@ test("All four reviews open full editors, copy Markdown and persist edits", asyn
     await page.getByRole("button", { name: "编辑" + title }).click();
     await page.getByRole("button", { name: label }).click();
     await expect(text).toHaveValue(longText);
+    await text.fill("删除时正在修改");
+    await page.getByLabel("更多", { exact: true }).click();
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("button", { name: "删除", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "写" + title }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".reviewCard")).toHaveCount(0);
   }
 });

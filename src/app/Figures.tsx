@@ -2,7 +2,6 @@ import "./review-look.css";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { bodyOf, type Page } from "../infra/db/local";
-import { shiftDay } from "../domain/dates";
 import { t, language, locale } from "./language";
 
 export type Row = {
@@ -84,13 +83,6 @@ export function wordFigure({
       },
     ],
   };
-}
-
-export function unrecorded(from: string, to: string, recorded: Set<string>) {
-  const list: string[] = [];
-  for (let day = from; day <= to; day = shiftDay(day, 1))
-    if (!recorded.has(day)) list.push(day);
-  return list;
 }
 
 export function streakRow(m: ReturnType<typeof measure>): Row {

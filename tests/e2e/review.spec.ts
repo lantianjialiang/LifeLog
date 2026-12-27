@@ -69,7 +69,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await page.getByLabel("日记原文").fill("改过原文");
   await page.getByLabel("日记原文").blur();
   await page.getByRole("button", { name: /AI 总结/ }).click();
-  await expect(page.getByText("原文已变化，请核对旧总结。")).toBeVisible();
+  await expect(page.getByText("原文已修改")).toBeVisible();
   await page.getByLabel("更多").click();
   page.once("dialog", (d) => void d.accept());
   await page.getByText("删除日记").click();
@@ -139,9 +139,11 @@ test("stat details keep to three lines and expand on demand", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/#/today?day=2024-02-29");
-  await page.getByLabel("日记原文").fill("闰日记录");
-  await expect(page.getByText("日记已保存")).toBeVisible();
+  for (const day of ["2024-02-01", "2024-02-02", "2024-02-28", "2024-02-29"]) {
+    await page.goto("/#/today?day=" + day);
+    await page.getByLabel("日记原文").fill("闰日记录");
+    await expect(page.getByText("日记已保存")).toBeVisible();
+  }
   await page.goto("/#/review?tab=month&month=2024-02");
   await page.locator('.figure[data-key="days"]').click();
   const rows = page.locator(".figurePanel .lineRow");
@@ -149,8 +151,11 @@ test("stat details keep to three lines and expand on demand", async ({
   const more = page.getByRole("button", { name: /还有 \d+ 项/ });
   await expect(more).toBeVisible();
   await more.click();
-  await expect(rows).not.toHaveCount(3);
+  await expect(rows).toHaveCount(5);
   await expect(page.locator(".figurePanel .figureList")).toBeVisible();
+  // 明细只列已写日期，不再提示补写
+  await expect(page.locator(".figurePanel")).not.toContainText("补写");
+  await expect(page.getByRole("link", { name: /2月29日/ })).toBeVisible();
 });
 
 test("full-width mobile reviews show rhythm, figures and drill-down", async ({

@@ -489,7 +489,6 @@ export function MobileEditor({
           disabled={hasDraft || settling}
           commit={saveSummary}
           onSaving={lock}
-          plain={plain}
           sheet
         />
       </div>

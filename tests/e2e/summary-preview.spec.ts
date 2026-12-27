@@ -44,7 +44,6 @@ for (const style of ["plain", "colorful"] as const) {
   test(`${style} daily draft keeps its actions visible with long content`, async ({
     page,
   }) => {
-    const plain = style === "plain";
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(
       (value) => localStorage.setItem("lifelog-style", value),
@@ -65,11 +64,11 @@ for (const style of ["plain", "colorful"] as const) {
     await expect(
       preview.locator("h2").filter({ hasText: "散步" }),
     ).toBeVisible();
-    if (plain) await expect(preview.locator("strong")).toHaveText("日记正文");
+    await expect(preview.locator("strong")).toHaveText("日记正文");
     await expect(draft).toHaveCount(0);
 
     const regenerate = page.getByRole("button", {
-      name: plain ? "重新生成" : "生成总结",
+      name: "重新生成",
       exact: true,
     });
     const copy = page.getByRole("button", { name: "复制", exact: true });
@@ -79,12 +78,10 @@ for (const style of ["plain", "colorful"] as const) {
     ).join("\n\n");
     await preview.click();
     await draft.fill(long);
-    if (plain) {
-      await expect
-        .poll(async () => (await stored(page)).page?.summary)
-        .toBe(long);
-      await expect(draft).toBeFocused();
-    }
+    await expect
+      .poll(async () => (await stored(page)).page?.summary)
+      .toBe(long);
+    await expect(draft).toBeFocused();
 
     const scroll = page.locator(".dailyDraftBody");
     async function expectVisibleActions(scroller: typeof scroll) {
@@ -101,7 +98,7 @@ for (const style of ["plain", "colorful"] as const) {
     }
     for (const height of [844, 530]) {
       await page.setViewportSize({ width: 390, height });
-      await expectVisibleActions(plain ? draft : scroll);
+      await expectVisibleActions(draft);
     }
     await draft.blur();
     await expect(draft).toHaveCount(0);
@@ -114,6 +111,40 @@ for (const style of ["plain", "colorful"] as const) {
     await page.getByRole("button", { name: "整理稿", exact: true }).click();
     await preview.click();
     await expect(draft).toHaveValue(long);
+  });
+}
+
+for (const style of ["plain", "colorful"] as const) {
+  test(`${style} daily draft sheet matches the journal layout`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(
+      (value) => localStorage.setItem("lifelog-style", value),
+      style,
+    );
+    await page.goto("/#/today?day=" + day);
+    await page.getByLabel("日记原文").fill(original);
+    await expect(page.getByText("日记已保存")).toBeVisible();
+    await page.getByRole("button", { name: "AI 总结", exact: true }).click();
+
+    const sheet = page.locator(".dailyDraft");
+    await expect(sheet.locator(".aiHead")).toHaveCount(0);
+    const status = sheet.locator(".dailyDraftStatus");
+    await expect(status).toContainText("字");
+    await page.getByRole("button", { name: "编辑总结内容" }).click();
+    const draft = page.getByRole("textbox", { name: "AI 总结" });
+    await draft.fill("一二三");
+    await expect(status).toContainText("3 字");
+    await expect(
+      sheet.locator(".dailyDraftActions .summaryOption"),
+    ).toHaveCount(2);
+    await expect(
+      page.getByRole("link", { name: /连接 AI 模型/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "复制", exact: true }),
+    ).toBeVisible();
   });
 }
 
@@ -168,7 +199,7 @@ for (const width of [880, 881]) {
     const entry = page.getByLabel("日记原文");
     const summary = page.getByRole("textbox", { name: "AI 总结" });
     const open = page.getByRole("button", { name: "AI 总结", exact: true });
-    const generate = page.getByRole("button", { name: "生成总结" });
+    const generate = page.getByRole("button", { name: /生成总结|重新生成/ });
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
 
@@ -204,10 +235,15 @@ for (const width of [880, 881]) {
     await expect(page.locator(".summaryCard .reading")).toHaveCount(0);
     await summary.fill(previous);
     await expect(button("保存总结")).toHaveCount(0);
-    await page.locator(".summaryCard .aiHead h3").click();
+    await summary.blur();
     await expect(summary).toHaveCount(0);
     await expect(page.getByText("AI 总结已保存")).toBeVisible();
-    await expect(page.locator(".summaryCard .chips")).toHaveText("手动整理");
+    if (mobile)
+      await expect(page.locator(".summaryCard .journalPreview")).toContainText(
+        "手动整理",
+      );
+    else
+      await expect(page.locator(".summaryCard .chips")).toHaveText("手动整理");
     const before = (await stored(page)).page!;
     expect(before.summary).toBe(previous);
 

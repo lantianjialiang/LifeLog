@@ -42,21 +42,19 @@ export function Summary({
   disabled,
   commit,
   onSaving,
-  plain = false,
   sheet = false,
 }: {
   data: Content;
   disabled: boolean;
   commit: (next: Content) => Promise<void>;
   onSaving?: (busy: boolean) => void;
-  plain?: boolean;
   sheet?: boolean;
 }) {
   const status = useConnection();
   const [editor, edit] = useState<string | null>(null);
   const growingInput = useGrowingTextarea(editor ?? "");
   const fixedInput = useRef<HTMLTextAreaElement>(null);
-  const input = plain ? fixedInput : growingInput;
+  const input = sheet ? fixedInput : growingInput;
   const autosave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [info, msg] = useState("");
   const [error, setError] = useState("");
@@ -152,7 +150,7 @@ export function Summary({
     setError("");
     try {
       await commit({ ...data, summary: text, stale: false });
-      if (generated || !plain || document.activeElement !== input.current)
+      if (generated || !sheet || document.activeElement !== input.current)
         edit(null);
       msg(t("AI 总结已保存", "AI summary saved"));
       return true;
@@ -193,7 +191,7 @@ export function Summary({
       return write;
     }
     pending.current = summary === data.summary ? null : persist;
-    if (plain) {
+    if (sheet) {
       msg(pending.current ? t("正在自动保存…", "Autosaving…") : "");
       if (pending.current) autosave.current = setTimeout(persist, 500);
     }
@@ -212,11 +210,11 @@ export function Summary({
   const body =
     editor !== null ? (
       <textarea
-        className={plain ? "dailyDraftText" : "summaryText"}
+        className={sheet ? "dailyDraftText" : "summaryText"}
         ref={input}
         aria-label={t("AI 总结", "AI summary")}
         readOnly={saving || disabled || busy}
-        placeholder={plain ? t("点击落笔", "Tap to write") : undefined}
+        placeholder={sheet ? t("点击落笔", "Tap to write") : undefined}
         autoFocus
         value={editor}
         onChange={(e) => change(e.target.value)}
@@ -235,7 +233,7 @@ export function Summary({
           }
         }}
       />
-    ) : plain && data.summary ? (
+    ) : sheet && data.summary ? (
       <JournalPreview
         text={data.summary}
         label={t("编辑总结内容", "Edit summary text")}
@@ -272,13 +270,22 @@ export function Summary({
       </div>
     );
 
+  const draftChars = Array.from(editor ?? data.summary).length;
   return (
     <section className={"summaryCard" + (sheet ? " dailyDraft" : "")}>
-      {plain ? (
+      {sheet ? (
         <div className="dailyDraftStatus">
-          <p role="status">{info || t("自动保存", "Autosaved")}</p>
-          {data.stale && <p>{t("原文已修改", "Original updated")}</p>}
-          {error && <p role="alert">{error}</p>}
+          <span role="status">{info || t("自动保存", "Autosaved")}</span>
+          <span className="dailyDraftCount">
+            {draftChars}
+            {t(" 字", " chars")}
+          </span>
+          {data.stale && (
+            <span className="staleHint">
+              {t("原文已修改", "Original updated")}
+            </span>
+          )}
+          {error && <span role="alert">{error}</span>}
         </div>
       ) : (
         <>
@@ -298,12 +305,12 @@ export function Summary({
         </>
       )}
       {sheet ? <div className="dailyDraftBody">{body}</div> : body}
-      {!plain && info && <p role="status">{info}</p>}
-      {!plain && error && <p role="alert">{error}</p>}
+      {!sheet && info && <p role="status">{info}</p>}
+      {!sheet && error && <p role="alert">{error}</p>}
       {(sheet || editor === null) && (
         <div
           className={
-            plain ? "dailyDraftActions" : "summaryActions summaryChoices"
+            sheet ? "dailyDraftActions" : "summaryActions summaryChoices"
           }
         >
           {!sheet && saving ? null : busy ? (
@@ -320,15 +327,15 @@ export function Summary({
               disabled={disabled || !data.entries.length}
               onClick={() => void generate()}
             >
-              <ActionIcon kind={plain && data.summary ? "restore" : "ai"} />
-              {plain && data.summary
+              <ActionIcon kind={sheet && data.summary ? "restore" : "ai"} />
+              {sheet && data.summary
                 ? t("重新生成", "Regenerate")
                 : t("生成总结", "Generate summary")}
             </button>
           ) : (
             <ConnectModel />
           )}
-          {(plain || data.summary || (sheet && editor)) && (
+          {(sheet || data.summary) && (
             <button
               className="summaryOption"
               disabled={!(editor ?? data.summary)}

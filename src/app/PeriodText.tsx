@@ -31,6 +31,8 @@ export function PeriodText({
   onBack: () => void;
 }) {
   const [value, edit] = useState<string | null>(saved ? null : "");
+  const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
   const [status, message] = useState("");
   const base = useRef(saved);
   const draft = useRef(value);
@@ -45,7 +47,7 @@ export function PeriodText({
   function flush() {
     clearTimeout(timer.current);
     const text = draft.current;
-    if (text === null) return queue.current;
+    if (text === null || deletingRef.current) return queue.current;
     queue.current = queue.current
       .then(async () => {
         const before = base.current;
@@ -105,7 +107,12 @@ export function PeriodText({
   }
 
   async function remove() {
-    if (!base.current && !draft.current?.trim()) return;
+    if (
+      disabled ||
+      deletingRef.current ||
+      (!base.current && !draft.current?.trim())
+    )
+      return;
     if (
       !confirm(
         t(
@@ -115,18 +122,26 @@ export function PeriodText({
       )
     )
       return;
+    deletingRef.current = true;
+    setDeleting(true);
     clearTimeout(timer.current);
-    await flush();
     try {
-      await db.reviews.delete(id);
+      await queue.current;
+      await db.transaction("rw", db.reviews, async () => {
+        const current = await db.reviews.get(id);
+        if (current?.revision !== base.current?.revision)
+          throw Error("conflict");
+        await db.reviews.delete(id);
+      });
+      base.current = undefined;
+      draft.current = null;
+      onBack();
     } catch {
       message(t("删除失败，请重试。", "Could not delete it. Try again."));
-      return;
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
     }
-    base.current = undefined;
-    draft.current = "";
-    edit(null);
-    onBack();
   }
 
   return (
@@ -134,7 +149,7 @@ export function PeriodText({
       <div className="between">
         <button
           className="plain"
-          disabled={disabled}
+          disabled={disabled || deleting}
           onClick={async () => {
             if (await flush()) onBack();
           }}
@@ -156,7 +171,7 @@ export function PeriodText({
           <EntryMenu>
             <button
               className="danger"
-              disabled={disabled}
+              disabled={disabled || deleting || (!saved && !value?.trim())}
               onClick={() => void remove()}
             >
               <ActionIcon kind="trash" />
@@ -175,7 +190,7 @@ export function PeriodText({
           {value === null ? (
             <JournalPreview
               label={label}
-              disabled={disabled}
+              disabled={disabled || deleting}
               text={saved?.text || t("点击落笔", "Tap to write")}
               onEdit={() => {
                 base.current = saved;
@@ -188,7 +203,7 @@ export function PeriodText({
             <textarea
               autoFocus
               aria-label={label}
-              readOnly={disabled}
+              readOnly={disabled || deleting}
               value={value}
               onChange={(e) => {
                 draft.current = e.target.value;
@@ -211,6 +226,7 @@ export function PeriodText({
       </div>
       <div className="reviewDraftActions">
         {renderAction(async () => {
+          if (deletingRef.current) return false;
           if (!(await flush())) return false;
           draft.current = null;
           edit(null);

@@ -41,7 +41,7 @@ for (const [style, theme, width] of [
     await page.getByRole("button", { name: "AI 总结" }).click();
     await checkMore();
     const actions = page.locator(".summaryOption");
-    await expect(actions).toHaveCount(style === "plain" ? 2 : 1);
+    await expect(actions).toHaveCount(2);
     await expect(page.getByText("粘贴已有总结")).toHaveCount(0);
     for (const action of await actions.all())
       expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);

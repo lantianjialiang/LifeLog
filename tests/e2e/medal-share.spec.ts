@@ -34,7 +34,12 @@ test("shares the preview PNG with the saved profile from an earned medal", async
   await page.getByLabel("日记原文").fill("私人记录");
   await expect(page.locator(".statusBar")).toContainText("日记已保存");
   await page.goto("/#/settings?panel=medals&id=first");
-  await page.getByRole("button", { name: "分享勋章" }).click();
+  const share = page.getByRole("button", { name: "分享勋章" });
+  expect(
+    await share.evaluate((element) => getComputedStyle(element).whiteSpace),
+  ).toBe("nowrap");
+  expect((await share.boundingBox())!.height).toBeLessThan(60);
+  await share.click();
   const dialog = page.getByRole("dialog", { name: "分享勋章" });
   const image = dialog.getByRole("img", { name: /小蓝 · 初见/ });
   await expect(image).toBeVisible();

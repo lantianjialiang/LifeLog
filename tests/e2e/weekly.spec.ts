@@ -1,3 +1,4 @@
+import { mockDailySummary } from "./mock-daily-summary";
 import { test, expect } from "@playwright/test";
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
 test("weekly editor previews diary inline and returns without leaving", async ({
@@ -150,6 +151,38 @@ test("weekly journal menu deletes the journal", async ({ page }) => {
   page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "删除", exact: true }).click();
   await expect(page.getByText("本周还没写。")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".reviewCard")).toHaveCount(0);
+});
+
+test("weekly overview organizes missing drafts above the journal preview", async ({
+  page,
+}) => {
+  await mockDailySummary(page, "整理后的日记");
+  for (const day of ["2024-02-28", "2024-02-29"]) {
+    await page.goto("/#/today?day=" + day);
+    await page.getByLabel("日记原文").fill("原文 " + day);
+    await expect(page.getByText("日记已保存")).toBeVisible();
+  }
+  await page.goto("/#/review?tab=week&week=2024-02-26");
+  await page.getByRole("button", { name: "写周记" }).click();
+  await page.getByLabel("周记正文").fill("周记预览");
+  await page.getByRole("button", { name: "‹ 回顾" }).click();
+  const organize = page.getByRole("button", { name: "全部整理（2 天）" });
+  const card = page.locator(".reviewCard");
+  await expect(card.getByRole("heading")).toHaveText("周记");
+  await expect(card.locator(".reviewExcerpt")).toHaveText("周记预览");
+  expect((await organize.boundingBox())!.y).toBeLessThan(
+    (await card.boundingBox())!.y,
+  );
+  page.once("dialog", (dialog) => void dialog.accept());
+  await organize.click();
+  await expect(page.locator(".weeklyReview").getByRole("status")).toHaveText(
+    "已整理 2 天",
+  );
+  await expect(organize).toHaveCount(0);
+  await page.goto("/#/today?day=2024-02-29&summary=1");
+  await expect(page.locator(".summaryCard")).toContainText("整理后的日记");
 });
 
 test("monthly calendar week numbers open their week and the selected entry", async ({

@@ -157,11 +157,27 @@ main:is(.today, .review) .summaryChoices .summaryOption:has(> .actionIcon) {
 .dailyDraftStatus {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 4px 12px;
+  font-size: 13px;
+  color: var(--text-2);
 }
 
-.dailyDraftStatus p {
+.dailyDraftStatus :is(p, span) {
   margin: 0;
+}
+
+.dailyDraftStatus [role="alert"] {
+  color: var(--danger);
+}
+
+.dailyDraftCount {
+  white-space: nowrap;
+}
+
+.dailyDraftCount::before {
+  content: "·";
+  margin-inline-end: 6px;
 }
 
 .summaryCard textarea.dailyDraftText {
@@ -215,20 +231,26 @@ main.today .dailyDraftPlain .dailyDraftActions > :is(button, a) {
 .dailyDraftPlain .dailyDraftActions .actionIcon {
   display: none;
 }
-.dailyDraftPlain .dailyDraftBody .journalPreview {
+.dailyDraftBody .journalPreview {
   font-size: 17px;
   line-height: 1.75;
 }
-.dailyDraftPlain .journalPreview p {
+.dailyDraftBody .journalPreview p {
   color: var(--text);
   font-size: inherit;
   line-height: inherit;
 }
-.dailyDraftPlain .journalPreview :is(h1, h2, h3, h4) {
+.dailyDraftBody .journalPreview :is(h1, h2, h3, h4) {
   margin: 1.75em 0 0.25em;
   font-size: inherit;
   font-weight: 500;
 }
-.dailyDraftPlain .journalPreview > :first-child {
+.dailyDraftBody .journalPreview > :first-child {
   margin-top: 0;
+}
+[data-style="colorful"] .dailyDraftActions > :is(button, a):first-child {
+  border-color: transparent;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-weight: 700;
 }
