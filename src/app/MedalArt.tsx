@@ -4,7 +4,7 @@ const pentagon = {
   rim: "M94 9Q100 4 106 9L190 73Q196 77 194 84L163 189Q161 196 154 196H46Q39 196 37 189L6 84Q4 77 10 73Z",
   face: "M96 24Q100 21 104 24L176 78Q181 81 179 87L152 177Q151 182 146 182H54Q49 182 48 177L21 87Q19 81 24 78Z",
   line: "M100 34L168 85L143 171H57L32 85Z",
-  arc: "M48 81Q100 30 152 81",
+  arc: "M51 83Q100 39 149 83",
 };
 
 const hexagon = {
@@ -367,9 +367,11 @@ export function MedalArt({
       <circle cx="100" cy="103" r="34" fill={locked ? "#969aab" : "#fdf8e7"} />
       <text
         fill={brass}
-        fontSize={milestone && label.length > 11 ? "10.5" : "12"}
+        fontSize={
+          shape === pentagon ? 11 : milestone && label.length > 11 ? 10.5 : 12
+        }
         fontWeight="bold"
-        letterSpacing="2"
+        letterSpacing={shape === pentagon ? 1.5 : 2}
         textAnchor="middle"
       >
         <textPath href={`#${arc}`} startOffset="50%">

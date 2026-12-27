@@ -11,7 +11,6 @@
 }
 .figures .figureRow {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr);
-  padding-block: 4px;
 }
 .figures .figureRow .figure {
   align-items: center;
@@ -76,14 +75,7 @@
   main.review .recap {
     background: transparent;
   }
-  main.review .periodContent,
-  main.review .weeklyReview {
-    gap: 8px;
-  }
-  main.review .period {
-    margin-bottom: 0;
-  }
-  main :is(.summaryBlock, .next, .themes),
+  main :is(.summaryBlock, .next, .themes, .periodList),
   main.calendar :is(.calendarPanel, .searchResults, .calDetail > section) {
     background: var(--surface);
     border: none;
@@ -103,7 +95,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
-  [data-style="colorful"] .calDetail .actions a {
+  [data-style="colorful"] .calDetail .actions .actionFill {
     padding-inline: 4px;
   }
   [data-style="colorful"] .reviewTabs {
@@ -118,6 +110,12 @@
   }
   [data-style="colorful"] .summaryBlock .primary {
     border-radius: 24px;
+  }
+}
+
+@media (min-width: 881px) {
+  .recap :is(.rhythm, .periodList) {
+    padding: 0;
   }
 }
 

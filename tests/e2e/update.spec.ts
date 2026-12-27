@@ -42,16 +42,30 @@ test("resume detects a new worker and reloads only after approval", async ({
     await page.goto(
       "http://127.0.0.1:" + address.port + "/#/settings?panel=model",
     );
-    await page.getByLabel("模型名称").fill("尚未保存的输入");
+    const modelName = page.getByLabel("模型名称");
+    await modelName.fill("尚未保存的输入");
     release++;
     await page.evaluate(() =>
       document.dispatchEvent(new Event("visibilitychange")),
     );
-    const update = page.getByText("确认更新并重载");
+    const update = page.getByRole("button", { name: "确认更新并重载" });
     await expect(update).toBeVisible({ timeout: 15000 });
-    await page.getByText("稍后", { exact: true }).click();
+    await expect(modelName).toBeFocused();
+    const later = page.getByRole("button", { name: "稍后", exact: true });
+    const actions = page.locator(".updateNoticeActions");
+    const [rowBox, laterBox, updateBox] = await Promise.all([
+      actions.boundingBox(),
+      later.boundingBox(),
+      update.boundingBox(),
+    ]);
+    if (!rowBox || !laterBox || !updateBox)
+      throw Error("Update actions missing");
+    expect(laterBox.x).toBeCloseTo(rowBox.x);
+    expect(updateBox.x + updateBox.width).toBeCloseTo(rowBox.x + rowBox.width);
+    expect(updateBox.width).toBeGreaterThan(laterBox.width);
+    await later.click();
     await expect(update).toBeHidden();
-    await expect(page.getByLabel("模型名称")).toHaveValue("尚未保存的输入");
+    await expect(modelName).toHaveValue("尚未保存的输入");
     await page.goto("http://127.0.0.1:" + address.port + "/#/settings");
     await page.getByRole("button", { name: "检查更新" }).click();
     await Promise.all([page.waitForEvent("load"), update.click()]);
@@ -61,7 +75,7 @@ test("resume detects a new worker and reloads only after approval", async ({
     await page.goto(
       "http://127.0.0.1:" + address.port + "/#/settings?panel=model",
     );
-    await expect(page.getByLabel("模型名称")).toHaveValue("");
+    await expect(modelName).toHaveValue("");
     await expect(update).toBeHidden();
   } finally {
     server.close();

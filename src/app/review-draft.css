@@ -24,6 +24,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 15px;
   line-height: 1.75;
   color: var(--text);
@@ -128,9 +129,6 @@ main.review .recap:has(.reviewDraft) {
   padding: 12px 14px 14px;
   border: 0;
   border-radius: 16px;
-}
-.weeklyReview .reviewCard header button {
-  min-height: 32px;
 }
 .weeklyReview .weekOrganize {
   width: 100%;

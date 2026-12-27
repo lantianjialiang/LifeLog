@@ -41,7 +41,7 @@ test("All four reviews open full editors, copy Markdown and persist edits", asyn
   for (const [tab, label] of [
     ["month", "月记正文"],
     ["year", "年记正文"],
-    ["all", "全部总结正文"],
+    ["all", "总结正文"],
   ] as const) {
     await page.goto("/#/review?tab=" + tab + "&month=2024-02");
     const title = label.replace("正文", "");

@@ -219,19 +219,23 @@ export function Status({
               " An update is available. Save your work first. ",
             )}
           </p>
-          <button disabled={updates.applying} onClick={updates.dismiss}>
-            {t(" 稍后 ", " Later ")}
-          </button>
-          <button
-            className="primary"
-            disabled={updates.applying}
-            onClick={updates.apply}
-          >
-            <ActionIcon kind="check" />
-            {updates.applying
-              ? t("正在更新…", "Updating…")
-              : t("确认更新并重载", "Update and reload")}
-          </button>
+          <div className="updateNoticeActions">
+            <button disabled={updates.applying} onClick={updates.dismiss}>
+              {t(" 稍后 ", " Later ")}
+            </button>
+            <button
+              className="primary"
+              disabled={updates.applying}
+              onClick={updates.apply}
+            >
+              <ActionIcon kind="check" />
+              <span>
+                {updates.applying
+                  ? t("正在更新…", "Updating…")
+                  : t("确认更新并重载", "Update and reload")}
+              </span>
+            </button>
+          </div>
         </div>
       )}
     </div>

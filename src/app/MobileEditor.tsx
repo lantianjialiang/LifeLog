@@ -396,7 +396,7 @@ export function MobileEditor({
             </div>
             <div className="journalActions">
               <button
-                className="plain mobileSummary"
+                className="summaryEntry"
                 disabled={busy || settling || needsCommit || !text.trim()}
                 onClick={() => void open()}
               >

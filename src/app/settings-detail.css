@@ -290,7 +290,7 @@ main.settings:has(.medalRoom) {
 }
 
 .medalRoom .medalHeading p,
-.medalRoom :is(.medalGrid small, .medalNote, .medalDetail small) {
+.medalRoom :is(.medalGrid small, .medalNote p) {
   color: var(--text-2);
 }
 
@@ -313,42 +313,4 @@ main.settings:has(.medalRoom) {
 
 .medalRoom .medalArt {
   filter: none;
-}
-
-.medalRoom .medalDetail {
-  display: grid;
-  grid-template-columns: minmax(72px, 140px) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(12px, 4vw, 24px);
-  margin-block-start: 16px;
-  padding-block: 18px;
-  border-block: 1px solid var(--line);
-  text-align: start;
-}
-
-.medalRoom .medalDetail .medalArt {
-  width: 100%;
-  margin: 0;
-}
-
-.medalRoom .medalDetailText {
-  display: grid;
-  gap: 7px;
-  overflow-wrap: anywhere;
-}
-
-.medalRoom .medalDetailText p {
-  color: var(--text);
-  font-size: 14px;
-}
-
-.medalRoom .medalDetail progress {
-  width: min(100%, 200px);
-  accent-color: var(--accent);
-}
-
-@media (max-width: 480px) {
-  .medalRoom .medalDetail {
-    grid-template-columns: clamp(72px, 27vw, 120px) minmax(0, 1fr);
-  }
 }

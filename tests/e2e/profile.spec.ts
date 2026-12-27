@@ -38,6 +38,15 @@ test("nickname validation and local persistence, medal wall and detail navigatio
   await page.goto("/#/settings");
   await page.locator(".medalLink").click();
   await expect(page.locator(".medalGrid a")).toHaveCount(24);
+  const notes = page.locator(".medalNote p");
+  await expect(notes).toHaveText([
+    "勋章按当前日记和周记计算。",
+    "早起和夜航以本机时区的首次记录时间为准。",
+  ]);
+  await expect(notes.first()).toHaveCSS("text-align", "center");
+  await expect(notes.last()).toHaveCSS("text-align", "center");
+  await expect(notes.first()).toBeVisible();
+  await expect(notes.last()).toBeVisible();
   await page.getByText("千日长卷", { exact: true }).scrollIntoViewIfNeeded();
   await page.getByText("千日长卷", { exact: true }).click();
   await expect(page.locator(".medalDetail")).toContainText("1/1000");

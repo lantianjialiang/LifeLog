@@ -815,14 +815,6 @@ summary {
     display: none;
   }
 }
-.updateNotice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  color: var(--text-2);
-  font-size: 13px;
-}
 .searchResults {
   gap: 0;
 }
@@ -843,21 +835,31 @@ summary {
 }
 
 .updateNotice {
-  position: fixed;
-  z-index: 10;
-  top: calc(env(safe-area-inset-top) + 12px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(440px, calc(100% - 32px));
+  display: grid;
+  gap: 10px;
+  width: min(100%, 440px);
   background: var(--surface-raised);
   padding: 16px;
+  border: 1px solid var(--line);
   border-radius: 16px;
-  box-shadow: var(--shadow);
-  justify-content: flex-end;
 }
 .updateNotice p {
-  width: 100%;
   color: var(--text);
+}
+.updateNoticeActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px;
+}
+.updateNoticeActions button {
+  min-width: 0;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.today:has(> [role="status"] > :is(.updateNotice, .medalUnlockNotice))
+  > .composer {
+  grid-row: 3/5;
 }
 .restoreCloud {
   display: flex;

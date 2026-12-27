@@ -236,11 +236,10 @@
 .period {
   font-size: clamp(14px, 4.4vw, 17px);
   font-weight: 700;
-  margin: 8px 0 10px;
 }
 .period > button {
-  width: 40px;
-  min-width: 40px;
+  width: 44px;
+  min-width: 44px;
   padding: 0;
   flex: none;
   background: var(--surface);
@@ -266,7 +265,7 @@
   min-width: 0;
   text-align: center;
   font-size: inherit;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 .rhythm {
   display: flex;
@@ -441,10 +440,6 @@
 }
 .reviewMore {
   flex: none;
-}
-.recap .footnote {
-  margin-top: auto;
-  padding-top: 40px;
 }
 @media (max-width: 880px) {
   .figureRow {
@@ -625,21 +620,27 @@
 .fullEditor h2 {
   margin: 0;
 }
-.periodContent {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
+.recap:has(> :is(.periodContent, .weeklyReview)) {
+  --review-section-gap: 16px;
+  gap: var(--review-section-gap);
 }
-.periodContent > :not(.footnote) {
-  flex-shrink: 0;
-}
+.periodContent,
 .weeklyReview {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--review-section-gap);
 }
-.weeklyReview .period {
-  margin-bottom: 0;
+.periodContent > *,
+.weeklyReview > * {
+  flex-shrink: 0;
+}
+.periodList {
+  gap: 0;
+}
+.periodList h2,
+.periodContent > .footnote,
+.weeklyReview > [role="status"] {
+  margin: 0;
 }
 .weeklyReview strong {
   padding: 0;
@@ -736,6 +737,9 @@
   gap: 8px;
 }
 @media (max-width: 880px) {
+  .recap:has(> :is(.periodContent, .weeklyReview)) {
+    --review-section-gap: 12px;
+  }
   .reviewTabs button {
     padding-inline: 6px;
   }

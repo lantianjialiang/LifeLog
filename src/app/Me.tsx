@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ProfileAvatar, readProfile } from "./Profile";
 import { Link } from "react-router-dom";
 import { version } from "../../package.json";
-import { MedalLink, useWritingStats } from "./Medals";
+import { MedalLink, type useWritingStats } from "./Medals";
 import { Backup, type useBackup } from "./Backup";
 import { Model, useConfig } from "./Model";
 import { CheckForUpdates, type useUpdates } from "./Status";
@@ -123,6 +123,7 @@ export function Me({
   lang,
   mode,
   style,
+  stats,
   onLanguage,
   onTheme,
   onStyle,
@@ -132,12 +133,12 @@ export function Me({
   lang: Language;
   mode: Theme;
   style: InterfaceStyle;
+  stats: ReturnType<typeof useWritingStats>;
   onLanguage: (lang: Language) => void;
   onTheme: (mode: Theme) => void;
   onStyle: (style: InterfaceStyle) => void;
 }) {
   const { model } = useConfig();
-  const stats = useWritingStats();
   const profile = readProfile();
   const number = new Intl.NumberFormat(locale());
   const days = stats ? number.format(stats.days) : "—";

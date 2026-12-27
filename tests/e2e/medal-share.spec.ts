@@ -70,6 +70,12 @@ test("shares the preview PNG with the saved profile from an earned medal", async
   expect((await download).suggestedFilename()).toBe(shared[0]);
   await dialog.getByRole("button", { name: "关闭预览" }).click();
   await expect(dialog).toBeHidden();
+  await expect(share).toBeFocused();
+  await share.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(share).toBeFocused();
 
   await page.goto("/#/settings?panel=medals&id=run100");
   await expect(page.locator(".medalDetail")).toContainText("最长连续 1/100 天");

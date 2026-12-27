@@ -223,6 +223,7 @@ export function PeriodText({
             <textarea
               autoFocus
               aria-label={label}
+              placeholder={t("在这里写下回顾…", "Write your reflections here…")}
               readOnly={disabled || deleting}
               value={value}
               onChange={(e) => {

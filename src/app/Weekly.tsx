@@ -676,7 +676,7 @@ function Week({
         />
       )}
       <ChildSummaries
-        title={t("每日整理稿", "Daily AI drafts")}
+        title={t("每日整理", "Daily recaps")}
         rows={pages.map((p) => ({
           key: p.day,
           label: dateName(p.day) + " " + weekday(p.day),

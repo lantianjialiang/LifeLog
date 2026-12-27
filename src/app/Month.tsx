@@ -240,16 +240,10 @@ function Periods({
           )
         : "") +
       (tab > 0
-        ? t(
-            "年总结只读取月总结。",
-            "The annual summary reads monthly summaries. ",
-          )
+        ? t("年记只读取月记。", "The annual journal reads monthly journals. ")
         : "") +
       (tab === 2
-        ? t(
-            "全部总结只读取年总结。",
-            "The all-time summary reads annual summaries. ",
-          )
+        ? t("总结只读取年记。", "The all-time summary reads annual journals. ")
         : "") +
       t(
         "不会发送日记原文。\n确认使用 " +
@@ -317,7 +311,7 @@ function Periods({
   const title = [
     t("本月总结", "monthly summary"),
     t("年总结", "annual summary"),
-    t("全部总结", "all-time summary"),
+    t("总结", "all-time summary"),
   ][tab]!;
   const renderAction = (prepare?: () => Promise<Review | undefined | false>) =>
     busy ? (
@@ -380,17 +374,17 @@ function Periods({
   const journalTitle = [
     t("月记", "Monthly journal"),
     t("年记", "Annual journal"),
-    t("全部总结", "All-time summary"),
+    t("总结", "All-time summary"),
   ][tab]!;
   const writeLabel = [
     t("写月记", "Write monthly journal"),
     t("写年记", "Write annual journal"),
-    t("写全部总结", "Write all-time summary"),
+    t("写总结", "Write all-time summary"),
   ][tab]!;
   const label = [
     t("月记正文", "Monthly journal text"),
     t("年记正文", "Annual journal text"),
-    t("全部总结正文", "All-time summary text"),
+    t("总结正文", "All-time summary text"),
   ][tab]!;
   if (editing)
     return (
@@ -441,12 +435,12 @@ function Periods({
             " monthly summaries",
         )
       : t(
-          "基于 " + readyCount + "/" + children.length + " 个年总结",
+          "基于 " + readyCount + "/" + children.length + " 篇年记",
           "Based on " +
             readyCount +
             " of " +
             children.length +
-            " annual summaries",
+            " annual journals",
         );
   const emptyText = !n
     ? tab === 2
@@ -651,13 +645,7 @@ function Periods({
     />
   ) : (
     <NotePrompt
-      title={
-        !tab
-          ? t("我的月记", "My monthly journal")
-          : tab === 1
-            ? t("我的年记", "My annual journal")
-            : t("全部总结", "All-time summary")
-      }
+      title={tab === 1 ? t("我的年记", "My annual journal") : journalTitle}
       writeLabel={writeLabel}
       onWrite={() => openEditor(true)}
       ready={n > 0 ? ready : undefined}
@@ -715,7 +703,7 @@ function Periods({
       />
     ) : (
       <ChildSummaries
-        title={t("年总结", "Annual summaries")}
+        title={t("年记", "Annual journals")}
         rows={yearSpan.map((key) => {
           const review = cache.get(key);
           return {
@@ -724,7 +712,7 @@ function Periods({
             text: review?.text,
             hint: review
               ? node.children.find((c) => c.id === key)?.stale
-                ? t("年总结可更新", "Summary can be updated")
+                ? t("年记可更新", "Journal can be updated")
                 : t("尚未生成", "Not generated")
               : t("尚未生成", "Not generated"),
             onClick: () => switchTab(1, key + "-01"),
@@ -828,7 +816,7 @@ function Periods({
         }))}
       />
       {tab !== 2 && saved && timeline.length > 0 ? (
-        <>
+        <section className="periodList">
           {tab === 1 && <h2>{t("时间线", "Timeline")}</h2>}
           {timeline.map((line, i) => {
             const match = /(\d{1,2})月(?:(\d{1,2})日)?/.exec(line);
@@ -863,11 +851,11 @@ function Periods({
               </div>
             );
           })}
-        </>
+        </section>
       ) : null}
       <Themes days={days} />
       {!tab && past.length > 0 && (
-        <>
+        <section className="periodList">
           <h2>{t(" 那年今日 ", " On this day ")}</h2>
           {past.map((p) => (
             <Link key={p.day} className="lineRow" to={"/today?day=" + p.day}>
@@ -875,14 +863,14 @@ function Periods({
               <span>›</span>
             </Link>
           ))}
-        </>
+        </section>
       )}
 
       {tab === 2 && n > 0 && (
         <p className="footnote">
           {t(
-            " 点某一年查看年总结。生成时不发送日记原文。 ",
-            " Tap a year to view its summary. All-time reviews use annual summaries. ",
+            " 点某一年查看年记。生成时不发送日记原文。 ",
+            " Tap a year to view its journal. All-time summaries use annual journals. ",
           )}
         </p>
       )}

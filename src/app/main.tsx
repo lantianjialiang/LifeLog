@@ -20,7 +20,8 @@ import { Month } from "./Month";
 import "./style.css";
 import "./journal.css";
 import { Me, MePanel, mePanel } from "./Me";
-import { Medals } from "./Medals";
+import { Medals, useWritingStats } from "./Medals";
+import { MedalUnlockNotice } from "./MedalUnlockNotice";
 import { EditProfile, saveProfile } from "./Profile";
 import "./me.css";
 import "./review-draft.css";
@@ -143,6 +144,7 @@ function App() {
       return null;
     }
   });
+  const stats = useWritingStats();
   const backup = useBackup(data, (prefs) => {
     saveProfile(prefs.profile);
     setLanguage(prefs.language);
@@ -256,6 +258,7 @@ function App() {
         <Status updates={updates}>
           {backup.notice}
           {id === "today" && backup.reminder}
+          <MedalUnlockNotice medals={data ? stats?.medals : undefined} />
         </Status>
         {!standalone &&
           (id === "today" ? (
@@ -281,7 +284,7 @@ function App() {
           />
         ) : id === "settings" ? (
           panel === "medals" ? (
-            <Medals />
+            <Medals stats={stats} />
           ) : profileEditor ? (
             <EditProfile titleRef={title} />
           ) : panel ? (
@@ -293,6 +296,7 @@ function App() {
               lang={lang}
               mode={mode}
               style={style}
+              stats={stats}
               onLanguage={(value) => {
                 setLanguage(value);
                 chooseLanguage(value);

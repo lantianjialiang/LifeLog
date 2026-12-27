@@ -18,6 +18,7 @@ export function MedalShare({
   date: string;
   artwork: ReactNode;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const art = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -87,7 +88,12 @@ export function MedalShare({
 
   return (
     <>
-      <button className="medalShareButton" type="button" onClick={openPreview}>
+      <button
+        ref={trigger}
+        className="medalShareButton"
+        type="button"
+        onClick={openPreview}
+      >
         <ActionIcon kind="upload" />
         {t("分享勋章", "Share medal")}
       </button>
@@ -100,6 +106,7 @@ export function MedalShare({
           setProfile(undefined);
           setCard(undefined);
           setError("");
+          trigger.current?.focus({ preventScroll: true });
         }}
       >
         <header>

@@ -14,15 +14,19 @@ import { ActionIcon } from "./ActionIcon";
 import { MedalShare } from "./MedalShare";
 import "./medals.css";
 
-const wall = "/settings?panel=medals";
+export const wall = "/settings?panel=medals";
 export function useWritingStats() {
-  return useLiveQuery(() =>
-    db.transaction("r", [db.pages, db.weeks], async () =>
-      writingStats(await db.pages.toArray(), await db.weeks.toArray()),
-    ),
-  );
+  return useLiveQuery(async () => {
+    try {
+      return await db.transaction("r", [db.pages, db.weeks], async () =>
+        writingStats(await db.pages.toArray(), await db.weeks.toArray()),
+      );
+    } catch {
+      return undefined;
+    }
+  });
 }
-function description(id: MedalId) {
+export function description(id: MedalId) {
   const copy: Record<MedalId, [string, string, string, string]> = {
     days30: [
       "月满手记",
@@ -203,7 +207,7 @@ function progress(m: Milestone) {
           : t("天", "days"))
   );
 }
-function Art({ m }: { m: Milestone }) {
+export function Art({ m }: { m: Milestone }) {
   return (
     <span className="medalArt" aria-hidden="true">
       <MedalArt
@@ -238,11 +242,14 @@ export function MedalLink({
     </Link>
   );
 }
-export function Medals() {
+export function Medals({
+  stats,
+}: {
+  stats: ReturnType<typeof useWritingStats>;
+}) {
   const [params] = useSearchParams();
   const id = params.get("id");
   const { state } = useLocation();
-  const stats = useWritingStats();
   const active = stats?.medals.find((m) => m.id === id);
   const ready = !!stats;
   const root = useRef<HTMLDivElement>(null);
@@ -293,10 +300,18 @@ export function Medals() {
         {active ? t("返回", "Back") : t("我", "Me")}
       </Link>
       {active && copy ? (
-        <div className="medalDetail">
-          <Art m={active} />
+        <article
+          className="medalDetail"
+          data-earned={!!earnedDate}
+          aria-labelledby="medal-title"
+        >
+          <div className="medalDetailArt">
+            <Art m={active} />
+          </div>
           <div className="medalDetailText">
-            <h1 tabIndex={-1}>{copy.name}</h1>
+            <h1 id="medal-title" tabIndex={-1}>
+              {copy.name}
+            </h1>
             <p>{copy.rule}</p>
             {earnedDate ? (
               <small>
@@ -304,7 +319,7 @@ export function Medals() {
                 {active.id === "weekly" || active.id.startsWith("weeks")
                   ? t("周记起始日 ", "Week of ")
                   : t("记录日期 ", "Entry date ")}
-                {earnedDate}
+                <time dateTime={active.day}>{earnedDate}</time>
               </small>
             ) : (
               <>
@@ -337,7 +352,7 @@ export function Medals() {
               artwork={<Art m={active} />}
             />
           )}
-        </div>
+        </article>
       ) : (
         <>
           <div className="medalHeading">
@@ -367,12 +382,20 @@ export function Medals() {
               </Link>
             ))}
           </div>
-          <p className="medalNote">
-            {t(
-              "勋章按当前日记和周记计算。早起和夜航以本机时区的首次记录时间为准。",
-              "Based on current entries and journals. Writing times use your local time zone.",
-            )}
-          </p>
+          <div className="medalNote">
+            <p>
+              {t(
+                "勋章按当前日记和周记计算。",
+                "Based on current entries and journals.",
+              )}
+            </p>
+            <p>
+              {t(
+                "早起和夜航以本机时区的首次记录时间为准。",
+                "Writing times use your local time zone.",
+              )}
+            </p>
+          </div>
         </>
       )}
     </div>

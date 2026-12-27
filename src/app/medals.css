@@ -132,46 +132,102 @@ main.settings:has(.medalRoom) {
   font-weight: 500;
 }
 .medalGrid small,
-.medalRoom .medalNote,
-.medalDetail small {
+.medalNote p {
   color: #b8bcd4;
   font-size: clamp(11px, 2.9vw, 13px);
 }
 .medalRoom .medalNote {
   text-align: center;
   margin: 26px auto 0;
-  max-width: 35em;
+}
+.medalNote p {
+  margin: 0;
   line-height: 1.7;
 }
 .medalDetail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: clamp(14px, 3dvh, 26px);
+  width: min(100%, 460px);
+  margin: clamp(8px, 3dvh, 28px) auto 0;
+  padding: clamp(16px, 5vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
   text-align: center;
-  gap: 12px;
-  margin-top: clamp(38px, 10dvh, 98px);
 }
-.medalDetail .medalArt {
-  width: 64%;
-  max-width: 320px;
-  margin-bottom: 26px;
+[data-style="colorful"] .medalDetail[data-earned="true"] {
+  border-color: var(--notice-border);
+  background: linear-gradient(var(--notice-bg), var(--surface) 78%);
 }
-.medalDetail h1 {
-  font-size: 25px;
+.medalDetailArt {
+  display: grid;
+  place-items: center;
+  width: min(100%, clamp(136px, 36dvh, 268px));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--bg);
 }
-.medalDetail p {
-  font-size: 16px;
-  color: #eef0ff;
+[data-style="colorful"] .medalDetail[data-earned="true"] .medalDetailArt {
+  background: radial-gradient(var(--surface), transparent 72%);
+}
+.medalDetailArt > .medalArt {
+  width: 90%;
+}
+.medalDetailText {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.medalRoom .medalDetailText h1 {
+  font-size: clamp(24px, 6vw, 32px);
+}
+.medalDetailText p {
+  font-size: 15px;
   margin: 0;
 }
-.medalDetail small {
+.medalDetailText small {
+  margin-block-start: 4px;
+}
+.medalDetailText :is(small, time) {
+  color: var(--text-2);
   font-size: 13px;
 }
 .medalDetail progress {
-  width: min(64%, 220px);
-  accent-color: #f4d17e;
+  appearance: none;
+  width: min(100%, 228px);
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--accent-soft);
 }
-.medalShareButton,
+.medalDetail progress::-webkit-progress-bar {
+  background: var(--accent-soft);
+}
+.medalDetail progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.medalDetail progress::-moz-progress-bar {
+  background: var(--accent);
+}
+.medalDetail > .medalShareButton {
+  width: 100%;
+  border-color: var(--accent-fill);
+  color: var(--on-accent);
+  background: var(--accent-fill);
+  font-weight: 600;
+  white-space: nowrap;
+  gap: 7px;
+  min-height: 48px;
+  border-radius: 12px;
+}
+.medalDetail > .medalShareButton:hover {
+  background: color-mix(in srgb, var(--accent-fill) 92%, black);
+}
 .medalShareActions > button,
 .medalShareActions > a {
   display: inline-flex;
@@ -186,9 +242,6 @@ main.settings:has(.medalRoom) {
   background: #f7df98;
   color: #25223b;
   font-weight: 600;
-}
-.medalShareButton {
-  margin-top: 6px;
 }
 .medalShareDialog {
   box-sizing: border-box;
@@ -229,9 +282,12 @@ main.settings:has(.medalRoom) {
   border: 0;
   background: transparent;
 }
-.medalShareDialog :is(button, a):focus-visible,
-.medalShareButton:focus-visible {
+.medalShareDialog :is(button, a):focus-visible {
   outline: 2px solid #ffdc87;
+  outline-offset: 3px;
+}
+.medalShareButton:focus-visible {
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 .medalSharePreview {
@@ -265,6 +321,13 @@ main.settings:has(.medalRoom) {
 .medalShareActions > a {
   color: #f7df98;
   background: transparent;
+}
+@media (max-height: 500px) {
+  .medalDetail {
+    gap: 12px;
+    margin-block-start: 0;
+    padding-block: 14px;
+  }
 }
 @media (min-width: 881px) {
   main.settings:has(.medalRoom) {

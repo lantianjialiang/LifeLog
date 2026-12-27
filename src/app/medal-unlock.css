@@ -1,0 +1,57 @@
+.medalUnlockNotice {
+  display: grid;
+  grid-template-columns: clamp(48px, 15vw, 72px) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px 12px;
+  width: min(100%, 440px);
+  padding: 10px 10px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.medalUnlockNotice + .updateNotice,
+.notice + .medalUnlockNotice {
+  margin-top: 8px;
+}
+@media (max-width: 880px) {
+  .today > [role="status"] > .medalUnlockNotice:first-child {
+    margin-top: 8px;
+  }
+}
+[data-style="colorful"] .medalUnlockNotice {
+  border-color: var(--notice-border);
+  background: color-mix(in srgb, var(--notice-bg) 55%, var(--surface));
+}
+.medalUnlockText p {
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.medalUnlockText a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.medalUnlockClose {
+  align-self: start;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+.medalUnlockClose > .actionIcon[data-kind="cancel"] {
+  display: inline-grid;
+  place-items: center;
+  margin: 0;
+  background: none;
+  color: inherit;
+}

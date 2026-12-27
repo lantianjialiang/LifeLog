@@ -144,12 +144,15 @@ export function Calendar({ today }: { today: string }) {
                       : t("写日记", "Write entry")}
                   </Link>
                   {raw ? (
-                    <Link className="btn soft mobile" to={link + "&summary=1"}>
+                    <Link
+                      className="mobile summaryEntry"
+                      to={link + "&summary=1"}
+                    >
                       <ActionIcon kind="ai" />
                       {t(" AI 总结 ", " AI summary ")}
                     </Link>
                   ) : (
-                    <button className="btn soft mobile" disabled>
+                    <button className="mobile summaryEntry" disabled>
                       <ActionIcon kind="ai" />
                       {t(" AI 总结 ", " AI summary ")}
                     </button>

@@ -44,8 +44,8 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
     ],
     [
       "全部",
-      "写全部总结",
-      "全部总结正文",
+      "写总结",
+      "总结正文",
       "## 人生阶段\n2026年 新阶段\n## 一直在意的事\n健康",
     ],
   ] as const) {
@@ -86,7 +86,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
     await page.getByText(tab, { exact: true }).click();
     await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
   }
-  await page.getByRole("button", { name: "编辑全部总结" }).click();
+  await page.getByRole("button", { name: "编辑总结" }).click();
   await expect(page.locator(".reviewDraftCount")).toBeVisible();
   await expect(
     page.getByRole("button", { name: /重新生成|更新.*总结|生成.*总结/ }),
@@ -103,9 +103,29 @@ test("calendar opens the selected summary and returns to the same date", async (
 }) => {
   const day = "2024-02-29";
   await mockDailySummary(page, "初版整理稿");
+  await page.addInitScript(() =>
+    localStorage.setItem("lifelog-style", "colorful"),
+  );
   await page.goto("/#/today?day=" + day);
   await page.getByLabel("日记原文").fill("闰日");
   await expect(page.getByText("日记已保存")).toBeVisible();
+  const summaryStyle = (el: HTMLElement) => {
+    const style = getComputedStyle(el);
+    const icon = getComputedStyle(el.querySelector(".actionIcon")!);
+    return [
+      style.backgroundColor,
+      style.color,
+      style.fontSize,
+      style.fontWeight,
+      icon.backgroundColor,
+      icon.color,
+    ];
+  };
+  const todayStyle = await page
+    .getByRole("button", { name: "AI 总结", exact: true })
+    .evaluate(summaryStyle);
+  expect(todayStyle[0]).toBe("rgba(0, 0, 0, 0)");
+  expect(todayStyle[4]).toBe("rgba(0, 0, 0, 0)");
   await page.goto("/#/calendar");
   await expect(page.locator("main.calendar")).toHaveCSS(
     "background-color",
@@ -115,7 +135,12 @@ test("calendar opens the selected summary and returns to the same date", async (
   await expect(page.locator(".calDetail .actions")).toHaveCSS("width", "330px");
   await page.getByLabel("月份").fill("2024-02");
   await page.getByLabel(day).click();
-  await page.getByRole("link", { name: "AI 总结", exact: true }).click();
+  const calendarSummary = page.getByRole("link", {
+    name: "AI 总结",
+    exact: true,
+  });
+  expect(await calendarSummary.evaluate(summaryStyle)).toEqual(todayStyle);
+  await calendarSummary.click();
   await expect(page.locator(".summaryCard .reading")).toHaveCount(0);
   await page.getByLabel("更多").click();
   await expect(page.locator("details.more[open]")).toHaveCount(1);
@@ -260,7 +285,9 @@ test("review chains daily drafts, weekly, monthly, annual and all-time summaries
     await generateDailySummary(page);
   }
   await page.goto("/#/review?tab=week&week=2026-12-21");
-  await expect(page.locator(".childSummaries")).toContainText("每日整理稿");
+  await expect(
+    page.getByRole("heading", { name: "每日整理", exact: true }),
+  ).toBeVisible();
   await expect(page.locator(".childSummaries")).toContainText(
     "每日整理 2026-12-22",
   );
@@ -298,12 +325,14 @@ test("review chains daily drafts, weekly, monthly, annual and all-time summaries
   ).toContain("月记起稿");
 
   await page.goto("/#/review?tab=all&month=2026-12");
-  await expect(page.locator(".childSummaries")).toContainText("年总结");
+  await expect(
+    page.getByRole("heading", { name: "年记", exact: true }),
+  ).toBeVisible();
   await expect(page.locator(".childSummaries")).toContainText("年记起稿");
   await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
-  await page.getByRole("button", { name: "写全部总结", exact: true }).click();
+  await page.getByRole("button", { name: "写总结", exact: true }).click();
   page.once("dialog", (d) => void d.accept());
-  await page.getByRole("button", { name: "生成全部总结", exact: true }).click();
+  await page.getByRole("button", { name: "生成总结", exact: true }).click();
   await page.getByRole("button", { name: "‹ 回顾" }).click();
   await expect(page.locator(".reviewExcerpt")).toHaveText("全部总结起稿");
   expect(

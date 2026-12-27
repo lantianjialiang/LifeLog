@@ -41,37 +41,40 @@ test("review keeps entry text private and shows model connection only in editors
   await expect(page.getByLabel("日记原文")).toHaveValue("");
 });
 
-test("review pages keep the same gap between period navigation and figures", async ({
+test("review pages keep a consistent gap between visible sections", async ({
   page,
 }) => {
   await page.goto("/#/today?day=2026-12-26");
   await page.getByLabel("日记原文").fill("测试留白");
   await expect(page.getByText("日记已保存")).toBeVisible();
-  const gaps: number[] = [];
   for (const url of [
     "/#/review?tab=week&week=2026-12-21",
     "/#/review?tab=month&month=2026-12",
-    "/#/review?tab=year&month=2026",
+    "/#/review?tab=year&month=2026-12",
     "/#/review?tab=all",
   ]) {
     await page.goto(url);
     await expect(page.locator(".period")).toBeVisible();
     await expect(page.locator(".figures")).toBeVisible();
     await expect(page.locator(".periodActions")).toBeHidden();
-    gaps.push(
-      await page.evaluate(() => {
-        const period = document
-          .querySelector(".period")!
-          .getBoundingClientRect();
-        const figures = document
-          .querySelector(".figures")!
-          .getBoundingClientRect();
-        return Math.round(figures.top - period.bottom);
-      }),
-    );
+    const stack = page.locator(".weeklyReview, .periodContent");
+    for (const [width, gap] of [
+      [390, 12],
+      [881, 16],
+    ] as const) {
+      await page.setViewportSize({ width, height: 844 });
+      const gaps = await stack.evaluate((element) => {
+        const boxes = [...element.children]
+          .map((child) => child.getBoundingClientRect())
+          .filter((box) => box.height > 0);
+        return boxes
+          .slice(1)
+          .map((box, index) => box.top - boxes[index]!.bottom);
+      });
+      expect(gaps.length).toBeGreaterThanOrEqual(3);
+      for (const sectionGap of gaps) expect(sectionGap).toBeCloseTo(gap);
+    }
   }
-  expect(new Set(gaps).size).toBe(1);
-  expect(gaps[0]).toBe(8);
 });
 
 test("daily and review editor menus share the same size", async ({ page }) => {
