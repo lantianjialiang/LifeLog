@@ -22,16 +22,22 @@ test("review keeps entry text private and shows model connection only in editors
     page.getByRole("link", { name: "连接 AI 模型", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "写周记", exact: true }).click();
-  await expect(
-    page.getByRole("link", { name: "连接 AI 模型", exact: true }),
-  ).toHaveCount(1);
+  const connect = page.getByRole("link", { name: "连接 AI 模型", exact: true });
+  const weekEntries = page.getByRole("button", { name: "本周日记" });
+  await expect(connect).toHaveCSS("padding-inline-start", "12px");
+  await expect(weekEntries).toHaveCSS("padding-inline-end", "12px");
+  const idleBackground = await weekEntries.evaluate(
+    (control) => getComputedStyle(control).backgroundColor,
+  );
+  await weekEntries.click();
+  await expect(weekEntries).toHaveAttribute("aria-expanded", "true");
+  await connect.hover();
+  await expect(weekEntries).not.toHaveCSS("background-color", idleBackground);
   await page.getByRole("button", { name: "‹ 回顾" }).click();
   await page.getByRole("button", { name: "月", exact: true }).click();
   await page.getByLabel("回顾月份").fill("2024-02");
   await page.getByRole("button", { name: "写月记", exact: true }).click();
-  await expect(
-    page.getByRole("link", { name: "连接 AI 模型", exact: true }),
-  ).toHaveCount(1);
+  await expect(connect).toHaveCSS("padding-inline-end", "12px");
   await page.getByRole("button", { name: "‹ 回顾" }).click();
   await page.setViewportSize({ width: 320, height: 844 });
   await page.getByRole("button", { name: "月", exact: true }).click();

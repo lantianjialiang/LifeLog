@@ -71,6 +71,14 @@ for (const style of ["plain", "colorful"] as const) {
       name: "重新生成",
       exact: true,
     });
+    await expect(regenerate).toHaveCSS("padding-inline-start", "12px");
+    await expect(regenerate).toHaveCSS("padding-inline-end", "12px");
+    await preview.hover();
+    const idleBackground = await regenerate.evaluate(
+      (control) => getComputedStyle(control).backgroundColor,
+    );
+    await regenerate.hover();
+    await expect(regenerate).not.toHaveCSS("background-color", idleBackground);
     const more = page.getByLabel("更多", { exact: true });
     const copy = page.getByRole("button", { name: "复制", exact: true });
     const long = Array.from(

@@ -253,6 +253,32 @@ html[data-keyboard="open"] .reviewDraftScroll {
   color: var(--text-2);
   opacity: 0.7;
 }
+
+:is(.dailyDraftPage, .reviewDraft)
+  > .between
+  :is(.plain, .journalActions > button.soft) {
+  justify-content: center;
+  padding-inline: 12px;
+  border-radius: 12px;
+  background: transparent;
+}
+
+:is(.dailyDraftPage, .reviewDraft) > .between .more > summary {
+  border-radius: 12px;
+}
+
+:is(.dailyDraftPage, .reviewDraft)
+  > .between
+  :is(.plain, .journalActions > button.soft, .more > summary):not(:disabled):is(
+    :hover,
+    :active,
+    :focus-visible,
+    [aria-expanded="true"],
+    .more[open] > summary
+  ) {
+  background: var(--accent-soft);
+}
+
 .dailyDraftBody .journalPreview {
   font-size: 17px;
   line-height: 1.75;

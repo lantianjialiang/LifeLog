@@ -21,6 +21,8 @@ function writeAutoUpdate(on: boolean) {
   }
 }
 
+type ManualCheck = { worker?: ServiceWorker };
+
 export function useUpdates() {
   const [offline, setOffline] = useState(!navigator.onLine);
   const [waiting, setWaiting] = useState<ServiceWorker>();
@@ -31,43 +33,60 @@ export function useUpdates() {
   const [ready, setReady] = useState(false);
   const [auto, chooseAuto] = useState(readAutoUpdate);
   const autoRef = useRef(auto);
-  const manualRef = useRef(false);
+  const manualCheck = useRef<ManualCheck | undefined>(undefined);
+  const checkingRef = useRef(false);
   const registration = useRef<ServiceWorkerRegistration | undefined>(undefined);
 
   function setAuto(on: boolean) {
     autoRef.current = on;
     chooseAuto(on);
     writeAutoUpdate(on);
-    if (!on) {
-      manualRef.current = false;
+    if (on) {
+      void check();
+    } else {
+      manualCheck.current = undefined;
       setWaiting(undefined);
       setMessage("");
     }
   }
 
   async function check(manual = false) {
+    if (!manual && !autoRef.current) return;
     const reg = registration.current;
     if (!reg || !navigator.onLine || document.hidden) return;
     if (reg.waiting) {
       setWaiting(reg.waiting);
       return;
     }
-    if (!manual && !autoRef.current) return;
-    if (manual) manualRef.current = true;
+    if (checkingRef.current) return;
+    const request: ManualCheck | undefined = manual ? {} : undefined;
+    if (request) manualCheck.current = request;
+    checkingRef.current = true;
     setChecking(true);
     setMessage("");
     try {
       await reg.update();
+      if (request ? manualCheck.current !== request : !autoRef.current) return;
       setError(false);
-      if (reg.waiting) setWaiting(reg.waiting);
-      else if (manual && !reg.installing)
-        setMessage(t("已是最新版本", "You are up to date"));
+      if (reg.waiting) {
+        if (request) manualCheck.current = undefined;
+        setWaiting(reg.waiting);
+      } else if (request) {
+        request.worker ??= reg.installing ?? undefined;
+        if (!request.worker) {
+          manualCheck.current = undefined;
+          setMessage(t("已是最新版本", "You are up to date"));
+        }
+      }
     } catch {
-      if (manual)
+      if (request && manualCheck.current === request) {
+        manualCheck.current = undefined;
         setMessage(
           t("检查失败，请稍后重试", "Update check failed. Try again later."),
         );
+      }
     } finally {
+      checkingRef.current = false;
       setChecking(false);
     }
   }
@@ -93,16 +112,19 @@ export function useUpdates() {
           const watch = () => {
             const worker = reg.installing;
             if (!worker || !reg.active) return;
-            setMessage("");
+            const request = manualCheck.current;
+            if (request) request.worker ??= worker;
+            if (autoRef.current || request?.worker === worker) setMessage("");
             worker.addEventListener(
               "statechange",
               () => {
-                if (
-                  worker.state === "installed" &&
-                  (autoRef.current || manualRef.current)
-                )
-                  setWaiting(worker);
-                if (worker.state === "redundant")
+                const state = worker.state;
+                if (state !== "installed" && state !== "redundant") return;
+                const manual = manualCheck.current?.worker === worker;
+                if (!autoRef.current && !manual) return;
+                if (manual) manualCheck.current = undefined;
+                if (state === "installed") setWaiting(worker);
+                else
                   setMessage(
                     t(
                       "更新下载失败，请重试",
@@ -115,8 +137,9 @@ export function useUpdates() {
           };
           reg.addEventListener("updatefound", watch, { signal });
           watch();
-          if (reg.waiting) setWaiting(reg.waiting);
-          else if (reg.active && !reg.installing) void check();
+          if (reg.waiting) {
+            if (autoRef.current) setWaiting(reg.waiting);
+          } else if (reg.active && !reg.installing) void check();
         })
         .catch(() => setError(true));
     }
@@ -125,7 +148,7 @@ export function useUpdates() {
 
   function apply() {
     if (!waiting || applying) return;
-    manualRef.current = false;
+    manualCheck.current = undefined;
     if (waiting.state === "activated" || waiting.state === "redundant") {
       window.location.reload();
       return;
@@ -154,7 +177,7 @@ export function useUpdates() {
     setAuto,
     apply,
     dismiss: () => {
-      manualRef.current = false;
+      manualCheck.current = undefined;
       setWaiting(undefined);
     },
     check: () => void check(true),

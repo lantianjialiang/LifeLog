@@ -5,6 +5,16 @@
     min-height: 0;
   }
 
+  html[data-keyboard="open"]
+    .layout:has(> .today > .mobileJournal > textarea:focus)
+    > aside {
+    display: none;
+  }
+
+  html[data-keyboard="open"] main.today:has(> .mobileJournal > textarea:focus) {
+    padding-bottom: 0;
+  }
+
   .mobileJournalHeader {
     position: relative;
     z-index: 2;
@@ -145,7 +155,6 @@ main.today:has(> .dailyDraftPlain) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding-inline: 0 10px;
 }
 
 .dailyDraftHeading {

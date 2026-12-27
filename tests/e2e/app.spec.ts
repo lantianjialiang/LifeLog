@@ -112,17 +112,19 @@ test.describe("mobile tab activation", () => {
       ).toBeLessThanOrEqual(1);
     }
   });
-  test("typing keeps the caret visible in the diary above the keyboard", async ({
+  test("the diary hides navigation and follows the caret above the keyboard", async ({
     page,
   }) => {
     await page.goto("/#/today");
     const diary = page.getByLabel("日记原文");
+    const navigation = page.getByRole("navigation", { name: "主导航" });
     const lines = Array.from(
       { length: 70 },
       (_, index) => `日记第${index + 1}行`,
     );
     const entry = lines.join("\n");
     await diary.fill(entry);
+    await expect(navigation).toBeVisible();
     const fullHeight = await diary.evaluate((el) => el.clientHeight);
 
     const visibleHeight = 440;
@@ -140,13 +142,20 @@ test.describe("mobile tab activation", () => {
       { visibleHeight, offsetTop },
     );
 
+    await expect(navigation).toBeHidden();
     const header = page.locator(".mobileJournalHeader");
     await expect
       .poll(async () => (await header.boundingBox())!.y)
       .toBeGreaterThanOrEqual(offsetTop - 1);
     await expect
-      .poll(() => diary.evaluate((el) => el.getBoundingClientRect().bottom))
-      .toBeLessThanOrEqual(offsetTop + visibleHeight + 1);
+      .poll(() =>
+        diary.evaluate(
+          (el, keyboardTop) =>
+            Math.abs(el.getBoundingClientRect().bottom - keyboardTop),
+          offsetTop + visibleHeight,
+        ),
+      )
+      .toBeLessThanOrEqual(1);
     const keyboardHeight = await diary.evaluate((el) => el.clientHeight);
     expect(keyboardHeight).toBeGreaterThan(60);
     expect(keyboardHeight).toBeLessThan(fullHeight);
@@ -186,6 +195,14 @@ test.describe("mobile tab activation", () => {
       )
       .toBe(true);
     await expect(header.getByLabel("更多")).toBeInViewport();
+
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Reflect.deleteProperty(viewport, "height");
+      Reflect.deleteProperty(viewport, "offsetTop");
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    await expect(navigation).toBeVisible();
   });
   test("one navigation per tap even when no click follows", async ({
     page,
