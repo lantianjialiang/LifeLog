@@ -33,7 +33,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await expect(page.getByLabel("日记原文")).toHaveValue("私密原文");
   await page.goto("/#/review");
   await page.getByText("全部", { exact: true }).click();
-  await expect(page.getByText("生成全部总结")).toBeVisible();
+  await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
   for (const [tab, writeLabel, field, body] of [
     ["月", "写月记", "月记正文", "## 本月一句话\n月度记录"],
     [
@@ -84,9 +84,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await page.getByLabel("回顾月份").fill("2026-12");
   for (const tab of ["月", "年", "全部"]) {
     await page.getByText(tab, { exact: true }).click();
-    await expect(
-      page.getByRole("button", { name: /重新生成|更新.*总结|生成.*总结/ }),
-    ).toBeVisible();
+    await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
   }
   await page.getByRole("button", { name: "编辑全部总结" }).click();
   await expect(page.locator(".reviewDraftCount")).toBeVisible();
@@ -266,15 +264,21 @@ test("review chains daily drafts, weekly, monthly, annual and all-time summaries
   await expect(page.locator(".childSummaries")).toContainText(
     "每日整理 2026-12-22",
   );
+  await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
+  await page.getByRole("button", { name: "写周记", exact: true }).click();
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "用 AI 起稿", exact: true }).click();
+  await page.getByRole("button", { name: "‹ 回顾" }).click();
   await expect(page.locator(".reviewExcerpt")).toHaveText("周记起稿");
 
   await page.goto("/#/review?tab=month&month=2026-12");
   await expect(page.locator(".childSummaries")).toContainText("周记");
   await expect(page.locator(".childSummaries")).toContainText("周记起稿");
+  await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
+  await page.getByRole("button", { name: "写月记", exact: true }).click();
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "生成本月总结", exact: true }).click();
+  await page.getByRole("button", { name: "‹ 回顾" }).click();
   await expect(page.locator(".reviewExcerpt")).toHaveText("月记起稿");
   const monthly = payloads.find((p) => "周记" in p)!;
   expect(JSON.stringify(monthly["周记"])).toContain("周记起稿");
@@ -283,8 +287,11 @@ test("review chains daily drafts, weekly, monthly, annual and all-time summaries
   await page.goto("/#/review?tab=year&month=2026-12");
   await expect(page.locator(".childSummaries")).toContainText("月记");
   await expect(page.locator(".childSummaries")).toContainText("月记起稿");
+  await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
+  await page.getByRole("button", { name: "写年记", exact: true }).click();
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "生成年总结", exact: true }).click();
+  await page.getByRole("button", { name: "‹ 回顾" }).click();
   await expect(page.locator(".reviewExcerpt")).toHaveText("年记起稿");
   expect(
     JSON.stringify(payloads.find((p) => "月总结" in p)!["月总结"]),
@@ -293,8 +300,11 @@ test("review chains daily drafts, weekly, monthly, annual and all-time summaries
   await page.goto("/#/review?tab=all&month=2026-12");
   await expect(page.locator(".childSummaries")).toContainText("年总结");
   await expect(page.locator(".childSummaries")).toContainText("年记起稿");
+  await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
+  await page.getByRole("button", { name: "写全部总结", exact: true }).click();
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "生成全部总结", exact: true }).click();
+  await page.getByRole("button", { name: "‹ 回顾" }).click();
   await expect(page.locator(".reviewExcerpt")).toHaveText("全部总结起稿");
   expect(
     JSON.stringify(payloads.find((p) => "年总结" in p)!["年总结"]),

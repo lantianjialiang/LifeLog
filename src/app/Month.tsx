@@ -319,10 +319,7 @@ function Periods({
     t("年总结", "annual summary"),
     t("全部总结", "all-time summary"),
   ][tab]!;
-  const renderAction = (
-    prepare?: () => Promise<Review | undefined | false>,
-    connect = true,
-  ) =>
+  const renderAction = (prepare?: () => Promise<Review | undefined | false>) =>
     busy ? (
       <button
         className="plain topAction"
@@ -356,11 +353,9 @@ function Periods({
         </button>
       ) : null
     ) : !config.model ? (
-      connect ? (
-        <Link className="plain topAction" to="/settings?panel=model">
-          {t("连接 AI 模型", "Connect AI model")}
-        </Link>
-      ) : null
+      <Link className="plain topAction" to="/settings?panel=model">
+        {t("连接 AI 模型", "Connect AI model")}
+      </Link>
     ) : (
       <button
         className="plain topAction"
@@ -670,10 +665,7 @@ function Periods({
     />
   );
   const periodActions = (
-    <div className="periodActions">
-      {renderAction(undefined, false)}
-      {info && <p role="status">{info}</p>}
-    </div>
+    <div className="periodActions">{info && <p role="status">{info}</p>}</div>
   );
   const weekGroups = new Map<string, typeof days>();
   for (const p of days) {

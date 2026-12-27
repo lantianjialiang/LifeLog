@@ -280,12 +280,18 @@ test("zip keeps weekly and monthly summaries fresh after import", async ({
   await expect(page.getByText("日记已保存")).toBeVisible();
   await generateDailySummary(page);
   await page.goto("/#/review?tab=week&week=2026-12-21");
+  await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
+  await page.getByRole("button", { name: "写周记", exact: true }).click();
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "用 AI 起稿", exact: true }).click();
+  await page.getByRole("button", { name: "‹ 回顾" }).click();
   await expect(page.locator(".reviewExcerpt")).toHaveText("周记起稿");
   await page.goto("/#/review?tab=month&month=2026-12");
+  await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
+  await page.getByRole("button", { name: "写月记", exact: true }).click();
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "生成本月总结", exact: true }).click();
+  await page.getByRole("button", { name: "‹ 回顾" }).click();
   await expect(page.locator(".reviewExcerpt")).toHaveText("月记起稿");
 
   await page.goto("/#/settings?panel=backup");

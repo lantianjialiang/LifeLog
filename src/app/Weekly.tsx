@@ -261,26 +261,24 @@ function Week({
       lock(false);
     }
   }
-  const ai = config.model ? (
-    <button
-      className="plain topAction"
-      disabled={deleting}
-      onClick={() => (busy ? ctrl.current?.abort() : void generate())}
-    >
-      {busy
-        ? t("取消起稿", "Cancel drafting")
-        : mode
-          ? value.trim()
+  const ai = mode ? (
+    config.model ? (
+      <button
+        className="plain topAction"
+        disabled={deleting}
+        onClick={() => (busy ? ctrl.current?.abort() : void generate())}
+      >
+        {busy
+          ? t("取消起稿", "Cancel drafting")
+          : value.trim()
             ? t("重新生成", "Regenerate")
-            : t("AI 起稿", "Draft with AI")
-          : note?.text
-            ? t("重新生成周记", "Regenerate weekly journal")
             : t("用 AI 起稿", "Draft with AI")}
-    </button>
-  ) : mode ? (
-    <Link className="plain topAction" to="/settings?panel=model">
-      {t("连接 AI 模型", "Connect AI model")}
-    </Link>
+      </button>
+    ) : (
+      <Link className="plain topAction" to="/settings?panel=model">
+        {t("连接 AI 模型", "Connect AI model")}
+      </Link>
+    )
   ) : null;
   async function removeNote() {
     if (busy || deletingRef.current || (!base.current && !draft.current.trim()))
@@ -620,7 +618,6 @@ function Week({
         </button>
       </div>
       <div className="periodActions">
-        {ai}
         {batch.current ? (
           <button
             className="plain topAction"
