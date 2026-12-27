@@ -3,7 +3,7 @@ import { ActionIcon } from "./ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, bodyOf } from "../infra/db/local";
+import { db, bodyOf, type Review } from "../infra/db/local";
 import { range, shiftDay, weekNumber } from "../domain/dates";
 import { dateName } from "./DayHeader";
 import { config } from "./Model";
@@ -16,6 +16,7 @@ import {
   generate,
   usable,
 } from "../features/review/reviews";
+import { ReviewCard } from "./ReviewDraft";
 import { PeriodText } from "./PeriodText";
 import { Themes, sections, linesOf } from "./Reading";
 import { Rhythm, levelOf, type Cell } from "./Rhythm";
@@ -30,6 +31,7 @@ import {
   type Figure,
 } from "./Figures";
 import { Weekly } from "./Weekly";
+import { NotePrompt } from "./NotePrompt";
 import { t, locale } from "./language";
 function periodText(id: string) {
   if (id === "all") return t("全部", "All-time");
@@ -75,7 +77,10 @@ export function Month({ today }: { today: string }) {
         "recap " + (weekly ? "weekRecap" : ["byMonth", "byYear", "byAll"][tab])
       }
     >
-      <div className="segments reviewTabs" hidden={weekly && !!mode}>
+      <div
+        className="segments reviewTabs"
+        hidden={weekly ? !!mode : mode === "write"}
+      >
         {[
           t("周", "Week"),
           t("月", "Month"),
@@ -99,6 +104,14 @@ export function Month({ today }: { today: string }) {
           today={today}
           tab={tab}
           month={month}
+          editing={mode === "write"}
+          openEditor={(open) =>
+            setParams({
+              tab: ["month", "year", "all"][tab]!,
+              month,
+              ...(open ? { mode: "write" } : {}),
+            })
+          }
           switchTab={switchTab}
           busy={busy}
           lock={lock}
@@ -112,6 +125,8 @@ function Periods({
   tab,
   month,
   switchTab,
+  editing,
+  openEditor,
   busy,
   lock,
 }: {
@@ -119,6 +134,8 @@ function Periods({
   tab: number;
   month: string;
   switchTab: (i: number, month?: string) => void;
+  editing: boolean;
+  openEditor: (open: boolean) => void;
   busy: boolean;
   lock: (busy: boolean) => void;
 }) {
@@ -159,7 +176,12 @@ function Periods({
     .flatMap((t) => t.days);
   const skipped = pendingDays.filter((p) => !usable(p));
   const blocked = tasks.find((t) => t.id.length === 7 && !t.days.some(usable));
-  async function run() {
+  async function run(prepare?: () => Promise<Review | undefined | false>) {
+    if (prepare) {
+      const latest = await prepare();
+      if (latest === false) return;
+      node.saved = latest;
+    }
     if (blocked) {
       msg(
         t(
@@ -299,84 +321,99 @@ function Periods({
     t("年总结", "annual summary"),
     t("全部总结", "all-time summary"),
   ][tab]!;
-  const action = busy ? (
-    <button onClick={() => controller.current?.abort()}>
-      <ActionIcon kind="cancel" />
-      {t(" 取消生成 ", " Cancel generation ")}
-    </button>
-  ) : !n ? (
-    saved ? (
-      <button
-        className="soft"
-        onClick={() => {
-          if (
-            confirm(
-              t(
-                "已无日记，清除这份旧总结？",
-                "There are no entries left. Remove this old summary?",
-              ),
-            )
-          )
-            void db.reviews
-              .delete(id)
-              .catch(() =>
-                msg(t("清除失败，请重试。", "Could not clear it. Try again.")),
-              );
-        }}
-      >
-        <ActionIcon kind="trash" />
-        {t(" 清除旧总结 ", " Clear old summary ")}
+  const renderAction = (
+    prepare?: () => Promise<Review | undefined | false>,
+    connect = true,
+  ) =>
+    busy ? (
+      <button onClick={() => controller.current?.abort()}>
+        <ActionIcon kind="cancel" />
+        {t(" 取消生成 ", " Cancel generation ")}
       </button>
+    ) : !n ? (
+      saved ? (
+        <button
+          className="soft"
+          onClick={() => {
+            if (
+              confirm(
+                t(
+                  "已无日记，清除这份旧总结？",
+                  "There are no entries left. Remove this old summary?",
+                ),
+              )
+            )
+              void db.reviews
+                .delete(id)
+                .catch(() =>
+                  msg(
+                    t("清除失败，请重试。", "Could not clear it. Try again."),
+                  ),
+                );
+          }}
+        >
+          <ActionIcon kind="trash" />
+          {t(" 清除旧总结 ", " Clear old summary ")}
+        </button>
+      ) : (
+        <p>{t(" 暂无记录 ", " No entries ")}</p>
+      )
+    ) : !config.model ? (
+      connect ? (
+        <div className="summaryChoices">
+          <ConnectModel />
+        </div>
+      ) : null
     ) : (
-      <p>{t(" 暂无记录 ", " No entries ")}</p>
-    )
-  ) : !config.model ? (
-    <div className="summaryChoices">
-      <ConnectModel />
-    </div>
-  ) : (
-    <button
-      aria-label={
-        saved && node.stale ? title + t("可更新", "can be updated") : undefined
-      }
-      className={tab ? "primary actionFill" : "soft actionFill"}
-      onClick={() => void run()}
-    >
-      <ActionIcon kind="ai" />
-      {!saved
-        ? t("生成", "Generate ") + title
-        : node.stale
-          ? t("更新", "Update ") + title
-          : t("重新生成", "Regenerate")}
-    </button>
-  );
+      <button
+        aria-label={
+          saved && node.stale
+            ? title + t("可更新", "can be updated")
+            : undefined
+        }
+        className={tab ? "primary actionFill" : "soft actionFill"}
+        onClick={() => void run(prepare)}
+      >
+        <ActionIcon kind="ai" />
+        {!saved
+          ? t("生成", "Generate ") + title
+          : node.stale
+            ? t("更新", "Update ") + title
+            : t("重新生成", "Regenerate")}
+      </button>
+    );
 
   const timeline = linesOf(part(tab ? "时间线" : "重要的事"));
-  // Keep the date drill-down rows separate from the editable prose.
-  const linkedSection = ["重要的事", "时间线", "人生阶段"][tab]!;
-  const preview = part(linkedSection)
-    ? parts
-        .filter((p) => !p.title.startsWith(linkedSection))
-        .map((p) => (p.title ? "## " + p.title + "\n" : "") + p.body)
-        .join("\n\n")
-    : saved?.text;
-  const journal = (saved || (tab !== 2 && n > 0)) && (
-    <PeriodText
-      key={id}
-      id={id}
-      source={source(node)}
-      saved={saved}
-      preview={preview}
-      disabled={busy}
-      label={
-        [
-          t("月记正文", "Monthly journal text"),
-          t("年记正文", "Annual journal text"),
-          t("全部总结正文", "All-time summary text"),
-        ][tab]!
-      }
-    />
-  );
+  const journalTitle = [
+    t("月记", "Monthly journal"),
+    t("年记", "Annual journal"),
+    t("全部总结", "All-time summary"),
+  ][tab]!;
+  const writeLabel = [
+    t("写月记", "Write monthly journal"),
+    t("写年记", "Write annual journal"),
+    t("写全部总结", "Write all-time summary"),
+  ][tab]!;
+  const label = [
+    t("月记正文", "Monthly journal text"),
+    t("年记正文", "Annual journal text"),
+    t("全部总结正文", "All-time summary text"),
+  ][tab]!;
+  if (editing)
+    return (
+      <PeriodText
+        key={id}
+        id={id}
+        source={source(node)}
+        saved={saved}
+        disabled={busy}
+        label={label}
+        title={tab === 2 ? journalTitle : periodText(id) + " · " + journalTitle}
+        renderAction={renderAction}
+        info={info}
+        onBack={() => openEditor(false)}
+      />
+    );
   const months = Array.from({ length: 12 }, (_, i) => year + "-" + pad(i + 1));
   const yearSpan = [...new Set(days.map((p) => p.day.slice(0, 4)))];
   const generated = saved?.generatedAt
@@ -393,8 +430,8 @@ function Periods({
   const usableCount = days.filter(usable).length;
   const ready = !tab
     ? t(
-        "基于 " + usableCount + "/" + n + " 天的整理稿",
-        "Based on " + usableCount + " of " + n + " daily drafts",
+        "本月 " + n + " 天有记录 · " + usableCount + " 天有可用整理稿",
+        n + " days recorded · " + usableCount + " with a usable AI draft",
       ) +
       (skipped.length
         ? t(
@@ -419,6 +456,29 @@ function Periods({
             children.length +
             " annual summaries",
         );
+  const emptyText = !n
+    ? tab === 2
+      ? t("还没有记录。", "No entries yet.")
+      : t("暂无记录", "No entries")
+    : !tab
+      ? n < 3
+        ? t(
+            "建议记录满 3 天再总结，更容易看出反复出现的事和心情变化。",
+            "Three days of entries make it easier to see recurring themes and changes in mood.",
+          )
+        : t(
+            "可以总结这个月反复出现的事和心情变化。",
+            "Review recurring themes and changes in mood this month.",
+          )
+      : tab === 1
+        ? t(
+            "回顾这一年反复出现的事和心情变化。",
+            "Review recurring themes and changes in mood this year.",
+          )
+        : t(
+            "回顾这些年的重要的事和心情变化。",
+            "Review the important things and changes across these years.",
+          );
   const sumOf = (prefix: string) =>
     days
       .filter((p) => p.day.startsWith(prefix))
@@ -524,7 +584,7 @@ function Periods({
             to: "/today?day=" + day,
           })),
         },
-        wordFigure(m, days),
+        wordFigure(m),
         {
           key: "streak",
           value: m.longest + t(" 天", " days"),
@@ -556,7 +616,7 @@ function Periods({
               }),
             ],
           },
-          wordFigure(m, days),
+          wordFigure(m),
           {
             key: "streak",
             value: m.longest + t(" 天", " days"),
@@ -580,7 +640,7 @@ function Periods({
               onClick: () => switchTab(1, c.days.at(-1)!.day.slice(0, 7)),
             })),
           },
-          wordFigure(m, days),
+          wordFigure(m),
           {
             key: "streak",
             value: m.longest + t(" 天", " days"),
@@ -588,70 +648,35 @@ function Periods({
             rows: [streakRow(m)],
           },
         ];
-  const summary = !tab ? (
-    <section className="summaryBlock">
-      <h2>{t(" 我的月记 ", " Monthly journal ")}</h2>
-      {n > 0 && <p className="ready">{ready}</p>}
-      {!saved && n > 0 && (
-        <p>
-          {n < 3
-            ? t(
-                "建议记录满 3 天再总结，更容易看出反复出现的事和心情变化。",
-                "Three days of entries make it easier to see recurring themes and changes in mood.",
-              )
-            : t(
-                "可以总结这个月反复出现的事和心情变化。",
-                "Review recurring themes and changes in mood this month.",
-              )}
-        </p>
-      )}
-      {saved && node.stale && (
-        <p>
-          {t(
-            " 日记有变化，总结可更新 ",
-            " Entries changed. The summary can be updated. ",
-          )}
-        </p>
-      )}
-      {journal}
-      {action}
-    </section>
-  ) : tab === 1 ? (
-    <section className="summaryBlock">
-      <div className="between">
-        <h2>
-          {year}
-          {t(" 年记 ", " annual journal ")}
-        </h2>
-      </div>
-      {n > 0 && <p className="ready">{ready}</p>}
-      {journal}
-      {action}
-    </section>
+  const summary = saved ? (
+    <ReviewCard
+      title={journalTitle}
+      text={saved.text}
+      editLabel={t("编辑", "Edit ") + journalTitle}
+      onEdit={() => openEditor(true)}
+      meta={[
+        generated && t(generated + "更新", "Updated " + generated),
+        node.stale && t("总结可更新", "Update available"),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    />
   ) : (
-    <section className="summaryBlock">
-      <h2>{t(" 全部总结 ", " All-time summary ")}</h2>
-      {n > 0 && <p className="ready">{ready}</p>}
-      {n > 0 && (
-        <p>
-          {yearSpan[0]}
-          {yearSpan.length > 1 ? "–" + yearSpan.at(-1) : ""}
-          {saved && node.stale ? t(" · 有新日记", " · New entries") : ""}
-          {generated &&
-            (node.stale ? t("，", ", ") : " · ") +
-              t("上次生成于 ", "Last generated on ") +
-              generated}
-        </p>
-      )}
-      {journal}
-      {action}
-      {!n && (
-        <Link className="lineRow" to="/today">
-          {t(" 写今天的日记 ", " Write today's entry ")}
-          <span>›</span>
-        </Link>
-      )}
-    </section>
+    <NotePrompt
+      title={
+        !tab
+          ? t("我的月记", "My monthly journal")
+          : tab === 1
+            ? t("我的年记", "My annual journal")
+            : t("全部总结", "All-time summary")
+      }
+      writeLabel={writeLabel}
+      onWrite={() => openEditor(true)}
+      ready={n > 0 ? ready : undefined}
+      empty={emptyText}
+    >
+      {n > 0 ? renderAction(undefined, false) : null}
+    </NotePrompt>
   );
   const rhythm = (
     <Rhythm
@@ -726,6 +751,12 @@ function Periods({
       {n > 0 && <Figures key={id} items={figures} />}
       {(tab === 0 || n > 0) && rhythm}
       {summary}
+      {tab === 2 && !n && (
+        <Link className="lineRow" to="/today">
+          {t(" 写今天的日记 ", " Write today's entry ")}
+          <span>›</span>
+        </Link>
+      )}
       <Next
         title={t(
           "下一步 · " + skipped.length + " 天待整理",

@@ -1,0 +1,130 @@
+.recap .reviewCard {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  background: var(--surface);
+}
+.reviewCard header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.recap .reviewCard h2 {
+  margin: 0;
+}
+.reviewCard header button {
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  padding-inline: 8px 0;
+}
+.reviewCard .reviewExcerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--text);
+  cursor: pointer;
+  margin: 0;
+}
+.reviewCard small {
+  color: var(--text-2);
+  margin-top: 4px;
+}
+
+.layout main.review:has(.reviewDraft) {
+  display: flex;
+  flex-direction: column;
+  height: var(--available-height, 100dvh);
+  overflow: hidden;
+}
+main.review .recap:has(.reviewDraft) {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  background: var(--surface);
+}
+.recap > .reviewDraft {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+.reviewDraftScroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.reviewDraftScroll .dateTitle {
+  font-size: 24px;
+  margin: 4px 0 12px;
+}
+.reviewDraftScroll [role="status"] {
+  color: var(--text-2);
+  margin: 8px 0 16px;
+}
+.reviewDraft .reading,
+.reviewDraft textarea {
+  font-size: 17px;
+  line-height: 1.75;
+}
+.reviewDraft .periodText textarea {
+  min-height: 46dvh;
+}
+.reviewDraftActions {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+main.review .reviewDraftActions :is(button, a.btn) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border: none;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+}
+.reviewDraftActions :is(.rowArrow, .actionIcon) {
+  display: none !important;
+}
+@media (max-width: 880px) {
+  .layout main.review:has(.reviewDraft) {
+    background: var(--surface);
+  }
+}
+.reviewDraftScroll .journalPreview p {
+  margin: 0 0 0.6em;
+  font-size: inherit;
+  line-height: inherit;
+}
+.reviewDraftScroll .journalPreview :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.75em 0 0.25em;
+  font-size: 1em;
+  font-weight: 500;
+}
+.reviewDraftScroll .journalPreview > :first-child {
+  margin-top: 0;
+}
+main.review .reviewDraft .reviewDraftActions .summaryChoices .summaryOption {
+  border-radius: 12px;
+}
+@media (max-width: 880px) {
+  .layout:has(.reviewDraft) {
+    height: var(--available-height, 100dvh);
+    min-height: 0;
+  }
+}

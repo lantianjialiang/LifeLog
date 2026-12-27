@@ -23,6 +23,7 @@ import { Me, MePanel, mePanel } from "./Me";
 import { Medals } from "./Medals";
 import { EditProfile, saveProfile } from "./Profile";
 import "./me.css";
+import "./review-draft.css";
 import { t, language, setLanguage } from "./language";
 import {
   theme,
@@ -135,11 +136,11 @@ function App() {
     review: "Review",
     settings: "Me",
   };
-  const weeklyForm = id === "review" && new URLSearchParams(search).has("mode");
+  const reviewForm = id === "review" && new URLSearchParams(search).has("mode");
   const heading = (
     <h1
       className={
-        weeklyForm || (id === "settings" && data && !panel) ? "sr-only" : ""
+        reviewForm || (id === "settings" && data && !panel) ? "sr-only" : ""
       }
       tabIndex={-1}
       ref={title}

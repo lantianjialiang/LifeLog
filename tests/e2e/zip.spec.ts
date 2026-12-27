@@ -57,6 +57,38 @@ test("download offline, restore in clean browser and reject duplicate", async ({
     await other.close();
   }
 });
+test("encrypted backup needs the right password on import", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.goto("/#/today?day=2024-02-29");
+  await page.getByLabel("日记原文").fill("加密的原文");
+  await page.getByText("保存日记").click();
+  await expect(page.getByText("日记已保存")).toBeVisible();
+  await page.goto("/#/settings?panel=backup");
+  page.on("dialog", (d) => void d.accept());
+  await page.getByLabel("压缩密码").fill("秘密");
+  const file = page.waitForEvent("download");
+  await page.getByText("导出备份").click();
+  const path = test.info().outputPath("secret.zip");
+  await (await file).saveAs(path);
+  const other = await browser.newPage({ baseURL });
+  try {
+    await other.goto("/#/settings?panel=backup");
+    await other.getByLabel("压缩密码").fill("错误");
+    await other.getByLabel("选择 ZIP").setInputFiles(path);
+    await expect(other.getByText(/无法读取完整的 LifeLog ZIP/)).toBeVisible();
+    await other.getByLabel("压缩密码").fill("秘密");
+    await other.getByLabel("选择 ZIP").setInputFiles(path);
+    await expect(other.getByText(/可新增 1 天/)).toBeVisible();
+    await other.getByText("确认导入").click();
+    await expect(other.getByText(/已导入 1 天/)).toBeVisible();
+  } finally {
+    await other.close();
+  }
+});
+
 test("reminds after seven days with changes and snoozes", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("日记原文").fill("测试");

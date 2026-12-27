@@ -2,6 +2,25 @@ import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { useEffect, useRef, useState } from "react";
 
+const autoUpdateKey = "lifelog-auto-update";
+
+/** 用户可以关掉自动检查更新，只保留手动检查。 */
+function readAutoUpdate() {
+  try {
+    return localStorage.getItem(autoUpdateKey) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+function writeAutoUpdate(on: boolean) {
+  try {
+    localStorage.setItem(autoUpdateKey, on ? "on" : "off");
+  } catch {
+    /* 存储不可用时只在当前会话生效 */
+  }
+}
+
 export function useUpdates() {
   const [offline, setOffline] = useState(!navigator.onLine);
   const [waiting, setWaiting] = useState<ServiceWorker>();
@@ -10,7 +29,21 @@ export function useUpdates() {
   const [checking, setChecking] = useState(false);
   const [applying, setApplying] = useState(false);
   const [ready, setReady] = useState(false);
+  const [auto, chooseAuto] = useState(readAutoUpdate);
+  const autoRef = useRef(auto);
+  const manualRef = useRef(false);
   const registration = useRef<ServiceWorkerRegistration | undefined>(undefined);
+
+  function setAuto(on: boolean) {
+    autoRef.current = on;
+    chooseAuto(on);
+    writeAutoUpdate(on);
+    if (!on) {
+      manualRef.current = false;
+      setWaiting(undefined);
+      setMessage("");
+    }
+  }
 
   async function check(manual = false) {
     const reg = registration.current;
@@ -19,6 +52,8 @@ export function useUpdates() {
       setWaiting(reg.waiting);
       return;
     }
+    if (!manual && !autoRef.current) return;
+    if (manual) manualRef.current = true;
     setChecking(true);
     setMessage("");
     try {
@@ -62,7 +97,11 @@ export function useUpdates() {
             worker.addEventListener(
               "statechange",
               () => {
-                if (worker.state === "installed") setWaiting(worker);
+                if (
+                  worker.state === "installed" &&
+                  (autoRef.current || manualRef.current)
+                )
+                  setWaiting(worker);
                 if (worker.state === "redundant")
                   setMessage(
                     t(
@@ -86,6 +125,7 @@ export function useUpdates() {
 
   function apply() {
     if (!waiting || applying) return;
+    manualRef.current = false;
     if (waiting.state === "activated" || waiting.state === "redundant") {
       window.location.reload();
       return;
@@ -110,8 +150,13 @@ export function useUpdates() {
     applying,
     error,
     message,
+    auto,
+    setAuto,
     apply,
-    dismiss: () => setWaiting(undefined),
+    dismiss: () => {
+      manualRef.current = false;
+      setWaiting(undefined);
+    },
     check: () => void check(true),
   };
 }

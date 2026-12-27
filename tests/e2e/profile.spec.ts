@@ -77,11 +77,32 @@ test("equal compact review cards with real five-digit totals", async ({
       await counts.locator("b").evaluate((e) => e.scrollWidth - e.clientWidth),
     ).toBeLessThanOrEqual(1);
     await counts.click();
-    await expect(page.locator(".figurePanel")).toContainText("12,345");
+    await expect(page.locator(".figurePanel .lineRow")).toHaveText([
+      "原文字数12,345",
+      "整理稿字数0",
+    ]);
     await counts.click();
   }
   expect(Math.max(...heights)).toBeLessThanOrEqual(104);
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1);
+});
+
+test("automatic update checks can be turned off", async ({ page }) => {
+  await page.goto("/#/settings");
+  const group = page.getByRole("group", { name: "自动检查更新" });
+  await expect(group).toBeVisible();
+  await group.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(
+    group.getByRole("button", { name: "关闭", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(
+    page
+      .getByRole("group", { name: "自动检查更新" })
+      .getByRole("button", { name: "关闭", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("details.licenseInfo")).toHaveCount(0);
+  await expect(page.locator(".licenseInfo")).toContainText("MIT");
 });
 
 test("each prompt can be edited and reset independently", async ({ page }) => {

@@ -5,7 +5,6 @@ import { version } from "../../package.json";
 import { MedalLink, useWritingStats } from "./Medals";
 import { Backup, type useBackup } from "./Backup";
 import { Model, useConfig } from "./Model";
-import license from "../../LICENSE?raw";
 import { CheckForUpdates, type useUpdates } from "./Status";
 import { Trash } from "./Trash";
 import { ActionIcon } from "./ActionIcon";
@@ -25,6 +24,7 @@ const icons = {
   appearance:
     "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-4v1m0 16v1m9-9h-1M4 12H3m15.5-6.5-.7.7M6.2 17.8l-.7.7m13 0-.7-.7M6.2 6.2l-.7-.7",
   about: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 8v5m0-8h.01",
+  update: "M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4",
   style:
     "M12 3a9 9 0 1 0 0 18c1.4 0 2-1.4 1.5-2.7-.5-1.2.1-2.3 1.4-2.3H18c1.7 0 3-1.4 3-3.5A9.4 9.4 0 0 0 12 3ZM7 10h.1m2.8-3h.1m4 0h.1m3 3h.1",
 };
@@ -298,6 +298,22 @@ export function Me({
             ]}
           />
         </div>
+        <div className="mePreference meUpdateToggle">
+          <Icon name="update" />
+          <span className="mePreferenceName">
+            {t("自动检查更新", "Automatic update checks")}
+          </span>
+          <Segments
+            name={t("自动检查更新", "Automatic update checks")}
+            className="updateSwitch"
+            value={updates.auto ? "on" : "off"}
+            onChange={(value) => updates.setAuto(value === "on")}
+            options={[
+              ["on", t("开启", "On")],
+              ["off", t("关闭", "Off")],
+            ]}
+          />
+        </div>
         <div className="meAboutRow">
           <div className="mePreference">
             <Icon name="about" />
@@ -307,13 +323,10 @@ export function Me({
           <CheckForUpdates updates={updates} />
         </div>
       </div>
-      <details className="licenseInfo">
-        <summary>
-          <span className="copyright">© 2026 lantianjialiang</span>
-          <span>{t("开源许可", "License")} · MIT</span>
-        </summary>
-        <p lang="en">{license}</p>
-      </details>
+      <p className="licenseInfo">
+        <span className="copyright">© 2026 lantianjialiang</span>
+        <span>{t("开源许可", "License")} · MIT</span>
+      </p>
     </div>
   );
 }

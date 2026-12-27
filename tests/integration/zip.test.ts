@@ -8,7 +8,11 @@ import {
   TextReader,
   TextWriter,
 } from "@zip.js/zip.js";
-import { pack, unpack } from "../../src/infra/export/archive";
+import {
+  pack,
+  unpack,
+  unpackWithPassword,
+} from "../../src/infra/export/archive";
 import { inspectImport, restore } from "../../src/infra/db/restore";
 import { db } from "../../src/infra/db/local";
 const at = "2024-02-29T15:59:59Z";
@@ -53,6 +57,17 @@ it("exports readable UTF8 and restores precise boundaries and stale flag", async
   ).toEqual([p.day]);
   expect((await db.pages.get(p.day))?.summary).toBe(p.summary);
 });
+it("encrypts the archive with a password and reads it back", async () => {
+  const file = await pack([p], undefined, undefined, "秘密");
+  await expect(unpack(file, "秘密")).resolves.toBeTruthy();
+  await expect(unpack(file, "错误")).rejects.toThrow();
+  await expect(unpackWithPassword(file, "错误")).rejects.toThrow();
+  const { records } = await unpackWithPassword(file, "秘密");
+  expect(records).toEqual([p]);
+  const plain = await pack([p]);
+  expect((await unpackWithPassword(plain, "秘密")).records).toEqual([p]);
+});
+
 it("rejects broken archives and unsafe paths", async () => {
   await expect(unpack(new Blob(["bad"]))).rejects.toThrow();
   const writer = new ZipWriter(new BlobWriter(), { useWebWorkers: false });

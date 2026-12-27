@@ -41,7 +41,7 @@ for (const [style, theme, width] of [
     await page.getByRole("button", { name: "AI 总结" }).click();
     await checkMore();
     const actions = page.locator(".summaryOption");
-    await expect(actions).toHaveCount(1);
+    await expect(actions).toHaveCount(style === "plain" ? 2 : 1);
     await expect(page.getByText("粘贴已有总结")).toHaveCount(0);
     for (const action of await actions.all())
       expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -49,15 +49,14 @@ for (const [style, theme, width] of [
     await page.getByRole("button", { name: "写周记", exact: true }).click();
     await page.getByLabel("周记正文").fill("这周换了一条路回家。");
     await page.getByRole("button", { name: /回顾/ }).click();
-    await expect(page.locator(".weekExcerpt")).toHaveText(
+    await expect(page.locator(".reviewExcerpt")).toHaveText(
       "这周换了一条路回家。",
     );
+    await page.getByRole("button", { name: "编辑", exact: true }).click();
+    await page.getByLabel("更多", { exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "编辑周记", exact: true }),
+      page.getByRole("button", { name: "删除", exact: true }),
     ).toBeVisible();
-    await expect(page.locator(".weekTools")).toContainText(
-      "复制为博客 Markdown",
-    );
     expect(
       await page
         .locator("main")

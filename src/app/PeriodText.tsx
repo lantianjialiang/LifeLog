@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { db, type Review } from "../infra/db/local";
 import { JournalPreview } from "./Reading";
-import { useGrowingTextarea } from "./useGrowingTextarea";
+import { CopyMarkdown } from "./ReviewDraft";
+import { ActionIcon } from "./ActionIcon";
+import { EntryMenu } from "./EntryMenu";
 import { registerEditor } from "./backupFlush";
 import { t } from "./language";
 
@@ -11,122 +13,211 @@ export function PeriodText({
   source,
   disabled,
   label,
-  preview,
+  title,
+  renderAction,
+  info,
+  onBack,
 }: {
   saved?: Review;
   id: string;
   source: string;
   disabled: boolean;
   label: string;
-  preview?: string;
+  title: string;
+  renderAction: (
+    prepare: () => Promise<Review | undefined | false>,
+  ) => ReactNode;
+  info: string;
+  onBack: () => void;
 }) {
-  const [value, edit] = useState<string | null>(null);
+  const [value, edit] = useState<string | null>(saved ? null : "");
   const [status, message] = useState("");
-  const [saving, lock] = useState(false);
-  const input = useGrowingTextarea(value ?? "");
   const base = useRef(saved);
-  const pending = useRef<(() => Promise<void>) | null>(null);
-  const writing = useRef<Promise<void> | null>(null);
+  const draft = useRef(value);
+  const queue = useRef(Promise.resolve(true));
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pressingTool = useRef(false);
+
   useLayoutEffect(() => {
-    const flush = () =>
-      pending.current?.() ?? writing.current ?? Promise.resolve();
-    const hide = () => {
-      if (document.hidden) void flush();
-    };
-    const unregister = registerEditor(flush);
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", hide);
-    return () => {
-      void flush();
-      unregister();
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", hide);
-    };
-  }, []);
-  function change(text: string) {
-    edit(text);
-    message("");
-    pending.current = () => {
-      pending.current = null;
-      const before = base.current;
-      if (text === (before?.text ?? "") || !text.trim()) {
-        edit(null);
-        if (before && !text.trim())
-          message(t("内容为空，已保留原文", "Empty edit · Original kept"));
-        return Promise.resolve();
-      }
-      lock(true);
-      const next: Review = {
-        id,
-        text,
-        source: before?.source ?? source,
-        revision: crypto.randomUUID(),
-        generatedAt: Date.now(),
-      };
-      const write = db
-        .transaction("rw", db.reviews, async () => {
+    if (draft.current === null) base.current = saved;
+  }, [saved]);
+
+  function flush() {
+    clearTimeout(timer.current);
+    const text = draft.current;
+    if (text === null) return queue.current;
+    queue.current = queue.current
+      .then(async () => {
+        const before = base.current;
+        if (!text.trim() || text === (before?.text ?? "")) return true;
+        const next: Review = {
+          id,
+          text,
+          source: before?.source ?? source,
+          revision: crypto.randomUUID(),
+          generatedAt: Date.now(),
+        };
+        await db.transaction("rw", db.reviews, async () => {
           const current = await db.reviews.get(id);
           if (current?.revision !== before?.revision) throw Error("conflict");
           await db.reviews.put(next);
-        })
-        .then(() => {
-          base.current = next;
-          edit(null);
-          message(t("已自动保存", "Saved"));
-        })
-        .catch(() => {
-          message(
-            t(
-              "保存失败，请复制内容后重新打开。",
-              "Save failed. Copy your text before reopening.",
-            ),
-          );
-        })
-        .finally(() => {
-          lock(false);
-          writing.current = null;
         });
-      writing.current = write;
-      return write;
-    };
+        base.current = next;
+        if (draft.current === text) message(t("已自动保存", "Saved"));
+        return true;
+      })
+      .catch(() => {
+        message(
+          t(
+            "保存失败，请复制内容后重新打开。",
+            "Save failed. Copy your text before reopening.",
+          ),
+        );
+        return false;
+      });
+    return queue.current;
   }
+  useLayoutEffect(() => {
+    const save = async () => {
+      await flush();
+    };
+    const hide = () => {
+      if (document.hidden) void save();
+    };
+    const unregister = registerEditor(save);
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      void save();
+      unregister();
+      window.removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [id]);
+  async function finish() {
+    if (pressingTool.current) return;
+    const text = draft.current;
+    if (!(await flush()) || text !== draft.current) return;
+    if (text !== null && !text.trim() && base.current)
+      message(t("内容为空，已保留原文", "Empty edit · Original kept"));
+    draft.current = null;
+    edit(null);
+  }
+
+  async function remove() {
+    if (!base.current && !draft.current?.trim()) return;
+    if (
+      !confirm(
+        t(
+          "删除后无法恢复，确定删除？",
+          "Deleting this cannot be undone. Continue?",
+        ),
+      )
+    )
+      return;
+    clearTimeout(timer.current);
+    await flush();
+    try {
+      await db.reviews.delete(id);
+    } catch {
+      message(t("删除失败，请重试。", "Could not delete it. Try again."));
+      return;
+    }
+    base.current = undefined;
+    draft.current = "";
+    edit(null);
+    onBack();
+  }
+
   return (
-    <div className="periodText">
-      {value === null ? (
-        <JournalPreview
-          label={label}
-          disabled={disabled || saving}
-          className={!saved ? "empty" : ""}
-          text={preview || saved?.text || t("点击落笔", "Tap to write")}
-          onEdit={() => {
-            base.current = saved;
-            message("");
-            edit(saved?.text ?? "");
+    <div className="journal sheet fullEditor journalEditor reviewDraft">
+      <div className="between">
+        <button
+          className="plain"
+          disabled={disabled}
+          onClick={async () => {
+            if (await flush()) onBack();
           }}
-        />
-      ) : (
-        <textarea
-          ref={input}
-          autoFocus
-          readOnly={saving}
-          aria-label={label}
-          value={value}
-          onChange={(e) => change(e.target.value)}
-          onBlur={() => {
-            if (pending.current) void pending.current();
-            else if (!writing.current && !status) edit(null);
+        >
+          {t("‹ 回顾", "‹ Review")}
+        </button>
+        <div
+          className="journalActions"
+          onPointerDown={() => {
+            pressingTool.current = true;
           }}
-          onKeyDown={(e) => {
-            if (
-              !e.nativeEvent.isComposing &&
-              (e.metaKey || e.ctrlKey) &&
-              e.key === "Enter"
-            )
-              e.currentTarget.blur();
+          onPointerUp={() => {
+            pressingTool.current = false;
           }}
-        />
-      )}
-      {status && <p role="status">{status}</p>}
+          onPointerCancel={() => {
+            pressingTool.current = false;
+          }}
+        >
+          <EntryMenu>
+            <button
+              className="danger"
+              disabled={disabled}
+              onClick={() => void remove()}
+            >
+              <ActionIcon kind="trash" />
+              {t("删除", "Delete")}
+            </button>
+          </EntryMenu>
+        </div>
+      </div>
+      <div className="reviewDraftScroll">
+        <h2 className="dateTitle">{title}</h2>
+        <p role="status">
+          {status || t("修改自动保存", "Edits save automatically")}
+        </p>
+        {info && <p role="status">{info}</p>}
+        <div className="periodText">
+          {value === null ? (
+            <JournalPreview
+              label={label}
+              disabled={disabled}
+              text={saved?.text || t("点击落笔", "Tap to write")}
+              onEdit={() => {
+                base.current = saved;
+                draft.current = saved?.text ?? "";
+                edit(draft.current);
+                message("");
+              }}
+            />
+          ) : (
+            <textarea
+              autoFocus
+              aria-label={label}
+              readOnly={disabled}
+              value={value}
+              onChange={(e) => {
+                draft.current = e.target.value;
+                edit(e.target.value);
+                clearTimeout(timer.current);
+                timer.current = setTimeout(() => void flush(), 500);
+              }}
+              onBlur={() => void finish()}
+              onKeyDown={(e) => {
+                if (
+                  !e.nativeEvent.isComposing &&
+                  (e.metaKey || e.ctrlKey) &&
+                  e.key === "Enter"
+                )
+                  e.currentTarget.blur();
+              }}
+            />
+          )}
+        </div>
+      </div>
+      <div className="reviewDraftActions">
+        {renderAction(async () => {
+          if (!(await flush())) return false;
+          draft.current = null;
+          edit(null);
+          return base.current;
+        })}
+        <CopyMarkdown text={value ?? saved?.text ?? ""} onStatus={message} />
+      </div>
     </div>
   );
 }

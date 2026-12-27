@@ -59,21 +59,10 @@ export function measure(days: Page[]) {
   return { longest, from, to, original, summary };
 }
 
-function topDays(days: Page[]): Row[] {
-  return [...days]
-    .sort((a, b) => chars(b) - chars(a) || (a.day < b.day ? 1 : -1))
-    .slice(0, 3)
-    .map((page) => ({
-      key: page.day,
-      text: page.day + " · " + compact(chars(page)) + t(" 字", " characters"),
-      to: "/today?day=" + page.day,
-    }));
-}
-
-export function wordFigure(
-  { original, summary }: ReturnType<typeof measure>,
-  days: Page[],
-): Figure {
+export function wordFigure({
+  original,
+  summary,
+}: ReturnType<typeof measure>): Figure {
   const format = new Intl.NumberFormat(locale());
   return {
     key: "words",
@@ -93,7 +82,6 @@ export function wordFigure(
         text: t("整理稿字数", "AI draft characters"),
         hint: format.format(summary),
       },
-      ...topDays(days),
     ],
   };
 }
@@ -118,9 +106,21 @@ export function streakRow(m: ReturnType<typeof measure>): Row {
   };
 }
 
+/** 明细最多显示三行，更多内容折叠在一行展开入口之后。 */
+const PANEL_ROWS = 3;
+
 export function Figures({ items }: { items: Figure[] }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const active = items.find((item) => item.key === open && item.rows.length);
+  const isOpen = !!active && expanded === active.key;
+  const canExpand = !!active && active.rows.length > PANEL_ROWS;
+  const rows = !active
+    ? []
+    : isOpen
+      ? active.rows
+      : active.rows.slice(0, canExpand ? PANEL_ROWS - 1 : active.rows.length);
+  const hidden = active && !isOpen ? active.rows.length - rows.length : 0;
   return (
     <section className="figures">
       <div className="figureRow">
@@ -148,23 +148,37 @@ export function Figures({ items }: { items: Figure[] }) {
       </div>
       {active && (
         <div className="figurePanel">
-          {active.rows.map((row) =>
-            row.to ? (
-              <Link className="lineRow" key={row.key} to={row.to}>
-                {row.text}
-                <span>{row.hint ?? "›"}</span>
-              </Link>
-            ) : row.onClick ? (
-              <button className="lineRow" key={row.key} onClick={row.onClick}>
-                {row.text}
-                <span>{row.hint ?? "›"}</span>
-              </button>
-            ) : (
-              <div className="lineRow" key={row.key}>
-                {row.text}
-                <span>{row.hint}</span>
-              </div>
-            ),
+          <div className={isOpen ? "figureList" : undefined}>
+            {rows.map((row) =>
+              row.to ? (
+                <Link className="lineRow" key={row.key} to={row.to}>
+                  {row.text}
+                  <span>{row.hint ?? "›"}</span>
+                </Link>
+              ) : row.onClick ? (
+                <button className="lineRow" key={row.key} onClick={row.onClick}>
+                  {row.text}
+                  <span>{row.hint ?? "›"}</span>
+                </button>
+              ) : (
+                <div className="lineRow" key={row.key}>
+                  {row.text}
+                  <span>{row.hint}</span>
+                </div>
+              ),
+            )}
+          </div>
+          {canExpand && (
+            <button
+              className="lineRow figureToggle"
+              aria-expanded={isOpen}
+              onClick={() => setExpanded(isOpen ? null : active.key)}
+            >
+              {isOpen
+                ? t("收起", "Collapse")
+                : t("还有 " + hidden + " 项", hidden + " more")}
+              <span aria-hidden="true">{isOpen ? "⌃" : "›"}</span>
+            </button>
           )}
         </div>
       )}

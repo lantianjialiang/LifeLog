@@ -194,8 +194,11 @@ test("future dates are disabled and the open menu icon is centered", async ({
   await expect(date).toHaveAttribute("max", "2025-01-15");
   await date.fill("2025-01-16");
   await expect(date).toHaveValue("2025-01-15");
+  await page.getByLabel("日记原文").fill("今天的内容");
+  await expect(page.locator(".statusBar")).toContainText("日记已保存");
   const menu = page.getByLabel("更多");
   await menu.click();
+  await expect(page.getByText("删除日记", { exact: true })).toBeVisible();
   const box = (await menu.boundingBox())!,
     icon = (await menu.locator("svg").boundingBox())!;
   expect(

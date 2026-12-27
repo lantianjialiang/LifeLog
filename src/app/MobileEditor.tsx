@@ -258,27 +258,17 @@ export function MobileEditor({
     select(value);
   }
   const hasDraft = fromCalendar && !!saved;
-  const menu = (base || mode === "write") && (
+  const plain = document.documentElement.dataset.style === "plain";
+  const menu = base && (
     <EntryMenu>
-      {mode === "write" && (
-        <button
-          disabled={busy || settling}
-          onClick={() => input.current?.focus({ preventScroll: true })}
-        >
-          <ActionIcon kind="edit" />
-          {t("编辑原文", "Edit original")}
-        </button>
-      )}
-      {base && (
-        <button
-          className="danger"
-          disabled={busy || settling || hasDraft}
-          onClick={() => void remove()}
-        >
-          <ActionIcon kind="trash" />
-          {t("删除日记", "Delete entry")}
-        </button>
-      )}
+      <button
+        className="danger"
+        disabled={busy || settling || hasDraft}
+        onClick={() => void remove()}
+      >
+        <ActionIcon kind="trash" />
+        {t("删除日记", "Delete entry")}
+      </button>
     </EntryMenu>
   );
   async function remove() {
@@ -439,7 +429,12 @@ export function MobileEditor({
       </div>
     );
   return (
-    <div className="journal sheet" ref={root}>
+    <div
+      className={
+        "journal sheet dailyDraftPage" + (plain ? " dailyDraftPlain" : "")
+      }
+      ref={root}
+    >
       <div className="between">
         <button
           className="plain"
@@ -452,7 +447,8 @@ export function MobileEditor({
             view("write");
           }}
         >
-          {t(" ‹ 返回 ", " ‹ Back ")}
+          {plain && <ActionIcon kind="back" />}
+          {plain ? t("返回", "Back") : t(" ‹ 返回 ", " ‹ Back ")}
         </button>
         {menu}
       </div>
@@ -487,12 +483,14 @@ export function MobileEditor({
           {bodyOf(base)}
         </Link>
       )}
-      <div hidden={mode !== "summary"}>
+      <div className="dailyDraftPanel" hidden={mode !== "summary"}>
         <Summary
           data={base}
           disabled={hasDraft || settling}
           commit={saveSummary}
           onSaving={lock}
+          plain={plain}
+          sheet
         />
       </div>
     </div>

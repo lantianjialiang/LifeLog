@@ -21,8 +21,10 @@ import {
   unrecorded,
 } from "./Figures";
 import { JournalPreview, Reading, Themes } from "./Reading";
+import { EntryMenu } from "./EntryMenu";
+import { CopyMarkdown, ReviewCard } from "./ReviewDraft";
+import { NotePrompt } from "./NotePrompt";
 import { t } from "./language";
-import { composeWeek, serializePost } from "../features/blog/post";
 
 export function Weekly({ today }: { today: string }) {
   const [params, setParams] = useSearchParams();
@@ -73,10 +75,9 @@ function Week({
   const [openDay, showDay] = useState<string | null>(null);
   const selectedEntry = pages.find((p) => p.day === openDay) ?? pages.at(-1);
   const [busy, lock] = useState(false);
-  const [blogMsg, setBlogMsg] = useState("");
   const editor = useRef<HTMLTextAreaElement>(null);
   const pressingTool = useRef(false);
-  const [preview, showPreview] = useState(!!note?.text && !!mode);
+  const [preview, showPreview] = useState(!!note?.text);
   function returnToWriting() {
     list(false);
     editor.current?.focus({ preventScroll: true });
@@ -156,6 +157,7 @@ function Week({
       ? t(Number(end.slice(8)) + "日", end.slice(8))
       : dateName(end));
   const number = weekNumber(start);
+  const title = t(`第${number}周周记`, `Week ${number} journal`);
   const sources = pages.filter(usable);
   async function generate() {
     if (ctrl.current) return;
@@ -241,43 +243,32 @@ function Week({
       lock(false);
     }
   }
-  async function copyBlog() {
-    const composed = composeWeek({
-      days: sources.map((p) => ({ day: p.day, summary: p.summary })),
-      note: value,
-      from: start,
-      to: end,
-    });
-    if (!composed.body.trim()) {
-      setBlogMsg(
+  async function removeNote() {
+    clearTimeout(pending.current);
+    pending.current = undefined;
+    if (!base.current && !draft.current.trim()) return;
+    if (
+      !confirm(
         t(
-          "本周还没有可导出的内容。",
-          "There is nothing to export this week yet.",
+          "删除周记后无法恢复，确定删除？",
+          "Deleting this weekly journal cannot be undone. Continue?",
         ),
-      );
+      )
+    )
+      return;
+    ctrl.current?.abort();
+    if (!(await flush())) return;
+    try {
+      await db.weeks.delete(start);
+    } catch {
+      setStatus(t("删除失败，请重试。", "Could not delete it. Try again."));
       return;
     }
-    const text = serializePost({
-      title: composed.title,
-      date: composed.date,
-      createdAt: new Date().toISOString(),
-      tags: composed.tags,
-      featured: true,
-      body: composed.body,
-    });
-    try {
-      await navigator.clipboard.writeText(text);
-      setBlogMsg(
-        t(
-          "博客 Markdown 已复制，粘进 content/writing 就能发。",
-          "Blog Markdown copied. Paste it into content/writing.",
-        ),
-      );
-    } catch {
-      setBlogMsg(
-        t("复制失败，请手动复制。", "Copy failed. Select the text to copy it."),
-      );
-    }
+    base.current = undefined;
+    draft.current = "";
+    setValue("");
+    setStatus(t("周记已删除", "Weekly journal deleted"));
+    go(start);
   }
   const ai = config.model ? (
     <button
@@ -287,9 +278,9 @@ function Week({
       <ActionIcon kind={busy ? "cancel" : "ai"} />
       {busy
         ? t("取消起稿", "Cancel drafting")
-        : mode
-          ? t("AI 起稿", "Draft with AI")
-          : t("用 AI 起稿", "Draft with AI")}
+        : value.trim()
+          ? t("重新生成", "Regenerate")
+          : t("AI 起稿", "Draft with AI")}
     </button>
   ) : (
     <Link className="btn soft" to="/settings?panel=model">
@@ -300,7 +291,7 @@ function Week({
 
   if (mode)
     return (
-      <div className="journal sheet fullEditor weeklyEditor">
+      <div className="journal sheet fullEditor journalEditor reviewDraft">
         <div className="between">
           <button
             className="plain"
@@ -334,121 +325,137 @@ function Week({
               <ActionIcon kind="book" />
               {t("本周日记", "This week")}
             </button>
-            {ai}
+            <EntryMenu>
+              <button className="danger" onClick={() => void removeNote()}>
+                <ActionIcon kind="trash" />
+                {t("删除", "Delete")}
+              </button>
+            </EntryMenu>
           </div>
         </div>
-        <h2 className="dateTitle">
-          {t(`第${number}周周记`, `Week ${number} journal`)}
-        </h2>
-        <p role="status">
-          {dates} · {status || t("自动保存", "Autosaves")}
-        </p>
-        {listing && (
-          <div
-            className="weekDays"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") returnToWriting();
-            }}
-          >
-            {selectedEntry ? (
-              <>
-                <div
-                  className="weekPicker"
-                  role="group"
-                  aria-label={t("选择日记日期", "Choose a diary date")}
-                >
-                  {Array.from({ length: 7 }, (_, i) => {
-                    const day = shiftDay(start, i);
-                    const available = pages.some((p) => p.day === day);
-                    return (
-                      <button
-                        key={day}
-                        type="button"
-                        aria-label={dateName(day) + " " + weekday(day)}
-                        disabled={!available}
-                        aria-pressed={selectedEntry.day === day}
-                        onClick={() => showDay(day)}
-                      >
-                        <span>{t("一二三四五六日"[i]!, "MTWTFSS"[i]!)}</span>
-                        {Number(day.slice(-2))}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="weekReferenceHeading">
-                  <h3 id="weekReferenceDate" aria-live="polite">
-                    {dateName(selectedEntry.day)} {weekday(selectedEntry.day)}
-                  </h3>
-                  <button className="plain" onClick={returnToWriting}>
-                    <ActionIcon kind="back" />
-                    {t("返回周记", "Back to journal")}
-                  </button>
-                </div>
-                <section
-                  key={selectedEntry.day}
-                  className="weekDayView"
-                  tabIndex={0}
-                  aria-labelledby="weekReferenceDate"
-                >
-                  <p className="original">{bodyOf(selectedEntry)}</p>
-                  {selectedEntry.summary.trim() && (
-                    <>
-                      <h3>{t("AI 整理稿", "AI draft")}</h3>
-                      <Reading text={selectedEntry.summary} daily />
-                    </>
-                  )}
-                </section>
-              </>
+        <div className="reviewDraftScroll">
+          <h2 className="dateTitle">{title}</h2>
+          <p role="status">
+            {dates} · {status || t("自动保存", "Autosaves")}
+          </p>
+          {listing && (
+            <div
+              className="weekDays"
+              onKeyDown={(event) => {
+                if (event.key === "Escape") returnToWriting();
+              }}
+            >
+              {selectedEntry ? (
+                <>
+                  <div
+                    className="weekPicker"
+                    role="group"
+                    aria-label={t("选择日记日期", "Choose a diary date")}
+                  >
+                    {Array.from({ length: 7 }, (_, i) => {
+                      const day = shiftDay(start, i);
+                      const available = pages.some((p) => p.day === day);
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          aria-label={dateName(day) + " " + weekday(day)}
+                          disabled={!available}
+                          aria-pressed={selectedEntry.day === day}
+                          onClick={() => showDay(day)}
+                        >
+                          <span>{t("一二三四五六日"[i]!, "MTWTFSS"[i]!)}</span>
+                          {Number(day.slice(-2))}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="weekReferenceHeading">
+                    <h3 id="weekReferenceDate" aria-live="polite">
+                      {dateName(selectedEntry.day)} {weekday(selectedEntry.day)}
+                    </h3>
+                    <button className="plain" onClick={returnToWriting}>
+                      <ActionIcon kind="back" />
+                      {t("返回周记", "Back to journal")}
+                    </button>
+                  </div>
+                  <section
+                    key={selectedEntry.day}
+                    className="weekDayView"
+                    tabIndex={0}
+                    aria-labelledby="weekReferenceDate"
+                  >
+                    <p className="original">{bodyOf(selectedEntry)}</p>
+                    {selectedEntry.summary.trim() && (
+                      <>
+                        <h3>{t("AI 整理稿", "AI draft")}</h3>
+                        <Reading text={selectedEntry.summary} daily />
+                      </>
+                    )}
+                  </section>
+                </>
+              ) : (
+                <p>{t("本周暂无日记。", "No diary entries this week.")}</p>
+              )}
+            </div>
+          )}
+          <div className="periodText">
+            {preview && value.trim() ? (
+              <JournalPreview
+                className="weeklyBody"
+                text={value}
+                label={t("周记正文", "Weekly journal text")}
+                disabled={busy}
+                onEdit={() => showPreview(false)}
+              />
             ) : (
-              <p>{t("本周暂无日记。", "No diary entries this week.")}</p>
+              <textarea
+                autoFocus={!busy}
+                ref={editor}
+                onBlur={(event) => {
+                  const saved = pending.current ? flush() : queue.current;
+                  if (
+                    pressingTool.current ||
+                    listing ||
+                    busy ||
+                    event.relatedTarget?.closest(
+                      ".journalActions, .weekDays",
+                    ) ||
+                    !value.trim()
+                  )
+                    return;
+                  void saved.then((ok) => {
+                    if (
+                      ok &&
+                      value === draft.current &&
+                      document.activeElement !== editor.current
+                    )
+                      showPreview(true);
+                  });
+                }}
+                aria-label={t("周记正文", "Weekly journal text")}
+                value={value}
+                readOnly={busy}
+                onChange={(e) => change(e.target.value)}
+                onKeyDown={(event) => {
+                  if (
+                    !event.nativeEvent.isComposing &&
+                    (event.metaKey || event.ctrlKey) &&
+                    event.key === "Enter"
+                  )
+                    event.currentTarget.blur();
+                }}
+                placeholder={t(
+                  "写下这一周想记住的事。",
+                  "What would you like to remember from this week?",
+                )}
+              />
             )}
           </div>
-        )}
-        {preview && value.trim() ? (
-          <JournalPreview
-            className="weeklyBody"
-            text={value}
-            label={t("编辑周记", "Edit journal")}
-            disabled={busy}
-            onEdit={() => showPreview(false)}
-          />
-        ) : (
-          <textarea
-            autoFocus={!busy}
-            ref={editor}
-            onBlur={(e) => {
-              const saved = pending.current ? flush() : queue.current;
-              if (
-                !pressingTool.current &&
-                !listing &&
-                !busy &&
-                !e.relatedTarget?.closest(".journalActions, .weekDays") &&
-                value.trim()
-              )
-                void saved.then((ok) => {
-                  if (
-                    ok &&
-                    value === draft.current &&
-                    document.activeElement !== editor.current
-                  )
-                    showPreview(true);
-                });
-            }}
-            aria-label={t("周记正文", "Weekly journal text")}
-            value={value}
-            readOnly={busy}
-            onChange={(e) => change(e.target.value)}
-            placeholder={t(
-              "写下这一周想记住的事。",
-              "What would you like to remember from this week?",
-            )}
-          />
-        )}
-        <div className="weekTools">
-          <button className="blogBtn" onClick={() => void copyBlog()}>
-            <ActionIcon kind="copy" />
-            {t("复制为博客 Markdown", "Copy as blog Markdown")}
-          </button>
+        </div>
+        <div className="reviewDraftActions">
+          {ai}
+          <CopyMarkdown text={value} onStatus={setStatus} />
         </div>
       </div>
     );
@@ -481,7 +488,7 @@ function Week({
         }),
       ),
     },
-    wordFigure(m, pages),
+    wordFigure(m),
     {
       key: "streak",
       value: m.longest + t(" 天", " days"),
@@ -528,40 +535,32 @@ function Week({
         )}
         cells={cells}
       />
-      <section className="summaryBlock weekNote">
-        <header>
-          <h2>{t("我的周记", "My weekly journal")}</h2>
-          {!note?.text && (
-            <button
-              className="writeNote"
-              onClick={() => {
-                showPreview(false);
-                go(start, "write");
-              }}
-            >
-              <ActionIcon kind="edit" />
-              {t("写周记", "Write journal")}
-            </button>
-          )}
-        </header>
-        <p className="ready">{ready}</p>
-        <JournalPreview
-          className={"weekExcerpt" + (note?.text ? "" : " empty")}
-          text={
-            note?.text || t("本周还没写。", "No journal for this week yet.")
+      {note?.text ? (
+        <ReviewCard
+          title={title}
+          editLabel={t("编辑", "Edit")}
+          text={note.text}
+          meta={
+            t("更新于 ", "Updated ") +
+            new Date(note.updated).toLocaleDateString(t("zh-CN", "en"))
           }
-          label={t("编辑周记", "Edit journal")}
           onEdit={() => {
-            showPreview(false);
+            showPreview(true);
             go(start, "write");
           }}
         />
-        <div className="weekTools">
+      ) : (
+        <NotePrompt
+          title={t("我的周记", "My weekly journal")}
+          writeLabel={t("写周记", "Write journal")}
+          onWrite={() => go(start, "write")}
+          ready={ready}
+          empty={t("本周还没写。", "No journal for this week yet.")}
+        >
           {config.model ? (
             <button
               className="soft"
               onClick={() => {
-                showPreview(false);
                 go(start, "write");
                 void generate();
               }}
@@ -569,20 +568,9 @@ function Week({
               <ActionIcon kind="ai" />
               {t("用 AI 起稿", "Draft with AI")}
             </button>
-          ) : (
-            ai
-          )}
-          <button className="blogBtn" onClick={() => void copyBlog()}>
-            <ActionIcon kind="copy" />
-            {t("复制为博客 Markdown", "Copy as blog Markdown")}
-          </button>
-        </div>
-        {blogMsg && (
-          <p role="status" className="blogMsg">
-            {blogMsg}
-          </p>
-        )}
-      </section>
+          ) : null}
+        </NotePrompt>
+      )}
       <Themes days={pages} limit={6} />
       <Next
         collapsed

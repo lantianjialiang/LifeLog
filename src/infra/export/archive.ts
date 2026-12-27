@@ -148,9 +148,11 @@ export async function pack(
   records: Content[],
   cloud?: CloudSettings,
   extras?: Extras,
+  password?: string,
 ) {
   const writer = new ZipWriter(new BlobWriter("application/zip"), {
     useWebWorkers: false,
+    ...(password ? { password } : {}),
   });
   const days: z.infer<typeof index>["days"] = [];
   let total = 0;
@@ -225,7 +227,19 @@ export async function pack(
   check(result.size <= limit);
   return result;
 }
-export async function unpack(blob: Blob) {
+/** 先按密码读取，失败再按无密码读取一次。 */
+export async function unpackWithPassword(blob: Blob, password?: string) {
+  if (password) {
+    try {
+      return await unpack(blob, password);
+    } catch {
+      // 密码不匹配时退回无密码再试一次
+    }
+  }
+  return unpack(blob);
+}
+
+export async function unpack(blob: Blob, password?: string) {
   check(blob.size <= limit);
   const reader = new ZipReader(new BlobReader(blob), { useWebWorkers: false });
   const files = new Map<string, string>();
@@ -235,7 +249,6 @@ export async function unpack(blob: Blob) {
       const name = item.filename;
       check(
         !item.directory &&
-          !item.encrypted &&
           files.size < 80001 &&
           !files.has(name) &&
           /^(index\.json|(?:\d{4}-\d\d-\d\d\/|\d{4}-\d\d\/\d{4}-\d\d-\d\d-)(原始日记|AI总结)\.md|周记\/\d{4}-\d{2}-\d{2}\.md|总结\/(?:all|\d{4}(?:-\d{2})?)\.md)$/.test(
@@ -253,7 +266,11 @@ export async function unpack(blob: Blob) {
             offset += part.length;
           },
         }),
-        { checkSignature: true, checkOverlappingEntry: true },
+        {
+          checkSignature: true,
+          checkOverlappingEntry: true,
+          ...(password ? { password } : {}),
+        },
       );
       check(offset === bytes.length);
       files.set(

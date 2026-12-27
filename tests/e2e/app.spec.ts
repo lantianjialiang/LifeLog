@@ -193,8 +193,8 @@ test("persistence request and offline license", async ({ page }) => {
   await page.goto("/#/settings");
   await expect(page.locator(".meAboutRow a")).toHaveCount(0);
   await expect(page.locator(".copyright")).toContainText("lantianjialiang");
-  await page.getByText("开源许可").click();
-  await expect(page.locator(".licenseInfo p")).toContainText("MIT License");
+  await expect(page.locator(".licenseInfo")).toContainText("MIT");
+  await expect(page.locator("details.licenseInfo")).toHaveCount(0);
 });
 test("English today shows a valid month in the header", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -340,8 +340,7 @@ test("long diary keeps save status and actions above the writing area", async ({
   await expect(menu).toBeInViewport();
   await menu.click();
   await expect(page.getByText("删除日记", { exact: true })).toBeInViewport();
-  await page.getByRole("button", { name: /编辑原文/ }).click();
-  await expect(diary).toBeFocused();
+  await expect(page.getByRole("button", { name: /编辑原文/ })).toHaveCount(0);
 });
 
 test("deleting during autosave keeps the latest original in trash", async ({

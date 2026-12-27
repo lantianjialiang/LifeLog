@@ -105,11 +105,11 @@
 }
 
 @media (max-width: 420px) {
-  [data-style="colorful"] .weeklyEditor > .between:has(.journalActions) {
+  [data-style="colorful"] .journalEditor > .between:has(.journalActions) {
     flex-wrap: wrap;
   }
 
-  [data-style="colorful"] .weeklyEditor .journalActions .soft {
+  [data-style="colorful"] .journalEditor .journalActions .soft {
     padding-inline: 8px;
   }
 

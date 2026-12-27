@@ -43,7 +43,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
     void d.accept();
   });
   await page.getByText("生成全部总结").click();
-  await expect(page.getByText("健康")).toBeVisible();
+  await expect(page.locator(".reviewExcerpt")).toBeVisible();
   expect(calls[1]).toContain("整理正文");
   expect(calls[1]).not.toContain("私密原文");
   expect(calls[2]).not.toContain("整理正文");
@@ -60,7 +60,7 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   ]);
   await page.reload();
   await page.getByText("全部", { exact: true }).click();
-  await page.getByText(/新阶段/).click();
+  await page.getByRole("button", { name: /新阶段/ }).click();
   await expect(page.getByRole("heading", { name: "时间线" })).toBeVisible();
   await page.getByRole("button", { name: /12月 开始散步/ }).click();
   await expect(page.getByText("月度记录")).toBeVisible();
@@ -82,8 +82,9 @@ test("mobile review hierarchy, persistence, trash and stale sources", async ({
   await page.getByLabel("回顾月份").fill("2026-12");
   for (const tab of ["月", "年", "全部"]) {
     await page.getByText(tab, { exact: true }).click();
-    await expect(page.getByRole("button", { name: /可更新/ })).toBeVisible();
+    await expect(page.locator(".reviewCard small")).toContainText("可更新");
   }
+  await page.getByRole("button", { name: "编辑全部总结" }).click();
   await page.getByRole("button", { name: /可更新/ }).click();
   await expect(page.getByText(/没有可用的每日 AI 整理稿/)).toBeVisible();
   expect(calls).toHaveLength(4);
@@ -132,6 +133,24 @@ test("calendar opens the selected summary and returns to the same date", async (
       "rgba(0, 0, 0, 0)",
     );
   }
+});
+
+test("stat details keep to three lines and expand on demand", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/today?day=2024-02-29");
+  await page.getByLabel("日记原文").fill("闰日记录");
+  await expect(page.getByText("日记已保存")).toBeVisible();
+  await page.goto("/#/review?tab=month&month=2024-02");
+  await page.locator('.figure[data-key="days"]').click();
+  const rows = page.locator(".figurePanel .lineRow");
+  await expect(rows).toHaveCount(3);
+  const more = page.getByRole("button", { name: /还有 \d+ 项/ });
+  await expect(more).toBeVisible();
+  await more.click();
+  await expect(rows).not.toHaveCount(3);
+  await expect(page.locator(".figurePanel .figureList")).toBeVisible();
 });
 
 test("full-width mobile reviews show rhythm, figures and drill-down", async ({

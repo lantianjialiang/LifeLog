@@ -33,6 +33,15 @@
   flex: 0 0 auto;
   white-space: nowrap;
 }
+.figures .figurePanel .figureList {
+  max-height: 138px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.figures .figurePanel .figureToggle {
+  color: var(--accent);
+  background: none;
+}
 .rhythmWeek {
   display: grid;
   place-items: center;
@@ -61,7 +70,8 @@
     linear-gradient(135deg, #c5adff, #8164dd);
 }
 @media (max-width: 880px) {
-  [data-style="colorful"] main:is(.calendar, .review):not(:has(.weeklyEditor)) {
+  [data-style="colorful"]
+    main:is(.calendar, .review):not(:has(.journalEditor)) {
     background: var(--bg);
   }
   [data-style="colorful"] main.review .recap {
@@ -116,22 +126,22 @@
   }
 }
 
-.weekNote header,
-.weekTools {
+.noteCard header,
+.noteTools {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px 12px;
 }
-.weeklyReview .weekNote {
+.noteCard {
   gap: 0;
 }
-.weekNote header h2 {
+.noteCard header h2 {
   margin: 0;
   font-size: 20px;
 }
-main.review .weekNote .writeNote:has(> .actionIcon) {
+main.review .noteCard .writeNote:has(> .actionIcon) {
   background: var(--accent-fill);
   color: var(--on-accent);
   border: 0;
@@ -140,35 +150,31 @@ main.review .weekNote .writeNote:has(> .actionIcon) {
   font-size: 14px;
   font-weight: 600;
 }
-.weekNote .writeNote:hover {
+.noteCard .writeNote:hover {
   filter: brightness(0.92);
 }
-.weekNote .ready {
+.noteCard .ready {
   margin: 5px 0 12px;
   font-size: 13px;
 }
-.weekNote .weekExcerpt {
+.noteCard .noteExcerpt {
   font-size: 16px;
   line-height: 1.8;
   color: var(--text);
   overflow-wrap: anywhere;
   margin-bottom: 16px;
 }
-.weekNote .weekExcerpt.empty {
+.noteCard .noteExcerpt.empty {
   font-size: 15px;
   color: var(--text-2);
 }
-.weekTools {
+.noteTools {
   border-top: 1px solid var(--line);
   padding-top: 4px;
   flex: none;
 }
-.weeklyEditor > .weekTools {
-  margin-top: auto;
-  justify-content: flex-end;
-}
 main.review
-  :is(.weekTools, .weeklyEditor .journalActions)
+  :is(.noteTools, .journalEditor .journalActions)
   :is(button, a.btn):has(> .actionIcon) {
   color: var(--accent);
   font-weight: 500;
@@ -179,18 +185,27 @@ main.review
   border-radius: 6px;
   text-align: start;
 }
-main.review .weekTools .blogBtn:has(> .actionIcon) {
-  color: var(--text-2);
-}
 main.review
-  :is(.weekTools, .weeklyEditor .journalActions)
+  :is(.noteTools, .journalEditor .journalActions)
   :is(button, a.btn):has(> .actionIcon):hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 main.review
-  :is(.weekNote, .weeklyEditor)
-  :is(.writeNote, .weekTools > *, .journalActions > *)
+  :is(.noteTools, .journalEditor .journalActions)
+  :is(button, a.btn).danger:has(> .actionIcon) {
+  color: var(--danger);
+}
+main.review
+  :is(.noteTools, .journalEditor .journalActions)
+  :is(button, a.btn).danger:has(> .actionIcon):hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+  text-decoration: none;
+}
+main.review
+  :is(.noteCard, .journalEditor)
+  :is(.writeNote, .noteTools > *, .journalActions > *)
   > .actionIcon {
   display: grid;
   place-items: center;
@@ -201,24 +216,24 @@ main.review
   background: none;
   color: inherit;
 }
-main.review :is(.weekNote, .weeklyEditor) .actionIcon svg {
+main.review :is(.noteCard, .journalEditor) .actionIcon svg {
   width: 17px;
   height: 17px;
 }
-.weeklyEditor .between,
-.weeklyEditor .journalActions {
+.journalEditor .between,
+.journalEditor .journalActions {
   flex-wrap: wrap;
 }
-.weeklyEditor .journalActions {
+.journalEditor .journalActions {
   max-width: 100%;
   column-gap: 18px;
   row-gap: 0;
 }
-.weeklyEditor .journalActions [aria-expanded="true"] {
+.journalEditor .journalActions [aria-expanded="true"] {
   text-decoration: underline;
   text-underline-offset: 5px;
 }
-.weeklyEditor h2.dateTitle {
+.journalEditor h2.dateTitle {
   font-size: 22px;
   margin: 12px 0 0;
 }
@@ -226,19 +241,19 @@ main.review :is(.weekNote, .weeklyEditor) .actionIcon svg {
   color: var(--accent);
 }
 @media (max-width: 360px) {
-  .weekNote .weekTools {
+  .noteCard .noteTools {
     column-gap: 8px;
   }
-  main.review .weekNote .weekTools :is(button, a.btn):has(> .actionIcon) {
+  main.review .noteCard .noteTools :is(button, a.btn):has(> .actionIcon) {
     font-size: 13px;
   }
 }
 @media (min-width: 881px) {
-  .weekNote .weekTools {
+  .noteCard .noteTools {
     justify-content: flex-start;
     gap: 24px;
   }
-  .weekNote .weekExcerpt {
+  .noteCard .noteExcerpt {
     max-width: 40rem;
     font-size: 17px;
   }

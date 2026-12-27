@@ -462,6 +462,10 @@ a.mePreference:hover,
   --icon-start: #60908f;
   --icon-end: #326d6b;
 }
+.meIcon-update {
+  --icon-start: #4b8f7a;
+  --icon-end: #2f6b58;
+}
 
 .mePreferenceName {
   flex: 1;
@@ -549,22 +553,17 @@ a.mePreference:hover,
   }
 }
 
-.licenseInfo summary {
+.licenseInfo {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   gap: 4px 10px;
+  margin: 0;
+  padding: 12px 0 24px;
   color: var(--text-2);
   font-weight: 400;
   font-size: 12px;
-  padding: 0;
-  background: transparent;
-  border: 0;
 }
-.licenseInfo summary span:last-child {
+.licenseInfo span:last-child {
   color: var(--accent);
-}
-.licenseInfo p {
-  white-space: pre-line;
-  padding: 12px 0 24px;
 }

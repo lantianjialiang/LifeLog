@@ -130,3 +130,62 @@ main a.prose.originalEdit {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+main.today:has(> .dailyDraftPage) {
+  display: flex;
+  flex-direction: column;
+  height: var(--available-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+}
+
+main.today:has(> .dailyDraftPlain) {
+  padding-block: 16px max(16px, env(safe-area-inset-bottom));
+  background: var(--surface);
+}
+
+.journal.dailyDraftPage {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.journal.dailyDraftPlain {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  gap: 12px;
+}
+
+.dailyDraftPage > :not(.dailyDraftPanel, .originalEdit) {
+  flex: none;
+}
+
+.dailyDraftPlain > .between > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 0 10px;
+}
+
+.dailyDraftPage > .originalEdit {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.dailyDraftPanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 880px) {
+  .layout:has(.dailyDraftPlain) > aside {
+    display: none;
+  }
+  .layout:has(.dailyDraftPage) {
+    height: var(--available-height, 100dvh);
+    min-height: 0;
+  }
+}

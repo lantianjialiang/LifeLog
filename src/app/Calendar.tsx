@@ -1,6 +1,5 @@
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
-import { useEffect, useRef } from "react";
 import {
   Link,
   useLocation,
@@ -65,12 +64,8 @@ export function MonthPicker({
 export function Calendar({ today }: { today: string }) {
   const [params] = useSearchParams();
   const day = z.iso.date().safeParse(params.get("day")).data ?? today;
-  const reading = params.get("entry") === "full";
   const location = useLocation();
   const navigate = useNavigate();
-  const entryHeading = useRef<HTMLHeadingElement>(null);
-  const readLink = useRef<HTMLAnchorElement>(null);
-  const wasReading = useRef(false);
   const q: string = location.state?.calendarQuery ?? "";
   function search(calendarQuery: string) {
     void navigate(
@@ -95,47 +90,6 @@ export function Calendar({ today }: { today: string }) {
   const selected = records.get(day);
   const raw = selected ? bodyOf(selected) : "";
   const link = "/today?day=" + day;
-  const calendarLink = "/calendar?day=" + day;
-  useEffect(() => {
-    if (reading) {
-      entryHeading.current?.closest("main")?.scrollTo(0, 0);
-      window.scrollTo(0, 0);
-      entryHeading.current?.focus({ preventScroll: true });
-    } else if (wasReading.current) {
-      readLink.current?.focus();
-    }
-    wasReading.current = reading;
-  }, [reading, day]);
-
-  if (reading)
-    return (
-      <div className="calendarReading">
-        <Link className="btn soft" to={calendarLink} replace>
-          <ActionIcon kind="back" />
-          {t("返回日历", "Back to calendar")}
-        </Link>
-        <article>
-          <h2 ref={entryHeading} tabIndex={-1}>
-            {t(
-              day.slice(0, 4) + "年" + dateName(day),
-              dateName(day) + ", " + day.slice(0, 4),
-            )}{" "}
-            {weekday(day)}
-          </h2>
-          {raw ? (
-            <Link className="prose originalEdit" to={"/today?day=" + day}>
-              {raw}
-            </Link>
-          ) : (
-            <p className="prose">
-              {pages
-                ? t("这一天还没有记录。", "No entry for this date.")
-                : t("正在读取日记…", "Loading entry…")}
-            </p>
-          )}
-        </article>
-      </div>
-    );
   return (
     <>
       <input
@@ -173,19 +127,10 @@ export function Calendar({ today }: { today: string }) {
               {raw ? (
                 <>
                   <p className="calExcerpt">{raw}</p>
-                  <div className="excerptTools">
-                    <span>
-                      {Array.from(raw).length}
-                      {t(" 字", " characters")}
-                    </span>
-                    <Link
-                      className="plain"
-                      ref={readLink}
-                      to={calendarLink + "&entry=full"}
-                    >
-                      {t("读全文", "Read full entry")}
-                    </Link>
-                  </div>
+                  <p className="excerptTools">
+                    {Array.from(raw).length}
+                    {t(" 字", " characters")}
+                  </p>
                 </>
               ) : (
                 <p>{t(" 这一天还没有记录。 ", " No entry for this date. ")}</p>
@@ -198,10 +143,17 @@ export function Calendar({ today }: { today: string }) {
                       ? t("继续编辑", "Continue editing")
                       : t("写日记", "Write entry")}
                   </Link>
-                  <Link className="btn soft mobile" to={link + "&summary=1"}>
-                    <ActionIcon kind="ai" />
-                    {t(" AI 总结 ", " AI summary ")}
-                  </Link>
+                  {raw ? (
+                    <Link className="btn soft mobile" to={link + "&summary=1"}>
+                      <ActionIcon kind="ai" />
+                      {t(" AI 总结 ", " AI summary ")}
+                    </Link>
+                  ) : (
+                    <button className="btn soft mobile" disabled>
+                      <ActionIcon kind="ai" />
+                      {t(" AI 总结 ", " AI summary ")}
+                    </button>
+                  )}
                 </div>
               )}
             </section>
@@ -210,6 +162,7 @@ export function Calendar({ today }: { today: string }) {
                 <AICard
                   to={link + "&summary=1"}
                   description={selected?.summary}
+                  disabled={!raw}
                 />
               </div>
             )}

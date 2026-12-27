@@ -45,6 +45,7 @@ export function useBackup(
   const [busy, lock] = useState(false),
     [message, msg] = useState(""),
     [pending, ask] = useState(0);
+  const [password, setPassword] = useState("");
   const oldest = dates?.first ?? 0;
   const last = Number(localStorage.getItem("backup-confirmed"));
   const first = Number(localStorage.getItem("backup-first"));
@@ -89,6 +90,12 @@ export function useBackup(
           trash: await db.trash.where("expires").above(exported).toArray(),
         }),
       );
+      const encryption = password
+        ? t(
+            "将用压缩密码加密，请记牢密码，忘记后无法恢复。",
+            " The archive is encrypted with your password. It cannot be recovered if you forget it.",
+          )
+        : "";
       if (
         !confirm(
           t(
@@ -107,6 +114,7 @@ export function useBackup(
                 ? "包含云端模型名称、接口地址和提示词，不含 API Key。"
                 : "") +
               (days.some((p) => p.stale) ? "部分总结对应旧原文。" : "") +
+              encryption +
               "请妥善保管，继续吗？",
             "Export " +
               days.length +
@@ -125,6 +133,7 @@ export function useBackup(
               (days.some((p) => p.stale)
                 ? " Some summaries match an older version of the entry."
                 : "") +
+              encryption +
               " Keep the file safe. Continue?",
           ),
         )
@@ -162,6 +171,7 @@ export function useBackup(
                 };
           }),
         },
+        password || undefined,
       );
       const link = document.createElement("a");
       link.href = URL.createObjectURL(file);
@@ -187,6 +197,22 @@ export function useBackup(
       <ActionIcon kind="download" />
       {busy ? t("正在导出…", "Exporting…") : t("导出备份", "Export backup")}
     </button>
+  );
+  const passwordField = (
+    <label className="backupPassword">
+      <span>{t("压缩密码", "Archive password")}</span>
+      <input
+        type="password"
+        autoComplete="new-password"
+        value={password}
+        aria-label={t("压缩密码", "Archive password")}
+        placeholder={t(
+          "留空则不加密，导入时优先尝试这个密码",
+          "Leave empty for no password. Imports try this password first.",
+        )}
+        onChange={(event) => setPassword(event.target.value)}
+      />
+    </label>
   );
   const notice = pending ? (
     <div className="notice">
@@ -239,6 +265,8 @@ export function useBackup(
     ) : null;
   return {
     button,
+    password,
+    passwordField,
     restoreSettings,
     persistence,
     due: due && !later,
@@ -283,8 +311,12 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
     includePreferences(false);
     msg(t("正在检查归档…", "Checking archive…"));
     try {
-      const { unpack } = await import("../infra/export/archive");
-      const { records: entries, cloud, extras } = await unpack(file);
+      const { unpackWithPassword } = await import("../infra/export/archive");
+      const {
+        records: entries,
+        cloud,
+        extras,
+      } = await unpackWithPassword(file, backup.password);
       preview({ ...(await inspectImport(entries, extras)), cloud });
       msg(
         t(
@@ -295,8 +327,8 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
     } catch {
       msg(
         t(
-          "无法读取完整的 LifeLog ZIP，请检查格式、索引和大小（64 MiB 以内）。",
-          "Could not read a complete LifeLog ZIP. Check the format, index and size (up to 64 MiB).",
+          "无法读取完整的 LifeLog ZIP，请检查格式、索引、密码和大小（64 MiB 以内）。",
+          "Could not read a complete LifeLog ZIP. Check the format, index, password and size (up to 64 MiB).",
         ),
       );
     } finally {
@@ -432,6 +464,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
           " Plain-text backups include entries, weekly journals, summaries, drafts, recently deleted entries, profile, preferences and model settings. API keys are excluded. ",
         )}
       </p>
+      {backup.passwordField}
       <div className="backupActions">
         {backup.button}
         <label className="file btn">

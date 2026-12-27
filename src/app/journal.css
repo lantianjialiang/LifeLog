@@ -643,7 +643,7 @@
   text-align: center;
   font-size: inherit;
 }
-.weeklyEditor .weekDays {
+.journalEditor .weekDays {
   flex: none;
   padding: 12px;
   background: var(--bg);
@@ -724,7 +724,7 @@
   margin-top: 16px;
   color: var(--text-2);
 }
-.weeklyEditor:has(.weekDays) > textarea {
+.journalEditor:has(.weekDays) > textarea {
   padding-top: 6px;
 }
 .backupActions {
@@ -736,7 +736,7 @@
   .reviewTabs button {
     padding-inline: 6px;
   }
-  .layout:has(.weeklyEditor) main.review {
+  .layout:has(.journalEditor) main.review {
     padding-top: 12px;
   }
 }
@@ -746,10 +746,10 @@
   .layout:has(.fullEditor) {
     height: var(--available-height, 100dvh);
   }
-  .recap:has(.weeklyEditor) {
+  .recap:has(.journalEditor) {
     background: var(--surface);
   }
-  main.review:has(.weeklyEditor) {
+  main.review:has(.journalEditor) {
     background: var(--surface);
   }
   .fullEditor textarea {

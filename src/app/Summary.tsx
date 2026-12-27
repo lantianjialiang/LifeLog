@@ -5,7 +5,7 @@ import { useGrowingTextarea } from "./useGrowingTextarea";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { config, useConnection, setConnection } from "./Model";
-import { Reading } from "./Reading";
+import { JournalPreview, Reading } from "./Reading";
 import { request, failure } from "../infra/ai/local";
 import type { Content } from "../infra/db/local";
 import "./summary.css";
@@ -42,15 +42,22 @@ export function Summary({
   disabled,
   commit,
   onSaving,
+  plain = false,
+  sheet = false,
 }: {
   data: Content;
   disabled: boolean;
   commit: (next: Content) => Promise<void>;
   onSaving?: (busy: boolean) => void;
+  plain?: boolean;
+  sheet?: boolean;
 }) {
   const status = useConnection();
   const [editor, edit] = useState<string | null>(null);
-  const input = useGrowingTextarea(editor ?? "");
+  const growingInput = useGrowingTextarea(editor ?? "");
+  const fixedInput = useRef<HTMLTextAreaElement>(null);
+  const input = plain ? fixedInput : growingInput;
+  const autosave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [info, msg] = useState("");
   const [error, setError] = useState("");
   const [busy, lock] = useState(false);
@@ -75,6 +82,7 @@ export function Summary({
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", flushOnHide);
     return () => {
+      clearTimeout(autosave.current);
       controller.current?.abort();
       void flush();
       unregister();
@@ -88,9 +96,9 @@ export function Summary({
   }, [disabled]);
 
   async function generate() {
-    if (disabled || busy || saving) return;
+    if (disabled || busy || (!sheet && saving)) return;
     if (
-      data.summary &&
+      (editor ?? data.summary) &&
       !confirm(
         t(
           "生成新总结并替换已有总结？",
@@ -100,10 +108,18 @@ export function Summary({
     )
       return;
     lock(true);
-    setError("");
-    msg(t("正在整理日记…", "Creating AI draft…"));
     const c = new AbortController();
     controller.current = c;
+    if (sheet) {
+      await (pending.current?.() ?? writing.current);
+      if (pending.current || c.signal.aborted) {
+        controller.current = null;
+        lock(false);
+        return;
+      }
+    }
+    setError("");
+    msg(t("正在整理日记…", "Creating AI draft…"));
     const timer = setTimeout(() => c.abort("timeout"), 90000);
     try {
       const result = await request(config, c.signal, {
@@ -136,7 +152,8 @@ export function Summary({
     setError("");
     try {
       await commit({ ...data, summary: text, stale: false });
-      edit(null);
+      if (generated || !plain || document.activeElement !== input.current)
+        edit(null);
       msg(t("AI 总结已保存", "AI summary saved"));
       return true;
     } catch {
@@ -163,8 +180,10 @@ export function Summary({
 
   function change(text: string) {
     edit(text);
+    clearTimeout(autosave.current);
     const summary = text.trim() ? text : "";
     function persist() {
+      clearTimeout(autosave.current);
       pending.current = null;
       const write = save(summary).then((saved) => {
         writing.current = null;
@@ -174,11 +193,15 @@ export function Summary({
       return write;
     }
     pending.current = summary === data.summary ? null : persist;
+    if (plain) {
+      msg(pending.current ? t("正在自动保存…", "Autosaving…") : "");
+      if (pending.current) autosave.current = setTimeout(persist, 500);
+    }
   }
 
   const copy = () =>
     void navigator.clipboard
-      .writeText(data.summary)
+      .writeText(sheet ? (editor ?? data.summary) : data.summary)
       .then(() => msg(t("已复制", "Copied")))
       .catch(() =>
         msg(
@@ -186,78 +209,108 @@ export function Summary({
         ),
       );
 
-  return (
-    <section className="summaryCard">
-      <AIHead
-        description={config.model ? config.model + " · " + status : undefined}
+  const body =
+    editor !== null ? (
+      <textarea
+        className={plain ? "dailyDraftText" : "summaryText"}
+        ref={input}
+        aria-label={t("AI 总结", "AI summary")}
+        readOnly={saving || disabled || busy}
+        placeholder={plain ? t("点击落笔", "Tap to write") : undefined}
+        autoFocus
+        value={editor}
+        onChange={(e) => change(e.target.value)}
+        onBlur={() => {
+          if (pending.current) void pending.current();
+          else if (!writing.current) edit(null);
+        }}
+        onKeyDown={(e) => {
+          if (
+            e.key === "Enter" &&
+            (e.ctrlKey || e.metaKey) &&
+            !e.nativeEvent.isComposing
+          ) {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
       />
-      {data.stale && (
-        <p>
-          {t(
-            "原文已变化，请核对旧总结。",
-            "The original changed. Review the previous summary.",
-          )}
-        </p>
-      )}
-      {editor !== null ? (
-        <textarea
-          className="summaryText"
-          ref={input}
-          aria-label={t("AI 总结", "AI summary")}
-          readOnly={saving || disabled}
-          autoFocus
-          value={editor}
-          onChange={(e) => change(e.target.value)}
-          onBlur={() => {
-            if (pending.current) void pending.current();
-            else if (!writing.current) edit(null);
-          }}
-          onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              (e.ctrlKey || e.metaKey) &&
-              !e.nativeEvent.isComposing
-            ) {
-              e.preventDefault();
-              e.currentTarget.blur();
-            }
-          }}
-        />
-      ) : disabled || busy || saving ? (
-        data.summary && <Reading daily text={data.summary} />
-      ) : (
-        <div
-          className="summaryPreview"
-          role="button"
-          tabIndex={0}
-          aria-label={t("编辑总结内容", "Edit summary text")}
-          onClick={(e) => {
-            if (!(e.target instanceof Element && e.target.closest("a")))
-              startEditing();
-          }}
-          onKeyDown={(e) => {
-            if (
-              e.target === e.currentTarget &&
-              (e.key === "Enter" || e.key === " ")
-            ) {
-              e.preventDefault();
-              startEditing();
-            }
-          }}
-        >
-          {data.summary ? (
-            <Reading daily text={data.summary} />
-          ) : (
-            <p>{t("点击落笔", "Tap to write")}</p>
-          )}
+    ) : plain && data.summary ? (
+      <JournalPreview
+        text={data.summary}
+        label={t("编辑总结内容", "Edit summary text")}
+        onEdit={startEditing}
+        disabled={disabled || busy || saving}
+      />
+    ) : disabled || busy || saving ? (
+      data.summary && <Reading daily text={data.summary} />
+    ) : (
+      <div
+        className="summaryPreview"
+        role="button"
+        tabIndex={0}
+        aria-label={t("编辑总结内容", "Edit summary text")}
+        onClick={(e) => {
+          if (!(e.target instanceof Element && e.target.closest("a")))
+            startEditing();
+        }}
+        onKeyDown={(e) => {
+          if (
+            e.target === e.currentTarget &&
+            (e.key === "Enter" || e.key === " ")
+          ) {
+            e.preventDefault();
+            startEditing();
+          }
+        }}
+      >
+        {data.summary ? (
+          <Reading daily text={data.summary} />
+        ) : (
+          <p>{t("点击落笔", "Tap to write")}</p>
+        )}
+      </div>
+    );
+
+  return (
+    <section className={"summaryCard" + (sheet ? " dailyDraft" : "")}>
+      {plain ? (
+        <div className="dailyDraftStatus">
+          <p role="status">{info || t("自动保存", "Autosaved")}</p>
+          {data.stale && <p>{t("原文已修改", "Original updated")}</p>}
+          {error && <p role="alert">{error}</p>}
         </div>
+      ) : (
+        <>
+          <AIHead
+            description={
+              config.model ? config.model + " · " + status : undefined
+            }
+          />
+          {data.stale && (
+            <p>
+              {t(
+                "原文已变化，请核对旧总结。",
+                "The original changed. Review the previous summary.",
+              )}
+            </p>
+          )}
+        </>
       )}
-      {info && <p role="status">{info}</p>}
-      {error && <p role="alert">{error}</p>}
-      {editor === null && (
-        <div className="summaryActions summaryChoices">
-          {saving ? null : busy ? (
-            <button onClick={() => controller.current?.abort()}>
+      {sheet ? <div className="dailyDraftBody">{body}</div> : body}
+      {!plain && info && <p role="status">{info}</p>}
+      {!plain && error && <p role="alert">{error}</p>}
+      {(sheet || editor === null) && (
+        <div
+          className={
+            plain ? "dailyDraftActions" : "summaryActions summaryChoices"
+          }
+        >
+          {!sheet && saving ? null : busy ? (
+            <button
+              disabled={saving}
+              onClick={() => controller.current?.abort()}
+            >
               <ActionIcon kind="cancel" />
               {t("取消生成", "Cancel generation")}
             </button>
@@ -267,14 +320,20 @@ export function Summary({
               disabled={disabled || !data.entries.length}
               onClick={() => void generate()}
             >
-              <ActionIcon kind="ai" />
-              {t("生成总结", "Generate summary")}
+              <ActionIcon kind={plain && data.summary ? "restore" : "ai"} />
+              {plain && data.summary
+                ? t("重新生成", "Regenerate")
+                : t("生成总结", "Generate summary")}
             </button>
           ) : (
             <ConnectModel />
           )}
-          {data.summary && (
-            <button className="summaryOption" onClick={copy}>
+          {(plain || data.summary || (sheet && editor)) && (
+            <button
+              className="summaryOption"
+              disabled={!(editor ?? data.summary)}
+              onClick={copy}
+            >
               <ActionIcon kind="copy" />
               {t("复制", "Copy")}
             </button>
@@ -305,17 +364,26 @@ function AIHead({ description }: { description?: string }) {
 export function AICard({
   to,
   description,
+  disabled,
 }: {
   to: string;
   description?: string;
+  disabled?: boolean;
 }) {
   return (
     <section>
       <AIHead description={description} />
-      <Link className="btn soft" to={to}>
-        <ActionIcon kind="ai" />
-        {t("AI 总结", "AI summary")}
-      </Link>
+      {disabled ? (
+        <button className="btn soft" disabled>
+          <ActionIcon kind="ai" />
+          {t("AI 总结", "AI summary")}
+        </button>
+      ) : (
+        <Link className="btn soft" to={to}>
+          <ActionIcon kind="ai" />
+          {t("AI 总结", "AI summary")}
+        </Link>
+      )}
     </section>
   );
 }
