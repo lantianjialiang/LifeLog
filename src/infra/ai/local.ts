@@ -314,7 +314,10 @@ export async function request(
         .array(
           z.object({
             finish_reason: z.string().nullish(),
-            message: z.object({ content: z.string().trim().min(1) }),
+            message: z.object({
+              content: z.string().trim().nullish(),
+              refusal: z.unknown().optional(),
+            }),
           }),
         )
         .min(1),
@@ -327,14 +330,36 @@ export async function request(
         "No valid reply was received from the model.",
       ),
     );
-  if (response.data.choices[0]!.finish_reason === "length")
+  const { finish_reason, message } = response.data.choices[0]!;
+  const content = message.content ?? "";
+  if (
+    finish_reason === "content_filter" ||
+    finish_reason === "refusal" ||
+    message.refusal ||
+    (input &&
+      content.length <= 200 &&
+      /^(?:(?:很抱歉|抱歉|对不起)[，,。\s]*(?:我)?(?:无法|不能)[^\n。]*(?:回答|讨论|处理|生成|协助)|(?:I(?:'m| am) sorry[, .]+)?I (?:cannot|can’t|can't|am unable to) (?:answer|discuss|assist with|process|generate) (?:this|that|your)\b)/i.test(
+        content,
+      ))
+  )
+    throw Error(
+      t("模型拒绝处理本次内容。", "The model declined this request."),
+    );
+  if (finish_reason === "length")
     throw Error(
       t(
         "模型输出超长，未保存截断的结果。",
         "The model output was too long. The truncated result was not saved.",
       ),
     );
-  return response.data.choices[0]!.message.content;
+  if (!content)
+    throw Error(
+      t(
+        "未收到有效的模型回复。",
+        "No valid reply was received from the model.",
+      ),
+    );
+  return content;
 }
 export function failure(error: unknown, signal: AbortSignal) {
   if (signal.aborted)

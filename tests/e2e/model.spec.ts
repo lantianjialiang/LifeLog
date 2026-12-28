@@ -1,5 +1,118 @@
 import { test, expect } from "@playwright/test";
 import { generateDailySummary } from "./mock-daily-summary";
+
+test.describe("alternate model", () => {
+  test.use({ serviceWorkers: "block" });
+  test("keeps two profiles and sends a refused draft to the alternate only with consent", async ({
+    page,
+  }) => {
+    const domestic = "https://domestic.example.com/v1";
+    const overseas = "https://overseas.example.com/v1";
+    const calls: { url: string; auth: string; data: string }[] = [];
+    for (const url of [domestic, overseas]) {
+      await page.route(`${url}/chat/completions`, async (route) => {
+        const request = route.request();
+        calls.push({
+          url,
+          auth: request.headers().authorization ?? "",
+          data: request.postData() ?? "",
+        });
+        await route.fulfill({
+          headers: { "access-control-allow-origin": "*" },
+          json: {
+            choices:
+              url === domestic
+                ? [
+                    {
+                      finish_reason: "content_filter",
+                      message: { content: null, refusal: "Synthetic refusal" },
+                    },
+                  ]
+                : [{ message: { content: "备用模型生成的总结" } }],
+          },
+        });
+      });
+    }
+    await page.addInitScript((base) => {
+      if (!localStorage.getItem("lifelog-ai-settings")) {
+        localStorage.setItem(
+          "lifelog-ai-settings",
+          JSON.stringify({ base, model: "legacy", remote: true }),
+        );
+      }
+    }, domestic);
+    await page.goto("/#/settings?panel=model");
+    const base = page.getByLabel("API Base URL");
+    const key = page.getByLabel("API Key");
+    const model = page.getByLabel("模型名称");
+    const save = page.getByRole("button", { name: "保存配置", exact: true });
+
+    await expect(model).toHaveValue("legacy");
+    await expect(base).toHaveValue(domestic);
+    await key.fill("domestic-key");
+    await save.click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "已保存" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "海外模型" }).click();
+    await expect(key).toHaveValue("");
+    await base.fill(overseas);
+    await model.fill("overseas");
+    await key.fill("overseas-key");
+    await page.getByRole("button", { name: "保存并设为默认" }).click();
+    await expect(page.getByText("已设为默认模型")).toBeVisible();
+
+    await page.reload();
+    await expect(base).toHaveValue(overseas);
+    await expect(key).toHaveValue("overseas-key");
+    await page.getByRole("button", { name: "国内模型" }).click();
+    await expect(base).toHaveValue(domestic);
+    await expect(key).toHaveValue("domestic-key");
+    const saved = await page.evaluate(() =>
+      localStorage.getItem("lifelog-ai-settings"),
+    );
+    expect(saved).not.toContain("domestic-key");
+    expect(saved).not.toContain("overseas-key");
+    await page.getByRole("button", { name: "保存并设为默认" }).click();
+    await expect(page.getByText("已设为默认模型")).toBeVisible();
+
+    await page.getByRole("link", { name: "今日" }).click();
+    await page.getByLabel("日记原文").fill("用于测试备用模型的日记原文");
+    await page.getByText("保存日记", { exact: true }).click();
+    const generate = page.getByRole("button", {
+      name: "生成总结",
+      exact: true,
+    });
+    async function respondToRetry(accept: boolean) {
+      const response = page.waitForEvent("dialog").then(async (dialog) => {
+        const message = dialog.message();
+        if (accept) await dialog.accept();
+        else await dialog.dismiss();
+        return message;
+      });
+      const [message] = await Promise.all([response, generate.click()]);
+      expect(message).toContain("模型拒绝处理本次内容");
+      expect(message).toContain(`overseas (${overseas}/chat/completions)`);
+    }
+
+    await respondToRetry(false);
+    await expect(
+      page.getByText("模型拒绝处理本次内容。", { exact: true }),
+    ).toBeVisible();
+    expect(calls.map(({ url }) => url)).toEqual([domestic]);
+    await respondToRetry(true);
+    await expect(page.locator(".summaryCard .reading")).toHaveText(
+      "备用模型生成的总结",
+    );
+    expect(calls.map(({ url, auth }) => [url, auth])).toEqual([
+      [domestic, "Bearer domestic-key"],
+      [domestic, "Bearer domestic-key"],
+      [overseas, "Bearer overseas-key"],
+    ]);
+    expect(calls[2]?.data).toContain("用于测试备用模型的日记原文");
+  });
+});
+
 test("connection, consent, prompt and key lifetime", async ({ page }) => {
   const calls: string[] = [];
   await page.route("https://api.example.com/**", async (route) => {

@@ -1,18 +1,17 @@
 @media (max-width: 880px) {
-  .layout:has(> .today > .mobileJournal) {
-    /* The layout already starts at app-top. End it at the keyboard edge. */
-    height: calc(var(--available-height, 100dvh) - var(--app-top, 0px));
-    min-height: 0;
+  html[data-keyboard="open"] main.today:has(> .mobileJournal) {
+    padding-bottom: 0;
+    overflow: hidden;
   }
 
-  html[data-keyboard="open"]
-    .layout:has(> .today > .mobileJournal > textarea:focus)
-    > aside {
+  html[data-keyboard="open"] main.today:has(> .mobileJournal) > [role="status"],
+  html[data-keyboard="open"] .mobileJournal .mobileWeek {
     display: none;
   }
 
-  html[data-keyboard="open"] main.today:has(> .mobileJournal > textarea:focus) {
-    padding-bottom: 0;
+  html[data-keyboard="open"] .mobileJournal .mobileJournalHeader {
+    gap: 4px;
+    padding-top: 0;
   }
 
   .mobileJournalHeader {
@@ -26,7 +25,7 @@
   }
 
   .today > .journal.mobileJournal {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
   }
 
   .journal.mobileJournal:not(.sheet) > textarea {
@@ -35,6 +34,7 @@
     height: 0;
     min-height: 3lh;
     overflow-y: auto;
+    overscroll-behavior-y: contain;
   }
 
   .mobileJournalTop {

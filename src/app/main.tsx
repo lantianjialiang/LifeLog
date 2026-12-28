@@ -74,27 +74,35 @@ function App() {
     if (!viewport) return;
     let frame = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let restingHeight = window.innerHeight;
+    let width = window.innerWidth;
     const measure = () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       const apply = () => {
-        // On iOS the keyboard pans the visual viewport (offsetTop) while shrinking
-        // its height; adding them gives the area above the keyboard, and positioning
-        // the app at offsetTop keeps it flush with both the top and the keyboard.
-        const height = viewport.height + viewport.offsetTop;
+        if (width !== window.innerWidth) {
+          width = window.innerWidth;
+          restingHeight = window.innerHeight;
+        }
+        const typing = document.activeElement?.matches(
+          "textarea, input:not([type=date]), [contenteditable=true]",
+        );
+        if (!typing) restingHeight = window.innerHeight;
+        // On iOS, moving the caret can pan the viewport without closing the keyboard.
+        const keyboard =
+          viewport.scale === 1 &&
+          Math.max(restingHeight, window.innerHeight) - viewport.height > 120;
         document.documentElement.style.setProperty(
           "--available-height",
-          height + "px",
+          viewport.height + "px",
         );
         document.documentElement.style.setProperty(
           "--app-top",
           viewport.offsetTop + "px",
         );
-        document.documentElement.dataset.keyboard =
-          window.innerHeight - height > 120 ||
-          height < window.screen.height - 240
-            ? "open"
-            : "closed";
+        document.documentElement.dataset.keyboard = keyboard
+          ? "open"
+          : "closed";
       };
       frame = requestAnimationFrame(apply);
       timer = setTimeout(apply, 300);

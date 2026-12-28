@@ -113,6 +113,7 @@ export async function generate(
   node: Node,
   config: Config,
   signal: AbortSignal,
+  complete = request,
 ) {
   const { id, children } = node;
   const month = id.length === 7,
@@ -129,7 +130,7 @@ export async function generate(
     : children.map((c) => period(c.id) + "\n" + c.saved!.text);
   if (!entries.length)
     throw Error(month ? "请先生成或更新周记。" : "请先生成或更新下级总结。");
-  const text = await request({ ...config, prompt }, signal, {
+  const text = await complete({ ...config, prompt }, signal, {
     day: id,
     entries,
     source: month ? "周记" : year ? "月总结" : "年总结",

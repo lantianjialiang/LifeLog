@@ -51,6 +51,38 @@
   padding: 20px 24px;
 }
 
+.modelProfiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.settingsDetail .model .modelProfiles button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 44px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+}
+
+.settingsDetail .model .modelProfiles button[aria-pressed="true"] {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+.modelProfiles small {
+  color: inherit;
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .modelSection {
   display: grid;
   gap: 10px;

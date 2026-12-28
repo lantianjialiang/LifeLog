@@ -1,4 +1,5 @@
 import { registerEditor } from "./backupFlush";
+import { openAtCaret } from "./editorCaret";
 import { ActionIcon } from "./ActionIcon";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -14,7 +15,8 @@ import {
 } from "../infra/db/local";
 import { range, shiftDay, weekNumber } from "../domain/dates";
 import { usable, weekSource } from "../features/review/reviews";
-import { endpoint, request, weekPrompt, failure } from "../infra/ai/local";
+import { endpoint, weekPrompt, failure } from "../infra/ai/local";
+import { createGeneration } from "./generation";
 import { dateName, weekday } from "./DayHeader";
 import { config } from "./Model";
 import { Rhythm, levelOf } from "./Rhythm";
@@ -207,17 +209,18 @@ function Week({
       return;
     const c = new AbortController();
     ctrl.current = c;
-    const timeout = setTimeout(() => c.abort("timeout"), 90000);
+    const model = config;
+    const { generate: complete } = createGeneration(model, 90000);
     lock(true);
     try {
       if (!(await flush())) return;
       c.signal.throwIfAborted();
       setStatus(t("正在起稿…", "Drafting…"));
       const previous = base.current;
-      const text = await request(
+      const text = await complete(
         {
-          ...config,
-          prompt: (config.weekPrompt || weekPrompt).replace(
+          ...model,
+          prompt: (model.weekPrompt || weekPrompt).replace(
             "{起止日期}",
             start + " – " + end,
           ),
@@ -256,7 +259,6 @@ function Week({
     } catch (error) {
       setStatus(failure(error, c.signal));
     } finally {
-      clearTimeout(timeout);
       ctrl.current = null;
       lock(false);
     }
@@ -452,11 +454,13 @@ function Week({
                 text={value}
                 label={t("周记正文", "Weekly journal text")}
                 disabled={busy}
-                onEdit={() => showPreview(false)}
+                onEdit={(offset) =>
+                  openAtCaret(() => showPreview(false), editor, offset)
+                }
               />
             ) : (
               <textarea
-                autoFocus={!busy}
+                autoFocus={!busy && !value.trim()}
                 ref={editor}
                 onBlur={(event) => {
                   const saved = pending.current ? flush() : queue.current;
@@ -549,6 +553,8 @@ function Week({
       return;
     const controller = new AbortController();
     batch.current = controller;
+    const model = config;
+    const { generate: complete } = createGeneration(model, 90000);
     let completed = 0;
     try {
       for (const page of toTidy) {
@@ -559,21 +565,13 @@ function Week({
             `Organizing ${completed + 1}/${toTidy.length} · ${page.day}`,
           ),
         );
-        const timeout = setTimeout(() => controller.abort("timeout"), 90000);
-        try {
-          const summary = await request(config, controller.signal, {
-            day: page.day,
-            entries: page.entries.map((entry) => entry.text),
-          });
-          controller.signal.throwIfAborted();
-          await save(
-            { ...snapshot(page), summary, stale: false },
-            page.version,
-          );
-          completed++;
-        } finally {
-          clearTimeout(timeout);
-        }
+        const summary = await complete(model, controller.signal, {
+          day: page.day,
+          entries: page.entries.map((entry) => entry.text),
+        });
+        controller.signal.throwIfAborted();
+        await save({ ...snapshot(page), summary, stale: false }, page.version);
+        completed++;
       }
       setBatchStatus(
         t(`已整理 ${completed} 天`, `Organized ${completed} days`),

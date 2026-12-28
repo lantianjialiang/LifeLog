@@ -2,6 +2,7 @@ import { ActionIcon } from "./ActionIcon";
 import { registerEditor } from "./backupFlush";
 import { t, locale } from "./language";
 import { useGrowingTextarea } from "./useGrowingTextarea";
+import { openAtCaret } from "./editorCaret";
 import {
   useCallback,
   useEffect,
@@ -12,7 +13,8 @@ import {
 import { Link } from "react-router-dom";
 import { config, useConnection, setConnection } from "./Model";
 import { JournalPreview, Reading } from "./Reading";
-import { request, failure } from "../infra/ai/local";
+import { failure } from "../infra/ai/local";
+import { createGeneration } from "./generation";
 import type { Content } from "../infra/db/local";
 import "./summary.css";
 
@@ -141,18 +143,22 @@ export function Summary({
     }
     setError("");
     msg(t("正在整理日记…", "Creating AI draft…"));
-    const timer = setTimeout(() => c.abort("timeout"), 90000);
+    const generation = createGeneration(config, 90000);
     try {
-      const result = await request(config, c.signal, {
+      const result = await generation.generate(config, c.signal, {
         day: data.day,
         entries: data.entries.map((entry) => entry.text),
       });
       c.signal.throwIfAborted();
       setConnection(
-        t("连接成功 · ", "Connected · ") +
-          new Date().toLocaleTimeString(locale()),
+        generation.usedAlternate()
+          ? t(
+              "默认模型生成失败 · 已用备用模型生成",
+              "Default model failed · Generated with alternate model",
+            )
+          : t("连接成功 · ", "Connected · ") +
+              new Date().toLocaleTimeString(locale()),
       );
-      clearTimeout(timer);
       controller.current = null;
       await save(result, true);
     } catch (error) {
@@ -160,7 +166,6 @@ export function Summary({
         setConnection(t("请检查连接", "Check connection"));
       msg(failure(error, c.signal));
     } finally {
-      clearTimeout(timer);
       controller.current = null;
       lock(false);
     }
@@ -192,11 +197,11 @@ export function Summary({
     }
   }
 
-  function startEditing() {
+  function startEditing(offset = 0) {
     if (disabled || busy || saving) return;
     msg("");
     setError("");
-    edit(data.summary);
+    openAtCaret(() => edit(data.summary), input, offset);
   }
 
   function change(text: string) {
@@ -267,7 +272,6 @@ export function Summary({
         aria-label={t("AI 总结", "AI summary")}
         readOnly={saving || disabled || busy}
         placeholder={sheet ? t("点击落笔", "Tap to write") : undefined}
-        autoFocus
         value={editor}
         onChange={(e) => change(e.target.value)}
         onBlur={() => {

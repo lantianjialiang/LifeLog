@@ -4,6 +4,62 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { bodyOf, type Page } from "../infra/db/local";
 import { t } from "./language";
+import type { ComponentProps, MouseEvent } from "react";
+
+type MarkdownPlugins = NonNullable<
+  ComponentProps<typeof Markdown>["rehypePlugins"]
+>;
+type PositionedNode = {
+  type: string;
+  position?: { start: { offset?: number }; end: { offset?: number } };
+  properties?: Record<string, unknown>;
+  children?: PositionedNode[];
+};
+
+const sourcePositions: MarkdownPlugins = [
+  () => (tree) => {
+    function mark(node: PositionedNode) {
+      if (node.type === "element" && node.properties && node.position) {
+        node.properties.dataSourceStart = node.position.start.offset;
+        node.properties.dataSourceEnd = node.position.end.offset;
+      }
+      node.children?.forEach(mark);
+    }
+    mark(tree);
+  },
+];
+
+function sourceOffset(event: MouseEvent<HTMLDivElement>, markdown: string) {
+  const { clientX, clientY, currentTarget, target } = event;
+  const position = document.caretPositionFromPoint?.(clientX, clientY);
+  const range = position
+    ? null
+    : document.caretRangeFromPoint?.(clientX, clientY);
+  const node = position?.offsetNode ?? range?.startContainer;
+  const offset = position?.offset ?? range?.startOffset ?? 0;
+  const hit = node && currentTarget.contains(node) ? node : null;
+  const element = (
+    hit?.parentElement ?? (target instanceof Element ? target : null)
+  )?.closest<HTMLElement>("[data-source-start]");
+  if (!element || !currentTarget.contains(element)) return 0;
+  const start = Number(element.dataset.sourceStart);
+  const end = Number(element.dataset.sourceEnd);
+  if (!hit || hit.nodeType !== Node.TEXT_NODE || !element.contains(hit))
+    return start;
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let cursor = start;
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    const value = text.textContent ?? "";
+    const match = markdown.indexOf(value, cursor);
+    if (match >= cursor && match + value.length <= end) {
+      if (text === hit) return match + offset;
+      cursor = match + value.length;
+    } else if (text === hit) {
+      return Math.min(cursor + offset, end);
+    }
+  }
+  return start;
+}
 export function sections(text: string) {
   return text
     .replace(/^```(?:markdown|md)?\s*$/gm, "")
@@ -149,10 +205,14 @@ export function JournalPreview({
 }: {
   text: string;
   label: string;
-  onEdit: () => void;
+  onEdit: (offset: number) => void;
   className?: string;
   disabled?: boolean;
 }) {
+  const fence = /^\s*```(?:markdown|md)[^\S\n]*\n/i.exec(text);
+  const hasFence = fence && /\n```\s*$/.test(text);
+  const start = hasFence ? fence[0].length : 0;
+  const markdown = hasFence ? text.slice(start).replace(/\n```\s*$/, "") : text;
   return (
     <div
       role="button"
@@ -160,23 +220,39 @@ export function JournalPreview({
       tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled}
       className={"reading journalPreview " + className}
-      onClick={() => {
-        if (!disabled && !window.getSelection()?.toString()) onEdit();
+      onClick={(e) => {
+        if (!disabled && !window.getSelection()?.toString())
+          onEdit(e.detail ? start + sourceOffset(e, markdown) : 0);
       }}
       onKeyDown={(e) => {
         if (!disabled && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
-          onEdit();
+          onEdit(0);
         }
       }}
     >
       <Markdown
+        rehypePlugins={sourcePositions}
         components={{
-          img: ({ alt }) => <span>{alt}</span>,
-          a: ({ children }) => <span>{children}</span>,
+          img: ({ alt, node }) => (
+            <span
+              data-source-start={node?.position?.start.offset}
+              data-source-end={node?.position?.end.offset}
+            >
+              {alt}
+            </span>
+          ),
+          a: ({ children, node }) => (
+            <span
+              data-source-start={node?.position?.start.offset}
+              data-source-end={node?.position?.end.offset}
+            >
+              {children}
+            </span>
+          ),
         }}
       >
-        {text.replace(/^\s*```(?:markdown|md)\s*\n([\s\S]*?)\n```\s*$/i, "$1")}
+        {markdown}
       </Markdown>
     </div>
   );

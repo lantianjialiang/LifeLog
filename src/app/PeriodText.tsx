@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { db, type Review } from "../infra/db/local";
 import { JournalPreview } from "./Reading";
+import { openAtCaret } from "./editorCaret";
 import { copyMarkdown } from "./ReviewDraft";
 import { ActionIcon } from "./ActionIcon";
 import { EntryMenu } from "./EntryMenu";
@@ -39,6 +40,7 @@ export function PeriodText({
   const queue = useRef(Promise.resolve(true));
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pressingTool = useRef(false);
+  const editor = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
     if (draft.current === null) base.current = saved;
@@ -212,16 +214,17 @@ export function PeriodText({
               label={label}
               disabled={disabled || deleting}
               text={saved?.text || t("点击落笔", "Tap to write")}
-              onEdit={() => {
+              onEdit={(offset) => {
                 base.current = saved;
                 draft.current = saved?.text ?? "";
-                edit(draft.current);
+                openAtCaret(() => edit(draft.current), editor, offset);
                 message("");
               }}
             />
           ) : (
             <textarea
-              autoFocus
+              autoFocus={!saved}
+              ref={editor}
               aria-label={label}
               placeholder={t("在这里写下回顾…", "Write your reflections here…")}
               readOnly={disabled || deleting}

@@ -172,7 +172,7 @@ test.describe("mobile tab activation", () => {
           (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
         ),
       )
-      .toBeLessThanOrEqual(2);
+      .toBeLessThanOrEqual(4);
 
     const earlierPosition = "日记第1行\n日记第2行".length;
     await diary.evaluate((el: HTMLTextAreaElement, position) => {

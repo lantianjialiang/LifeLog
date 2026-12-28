@@ -14,6 +14,7 @@ import {
   weekSource,
 } from "../features/review/reviews";
 import { config } from "./Model";
+import { createGeneration } from "./generation";
 import { endpoint, failure } from "../infra/ai/local";
 import { ChildSummaries, ReviewCard } from "./ReviewDraft";
 import { PeriodText } from "./PeriodText";
@@ -276,6 +277,8 @@ function Periods({
     lock(true);
     const c = new AbortController();
     controller.current = c;
+    const model = config;
+    const { generate: complete } = createGeneration(model, 120000);
     try {
       for (const [i, task] of tasks.entries()) {
         msg(
@@ -294,12 +297,7 @@ function Periods({
               tasks.length,
           ),
         );
-        const timer = setTimeout(() => c.abort("timeout"), 120000);
-        try {
-          await generate(task, config, c.signal);
-        } finally {
-          clearTimeout(timer);
-        }
+        await generate(task, model, c.signal, complete);
       }
       msg("");
     } catch (e) {
