@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { content, type Review, type Weekly } from "../db/local";
+import { content, type Photo, type Review, type Weekly } from "../db/local";
 
 export const settingsSchema = z.strictObject({
   language: z.enum(["zh", "en"]),
@@ -41,6 +41,7 @@ export const trashSchema = z.strictObject({
 export type Extras = {
   weeks: Weekly[];
   reviews: Review[];
+  photos?: Photo[];
   drafts?: z.infer<typeof draftSchema>[];
   trash?: z.infer<typeof trashSchema>[];
   settings?: BackupSettings;

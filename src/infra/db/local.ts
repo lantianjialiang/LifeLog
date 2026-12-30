@@ -42,12 +42,27 @@ export type Deleted = {
   page: Page;
   expires: number;
 };
+export type Photo = {
+  id: string;
+  day: string;
+  added: number;
+  updated?: number;
+  image: ArrayBuffer;
+  title: string;
+  description: string;
+};
+export type PhotoDeletion = {
+  id: string;
+  updated: number;
+};
 export const db = new Dexie("LifeLogLocal") as Dexie & {
   weeks: Table<Weekly, string>;
   reviews: Table<Review, string>;
   trash: Table<Deleted, string>;
   pages: Table<Page, string>;
   drafts: Table<Draft, string>;
+  photos: Table<Photo, string>;
+  photoDeletions: Table<PhotoDeletion, string>;
 };
 db.version(1).stores({
   pages: "day",
@@ -74,6 +89,8 @@ db.version(6)
       .modify({ history: undefined, "page.bodyVersion": undefined });
   });
 db.version(7).stores({ weeks: "start" });
+db.version(8).stores({ photos: "id,day", excerpts: "id,added" });
+db.version(9).stores({ photos: "id,day,added,updated", photoDeletions: "id" });
 export const bodyOf = (p: Content) => p.entries[0]?.text ?? "";
 export function withBody(p: Content, text: string): Content {
   const at = p.entries[0]?.at ?? new Date().toISOString();
@@ -94,10 +111,16 @@ export async function backupDates() {
       .filter((p) => !!(p.entries.length || p.summary));
   const first = await records().first();
   const last = await records().reverse().first();
+  const photoDates = await Promise.all([
+    db.photos.orderBy("added").limit(1).keys(),
+    db.photos.orderBy("added").reverse().limit(1).keys(),
+    db.photos.orderBy("updated").reverse().limit(1).keys(),
+  ]);
   const times = [
     ...(await db.weeks.toArray()).map((p) => Date.parse(p.updated)),
     ...(await db.reviews.toArray()).map((p) => p.generatedAt ?? 0),
     ...[first, last].flatMap((p) => (p ? [Date.parse(p.updated)] : [])),
+    ...photoDates.flat().map(Number),
   ].filter((n) => n > 0);
   return {
     first: times.length ? Math.min(...times) : 0,

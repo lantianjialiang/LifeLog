@@ -153,8 +153,7 @@ async function call(
   return reply;
 }
 
-function toBase64(text: string) {
-  const bytes = new TextEncoder().encode(text);
+function toBase64(bytes: Uint8Array) {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x2000)
     binary += String.fromCharCode(...bytes.subarray(i, i + 0x2000));
@@ -243,16 +242,97 @@ export async function readBlob(
   return fromBase64(body.data.content);
 }
 
+export async function readBinaryBlob(
+  repo: Repo,
+  token: string,
+  sha: string,
+  size: number,
+) {
+  const reply = await call(
+    repo,
+    token,
+    repoUrl(repo) + "/git/blobs/" + segment(sha),
+    {
+      headers: { Accept: "application/vnd.github.raw+json" },
+    },
+  );
+  if (!reply.ok) throw describe(reply);
+  const reader = reply.body?.getReader();
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  if (reader) {
+    try {
+      for (
+        let chunk = await reader.read();
+        !chunk.done;
+        chunk = await reader.read()
+      ) {
+        if (offset + chunk.value.length > bytes.length) {
+          await reader.cancel();
+          throw Error(
+            t(
+              "GitHub 照片文件大小不符。",
+              "The GitHub photo has an unexpected size.",
+            ),
+          );
+        }
+        bytes.set(chunk.value, offset);
+        offset += chunk.value.length;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  if (offset !== bytes.length)
+    throw Error(
+      t(
+        "GitHub 照片文件大小不符。",
+        "The GitHub photo has an unexpected size.",
+      ),
+    );
+  return bytes.buffer;
+}
+
+export async function fileInfo(repo: Repo, token: string, path: string) {
+  const reply = await call(
+    repo,
+    token,
+    pathUrl(repo, path) + "?ref=" + segment(repo.branch),
+  );
+  if (reply.status === 404) return undefined;
+  if (!reply.ok) throw describe(reply);
+  return fileSchema.parse(await reply.json());
+}
+
 /** 新建或更新一个文件；传入 sha 时做并发保护。 */
-export async function writeFile(
+export function writeFile(
   repo: Repo,
   token: string,
   path: string,
   text: string,
   sha?: string,
-): Promise<{ sha: string }> {
+) {
+  return putFile(repo, token, path, new TextEncoder().encode(text), sha);
+}
+
+export function writeBinaryFile(
+  repo: Repo,
+  token: string,
+  path: string,
+  image: ArrayBuffer,
+) {
+  return putFile(repo, token, path, new Uint8Array(image));
+}
+
+async function putFile(
+  repo: Repo,
+  token: string,
+  path: string,
+  bytes: Uint8Array,
+  sha?: string,
+) {
   const message = "LifeLog sync";
-  const content = toBase64(text);
+  const content = toBase64(bytes);
   const send = (branch?: string) =>
     call(repo, token, pathUrl(repo, path), {
       method: "PUT",
@@ -266,7 +346,11 @@ export async function writeFile(
     });
   let reply = await send(repo.branch);
   // 空仓库还没有任何分支，这时不带 branch 让 GitHub 用默认分支建第一个文件。
-  if (reply.status === 404 && !sha) reply = await send();
+  if (reply.status === 404 && !sha) {
+    const target = await info(repo, token);
+    if (target.private && target.default_branch === repo.branch)
+      reply = await send();
+  }
   if (!reply.ok) throw describe(reply);
   const data = writeSchema.safeParse(await reply.json().catch(() => null));
   if (!data.success)

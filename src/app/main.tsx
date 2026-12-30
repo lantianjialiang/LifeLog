@@ -43,7 +43,6 @@ function App() {
   const navigate = useNavigate();
   const [lang, chooseLanguage] = useState(language);
   const [mode, chooseTheme] = useState(theme);
-  const [style, chooseStyle] = useState(interfaceStyle);
   const panel = pathname === "/settings" ? mePanel(search) : undefined;
   const medalHall = panel === "medals";
   const profileEditor = panel === "profile";
@@ -104,6 +103,27 @@ function App() {
         document.documentElement.dataset.keyboard = keyboard
           ? "open"
           : "closed";
+        if (keyboard && width <= 880) {
+          const field = document.activeElement;
+          if (
+            field instanceof HTMLElement &&
+            field.matches(
+              "main :is(.syncFields, .photoEditor) :is(input:not([type=file]), textarea)",
+            )
+          ) {
+            const scroll = field.closest("main")!;
+            const { top, bottom } = scroll.getBoundingClientRect();
+            const rect = field.getBoundingClientRect();
+            const margin = 12;
+            if (
+              rect.height > bottom - top - margin * 2 ||
+              rect.top < top + margin
+            )
+              scroll.scrollTop += rect.top - top - margin;
+            else if (rect.bottom > bottom - margin)
+              scroll.scrollTop += rect.bottom - bottom + margin;
+          }
+        }
       };
       frame = requestAnimationFrame(apply);
       timer = setTimeout(apply, 300);
@@ -112,12 +132,14 @@ function App() {
     viewport.addEventListener("resize", measure);
     viewport.addEventListener("scroll", measure);
     window.addEventListener("resize", measure);
+    document.addEventListener("focusin", measure);
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       viewport.removeEventListener("resize", measure);
       viewport.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
+      document.removeEventListener("focusin", measure);
       document.documentElement.style.removeProperty("--available-height");
       document.documentElement.style.removeProperty("--app-top");
       delete document.documentElement.dataset.keyboard;
@@ -162,7 +184,6 @@ function App() {
     setTheme(prefs.theme);
     chooseTheme(prefs.theme);
     setStyle(prefs.style);
-    chooseStyle(prefs.style);
     if (
       theme() !== prefs.theme ||
       interfaceStyle() !== prefs.style ||
@@ -290,7 +311,10 @@ function App() {
             key={search}
             initial={new URLSearchParams(search).get("day")}
             today={today}
-            focus={new URLSearchParams(search).has("day")}
+            focus={
+              new URLSearchParams(search).has("day") &&
+              !new URLSearchParams(search).has("memory")
+            }
           />
         ) : id === "settings" ? (
           panel === "medals" ? (
@@ -303,21 +327,11 @@ function App() {
             <Me
               backup={backup}
               updates={updates}
-              lang={lang}
               mode={mode}
-              style={style}
               stats={stats}
-              onLanguage={(value) => {
-                setLanguage(value);
-                chooseLanguage(value);
-              }}
               onTheme={(value) => {
                 setTheme(value);
                 chooseTheme(value);
-              }}
-              onStyle={(value) => {
-                setStyle(value);
-                chooseStyle(value);
               }}
             />
           )

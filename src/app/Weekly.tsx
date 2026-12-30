@@ -1,7 +1,7 @@
 import { registerEditor } from "./backupFlush";
 import { openAtCaret } from "./editorCaret";
 import { ActionIcon } from "./ActionIcon";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { z } from "zod";
@@ -30,9 +30,22 @@ import {
 } from "./Figures";
 import { JournalPreview, Reading, Themes } from "./Reading";
 import { EntryMenu } from "./EntryMenu";
-import { ChildSummaries, copyMarkdown, ReviewCard } from "./ReviewDraft";
+import {
+  ChildSummaries,
+  copyMarkdown,
+  excerptOf,
+  ReviewCard,
+} from "./ReviewDraft";
 import { NotePrompt } from "./NotePrompt";
 import { t } from "./language";
+import { Memories } from "./Memories";
+
+const mobileViewport = matchMedia("(max-width: 880px)");
+
+function subscribeViewport(onChange: () => void) {
+  mobileViewport.addEventListener("change", onChange);
+  return () => mobileViewport.removeEventListener("change", onChange);
+}
 
 export function Weekly({ today }: { today: string }) {
   const [params, setParams] = useSearchParams();
@@ -55,11 +68,14 @@ export function Weekly({ today }: { today: string }) {
   );
   if (data?.start !== start)
     return <p>{t("正在读取周记…", "Loading weekly journal…")}</p>;
-  return <Week key={start} {...data} end={end} mode={mode} go={go} />;
+  return (
+    <Week key={start} {...data} today={today} end={end} mode={mode} go={go} />
+  );
 }
 
 function Week({
   start,
+  today,
   end,
   pages,
   note,
@@ -67,6 +83,7 @@ function Week({
   go,
 }: {
   start: string;
+  today: string;
   end: string;
   pages: Page[];
   note?: Note;
@@ -74,6 +91,10 @@ function Week({
   go: (day: string, mode?: string) => void;
 }) {
   const [value, setValue] = useState(note?.text ?? "");
+  const compact = useSyncExternalStore(
+    subscribeViewport,
+    () => mobileViewport.matches,
+  );
   const [status, setStatus] = useState("");
   const [listing, list] = useState(false);
   const [openDay, showDay] = useState<string | null>(null);
@@ -519,6 +540,15 @@ function Week({
       to: "/today?day=" + day,
     };
   });
+  const rhythm = (
+    <Rhythm
+      caption={t(
+        "节奏 · 深浅 = 当天字数，点格子进入当天",
+        "Rhythm · shade shows characters that day; tap a cell to open it",
+      )}
+      cells={cells}
+    />
+  );
   const figures = [
     {
       key: "days",
@@ -596,6 +626,27 @@ function Week({
       sources.length +
       " with a usable AI draft",
   );
+  const dailyRows = pages.map((p) => ({
+    key: p.day,
+    label: dateName(p.day) + " " + weekday(p.day),
+    text: p.summary,
+    hint: p.stale
+      ? t("整理稿可更新", "Draft can be updated")
+      : t("尚未生成", "Not generated"),
+    to: "/today?day=" + p.day + "&summary=1",
+  }));
+  const organizeAction = batch.current ? (
+    <button className="plain topAction" onClick={() => batch.current?.abort()}>
+      {t("取消整理", "Cancel organizing")}
+    </button>
+  ) : toTidy.length > 0 && config.model ? (
+    <button className="plain topAction" onClick={() => void organizeWeek()}>
+      {t(
+        `全部整理（${toTidy.length} 天）`,
+        `Organize all (${toTidy.length} days)`,
+      )}
+    </button>
+  ) : null;
   return (
     <div className="weeklyReview" ref={root}>
       <div className="between period">
@@ -615,92 +666,116 @@ function Week({
           ›
         </button>
       </div>
-      <div className="periodActions">
-        {batch.current ? (
+      {compact && rhythm}
+      {compact && (
+        <section className="weekOverview">
           <button
-            className="plain topAction"
-            onClick={() => batch.current?.abort()}
+            className="memoryRow"
+            onClick={() => {
+              showPreview(!!note?.text);
+              go(start, "write");
+            }}
+            aria-label={
+              note?.text ? t("编辑", "Edit") : t("写周记", "Write journal")
+            }
           >
-            {t("取消整理", "Cancel organizing")}
+            <ActionIcon kind="book" />
+            <span>
+              <b>{t("我的周记", "My weekly journal")}</b>
+              <small>
+                {note?.text
+                  ? excerptOf(note.text)
+                  : t("本周还没写。", "No journal for this week yet.")}
+              </small>
+            </span>
+            <span aria-hidden="true">›</span>
           </button>
-        ) : (
-          toTidy.length > 0 &&
-          config.model && (
-            <button
-              className="plain topAction"
-              onClick={() => void organizeWeek()}
-            >
-              {t(
-                `全部整理（${toTidy.length} 天）`,
-                `Organize all (${toTidy.length} days)`,
+          <details>
+            <summary className="memoryRow">
+              <ActionIcon kind="list" />
+              <span>
+                <b>{t("每日整理", "Daily recaps")}</b>
+                <small>
+                  {t(
+                    "将本周的日记整理成要点。",
+                    "Organize this week’s entries into key points.",
+                  )}
+                </small>
+              </span>
+              <span aria-hidden="true">›</span>
+            </summary>
+            <div className="weekDaily memoryContent">
+              {organizeAction && (
+                <div className="periodActions">{organizeAction}</div>
               )}
-            </button>
-          )
-        )}
-      </div>
-      {batchStatus && <p role="status">{batchStatus}</p>}
-      <Figures key={start} items={figures} />
-      <Rhythm
-        caption={t(
-          "节奏 · 深浅 = 当天字数，点格子进入当天",
-          "Rhythm · shade shows characters that day; tap a cell to open it",
-        )}
-        cells={cells}
-      />
-      {note?.text ? (
-        <ReviewCard
-          title={t("周记", "Weekly journal")}
-          editLabel={t("编辑", "Edit")}
-          text={note.text}
-          meta={
-            t("更新于 ", "Updated ") +
-            new Date(note.updated).toLocaleDateString(t("zh-CN", "en"), {
-              month: "long",
-              day: "numeric",
-            })
-          }
-          onEdit={() => {
-            showPreview(true);
-            go(start, "write");
-          }}
-        />
-      ) : (
-        <NotePrompt
-          title={t("我的周记", "My weekly journal")}
-          writeLabel={t("写周记", "Write journal")}
-          onWrite={() => go(start, "write")}
-          ready={ready}
-          empty={t("本周还没写。", "No journal for this week yet.")}
-        />
+              <ChildSummaries
+                title={t("每日整理", "Daily recaps")}
+                rows={dailyRows}
+              />
+              {!dailyRows.length && (
+                <p>{t("本周暂无日记。", "No diary entries this week.")}</p>
+              )}
+            </div>
+          </details>
+        </section>
       )}
-      <ChildSummaries
-        title={t("每日整理", "Daily recaps")}
-        rows={pages.map((p) => ({
-          key: p.day,
-          label: dateName(p.day) + " " + weekday(p.day),
-          text: p.summary,
-          hint: p.stale
-            ? t("整理稿可更新", "Draft can be updated")
-            : t("尚未生成", "Not generated"),
-          to: "/today?day=" + p.day + "&summary=1",
-        }))}
-      />
-      <Themes days={pages} limit={6} />
-      <Next
-        collapsed
-        title={t(
-          "下一步 · " + toTidy.length + " 天待整理",
-          "Next · " + toTidy.length + " days to tidy",
-        )}
-        rows={toTidy.map((p) => ({
-          key: p.day,
-          text: p.day,
-          hint:
-            (p.summary.trim() ? t("更新", "Update") : t("生成", "Create")) +
-            t(" 整理稿 ›", " draft ›"),
-          to: "/today?day=" + p.day + "&summary=1",
-        }))}
-      />
+      {batchStatus && <p role="status">{batchStatus}</p>}
+      {!compact && (
+        <div className="weeklyDetails">
+          {organizeAction && (
+            <div className="periodActions">{organizeAction}</div>
+          )}
+          <Figures key={start} items={figures} />
+          {rhythm}
+          {note?.text ? (
+            <ReviewCard
+              title={t("周记", "Weekly journal")}
+              editLabel={t("编辑", "Edit")}
+              text={note.text}
+              meta={
+                t("更新于 ", "Updated ") +
+                new Date(note.updated).toLocaleDateString(t("zh-CN", "en"), {
+                  month: "long",
+                  day: "numeric",
+                })
+              }
+              onEdit={() => {
+                showPreview(true);
+                go(start, "write");
+              }}
+            />
+          ) : (
+            <NotePrompt
+              title={t("我的周记", "My weekly journal")}
+              writeLabel={t("写周记", "Write journal")}
+              onWrite={() => go(start, "write")}
+              ready={ready}
+              empty={t("本周还没写。", "No journal for this week yet.")}
+            />
+          )}
+          <ChildSummaries
+            title={t("每日整理", "Daily recaps")}
+            rows={dailyRows}
+          />
+          <Themes days={pages} limit={6} />
+          <Next
+            collapsed
+            title={t(
+              "下一步 · " + toTidy.length + " 天待整理",
+              "Next · " + toTidy.length + " days to tidy",
+            )}
+            rows={toTidy.map((p) => ({
+              key: p.day,
+              text: p.day,
+              hint:
+                (p.summary.trim() ? t("更新", "Update") : t("生成", "Create")) +
+                t(" 整理稿 ›", " draft ›"),
+              to: "/today?day=" + p.day + "&summary=1",
+            }))}
+          />
+        </div>
+      )}
+      <Memories today={today} />
     </div>
   );
 }

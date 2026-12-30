@@ -8,6 +8,7 @@ import {
   snapshot,
   type Content,
   type Page,
+  type Photo,
 } from "./local";
 export type Choice = "local" | "incoming" | "both";
 export type Conflict = { local: Page; incoming: Content };
@@ -18,10 +19,22 @@ export type Preview = {
   conflicts: Conflict[];
   drafts: string[];
   identical: number;
+  skippedPhotos?: number;
   extras?: Extras;
   reviewPages?: Content[];
   deleted?: RemoteDeletion[];
 };
+async function newPhotos(photos: Photo[]) {
+  const ids = photos.map(({ id }) => id);
+  if (new Set(ids).size !== ids.length) throw Error("照片重复");
+  const [existing, deleted] = await Promise.all([
+    db.photos.where(":id").anyOf(ids).primaryKeys(),
+    db.photoDeletions.where(":id").anyOf(ids).primaryKeys(),
+  ]);
+  const blocked = new Set([...existing, ...deleted]);
+  return photos.filter(({ id }) => !blocked.has(id));
+}
+
 export async function inspectImport(
   records: Content[],
   extras?: Extras,
@@ -29,7 +42,15 @@ export async function inspectImport(
   const items = records.map(oneEntry);
   return db.transaction(
     "r",
-    [db.pages, db.drafts, db.weeks, db.reviews, db.trash],
+    [
+      db.pages,
+      db.drafts,
+      db.weeks,
+      db.reviews,
+      db.trash,
+      db.photos,
+      db.photoDeletions,
+    ],
     async () => {
       const ids = items.map((p) => p.day);
       if (new Set(ids).size !== ids.length) throw Error("日期重复");
@@ -63,6 +84,8 @@ export async function inspectImport(
         weeks: extras.weeks.filter((_, i) => !weeks[i]),
         reviews: extras.reviews.filter((_, i) => !reviews[i]),
       };
+      if (additions?.photos)
+        additions.photos = await newPhotos(additions.photos);
       const result: Preview = {
         extras: additions,
         reviewPages: items,
@@ -71,6 +94,8 @@ export async function inspectImport(
         identical: 0,
         drafts: [],
       };
+      if (extras?.photos && additions?.photos)
+        result.skippedPhotos = extras.photos.length - additions.photos.length;
       items.forEach((incoming, i) => {
         const local = existing[i];
         if (
@@ -141,7 +166,15 @@ export function combine(local: Content, incoming: Content): Content {
 export function restore(plan: Preview, choices: Record<string, Choice>) {
   return db.transaction(
     "rw",
-    [db.pages, db.drafts, db.weeks, db.reviews, db.trash],
+    [
+      db.pages,
+      db.drafts,
+      db.weeks,
+      db.reviews,
+      db.trash,
+      db.photos,
+      db.photoDeletions,
+    ],
     async () => {
       const changes = plan.fresh.map((p) => ({
         data: oneEntry(p),
@@ -187,6 +220,12 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
         await db.drafts.delete(item.day);
       }
       if (plan.extras) {
+        if (plan.extras.photos?.length) {
+          const photos = await newPhotos(plan.extras.photos);
+          if (photos.length !== plan.extras.photos.length)
+            throw Error("照片已变化，请重新选择文件");
+          await db.photos.bulkAdd(photos);
+        }
         const localPages = (await db.pages.toArray()).filter(
           (p) => p.entries.length,
         );

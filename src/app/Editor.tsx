@@ -1,4 +1,5 @@
 import { EntryMenu } from "./EntryMenu";
+import { Photos } from "./Photos";
 import { registerEditor } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
@@ -432,6 +433,7 @@ function Form({
             </button>
           )}
         </div>
+        <Photos day={day} />
       </section>
       <Summary
         key={bodyRevision}

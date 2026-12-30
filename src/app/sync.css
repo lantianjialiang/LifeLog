@@ -18,7 +18,8 @@
 
 .syncFields {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 10px 12px;
   padding: 12px 14px;
   border-radius: 18px;
   background: var(--surface);
@@ -26,9 +27,9 @@
 
 .syncFields label {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 8px 12px;
   min-height: 44px;
   font-size: 15px;
 }
@@ -36,6 +37,10 @@
 .syncFields input {
   min-width: 0;
   width: 100%;
+}
+
+.syncActions {
+  grid-column: 2;
 }
 
 .syncActions,
@@ -116,6 +121,14 @@
 }
 
 @media (max-width: 480px) {
+  .syncFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .syncActions {
+    grid-column: 1;
+  }
+
   .syncFields label {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;

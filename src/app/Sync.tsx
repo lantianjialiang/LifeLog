@@ -250,8 +250,8 @@ export function Sync({ backup }: { backup: BackupState }) {
       <h2>{t(" GitHub 同步 ", " GitHub sync ")}</h2>
       <p>
         {t(
-          "日记保存在本浏览器。连接一个专用的 GitHub 私有仓库后，保存的日记会自动上传，换设备时也能取回。上传的内容包括原文、整理稿、周记和总结，以及尚未保存的草稿和最近删除。",
-          "Your diary lives in this browser. Connect a dedicated private GitHub repository and saved entries are uploaded automatically, so you can restore them on another device. Uploads include entries, drafts, weekly journals, summaries and recently deleted items.",
+          "日记保存在本浏览器。连接专用的 GitHub 私有仓库后，日记、照片和照片说明会自动上传，换设备时也能取回。同步也包括整理稿、周记、总结、草稿和最近删除。",
+          "Your diary lives in this browser. Connect a dedicated private GitHub repository to sync diary entries, photos and their details across devices. Sync also includes daily recaps, weekly journals, summaries, drafts and recently deleted entries.",
         )}
       </p>
       <p className="syncHint">
@@ -307,26 +307,27 @@ export function Sync({ backup }: { backup: BackupState }) {
             onChange={(event) => setToken(event.target.value)}
           />
         </label>
-      </div>
-
-      <div className="syncActions">
-        <button
-          className="primary"
-          disabled={busy}
-          onClick={() => void connect()}
-        >
-          <ActionIcon kind="save" />
-          {t(" 保存并连接 ", " Save and connect ")}
-        </button>
-        <button disabled={busy} onClick={() => void syncNow()}>
-          <ActionIcon kind="restore" />
-          {busy ? t(" 同步中… ", " Syncing… ") : t(" 立即同步 ", " Sync now ")}
-        </button>
-        {connected && (
-          <button className="soft" disabled={busy} onClick={disconnect}>
-            {t(" 断开连接 ", " Disconnect ")}
+        <div className="syncActions">
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => void connect()}
+          >
+            <ActionIcon kind="save" />
+            {t(" 保存并连接 ", " Save and connect ")}
           </button>
-        )}
+          <button disabled={busy} onClick={() => void syncNow()}>
+            <ActionIcon kind="restore" />
+            {busy
+              ? t(" 同步中… ", " Syncing… ")
+              : t(" 立即同步 ", " Sync now ")}
+          </button>
+          {connected && (
+            <button className="soft" disabled={busy} onClick={disconnect}>
+              {t(" 断开连接 ", " Disconnect ")}
+            </button>
+          )}
+        </div>
       </div>
 
       {info && (

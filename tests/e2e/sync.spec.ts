@@ -171,6 +171,46 @@ test("fits a narrow screen without horizontal scrolling", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(1);
 });
 
+test("keeps lower Sync fields visible when the mobile keyboard opens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.goto("/#/settings");
+  await page.getByRole("link", { name: /数据与备份/ }).click();
+  const headings = page.locator(".settingsDetail h2");
+  await expect(headings).toHaveText(["数据与备份", "GitHub 同步", "本地备份"]);
+  const action = page.getByRole("button", { name: "保存并连接" });
+  const token = page.getByLabel("访问令牌");
+  expect((await action.boundingBox())!.x).toBeCloseTo(
+    (await token.boundingBox())!.x,
+    0,
+  );
+  await token.evaluate((input) => input.focus({ preventScroll: true }));
+  await page.evaluate(() => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, "height", {
+      configurable: true,
+      value: 350,
+    });
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  await expect
+    .poll(async () => {
+      const box = await token.boundingBox();
+      return box ? box.y >= 0 && box.y + box.height <= 350 : false;
+    })
+    .toBe(true);
+  await expect(token).toBeFocused();
+  const branch = page.getByLabel("分支");
+  await branch.evaluate((input) => input.focus({ preventScroll: true }));
+  await expect
+    .poll(async () => {
+      const box = await branch.boundingBox();
+      return !!box && box.y >= 0 && box.y + box.height <= 350;
+    })
+    .toBe(true);
+});
+
 test("refuses a repository that is not private", async ({ page }) => {
   await page.route(/https:\/\/api\.github\.com\/.*/, (route) =>
     route.fulfill({ json: { private: false, default_branch: "main" } }),

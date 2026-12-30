@@ -9,7 +9,7 @@ import {
 import { range } from "../domain/dates";
 import { SearchResults } from "./SearchResults";
 import { useLiveQuery } from "dexie-react-hooks";
-import { bodyOf, monthPages, type Page } from "../infra/db/local";
+import { bodyOf, db, monthPages, type Page } from "../infra/db/local";
 import { dateName, weekday } from "./DayHeader";
 import { AICard } from "./Summary";
 import { z } from "zod";
@@ -82,6 +82,15 @@ export function Calendar({ today }: { today: string }) {
   const query = q.trim();
   const month = day.slice(0, 7);
   const pages = useLiveQuery(() => monthPages(month), [month]);
+  const photoDays = useLiveQuery(
+    () =>
+      db.photos
+        .where("day")
+        .startsWith(month + "-")
+        .keys(),
+    [month],
+    [],
+  );
   const records = new Map(
     (pages ?? [])
       .filter((p) => p.entries.length || p.summary)
@@ -89,23 +98,24 @@ export function Calendar({ today }: { today: string }) {
   );
   const selected = records.get(day);
   const raw = selected ? bodyOf(selected) : "";
-  const link = "/today?day=" + day;
+  const photoCount = photoDays.filter((date) => date === day).length;
+  const link = "/today?day=" + day + (!raw && photoCount ? "&memory=1" : "");
   return (
     <>
-      <input
-        className="search"
-        type="search"
-        aria-label={t(
-          "搜索日记、草稿和每日整理稿",
-          "Search entries, drafts and daily summaries",
-        )}
-        placeholder={t(
-          "搜索日记、草稿和每日整理稿",
-          "Search entries, drafts and daily summaries",
-        )}
-        value={q}
-        onChange={(e) => search(e.target.value)}
-      />
+      <div className="calendarSearch">
+        <ActionIcon kind="search" />
+        <input
+          className="search"
+          type="search"
+          aria-label={t(
+            "搜索日记、草稿和每日整理稿",
+            "Search entries, drafts and daily summaries",
+          )}
+          placeholder={t("搜索日记、关键词…", "Search diary entries…")}
+          value={q}
+          onChange={(e) => search(e.target.value)}
+        />
+      </div>
       {query ? (
         <SearchResults key={query} query={query} />
       ) : (
@@ -114,6 +124,7 @@ export function Calendar({ today }: { today: string }) {
             today={today}
             day={day}
             records={records}
+            photoDays={new Set(photoDays.map(String))}
             set={selectDay}
             changeMonth={(m) =>
               selectDay(m === today.slice(0, 7) ? today : m + "-01")
@@ -133,7 +144,14 @@ export function Calendar({ today }: { today: string }) {
                   </p>
                 </>
               ) : (
-                <p>{t(" 这一天还没有记录。 ", " No entry for this date. ")}</p>
+                !photoCount && (
+                  <p>
+                    {t(" 这一天还没有记录。 ", " No entry for this date. ")}
+                  </p>
+                )
+              )}
+              {!!photoCount && (
+                <p>{t(`照片 · ${photoCount} 张`, `Photos · ${photoCount}`)}</p>
               )}
               {day <= today && (
                 <div className="actions">
@@ -141,7 +159,9 @@ export function Calendar({ today }: { today: string }) {
                     <ActionIcon kind="edit" />
                     {raw
                       ? t("继续编辑", "Continue editing")
-                      : t("写日记", "Write entry")}
+                      : photoCount
+                        ? t("查看照片", "View photos")
+                        : t("写日记", "Write entry")}
                   </Link>
                   {raw ? (
                     <Link
@@ -179,6 +199,7 @@ export function CalendarPanel({
   today,
   day,
   records,
+  photoDays,
   set,
   changeMonth,
   label = t("月份", "Month"),
@@ -187,6 +208,7 @@ export function CalendarPanel({
   today: string;
   day: string;
   records: Map<string, Page>;
+  photoDays?: Set<string>;
   set: (day: string) => void;
   changeMonth: (month: string) => void;
   label?: string;
@@ -227,7 +249,10 @@ export function CalendarPanel({
                       }
                 }
                 disabled={d > today && !p}
-                className={(p ? "has " : "") + (d > today ? "future" : "")}
+                className={
+                  (p || photoDays?.has(d) ? "has " : "") +
+                  (d > today ? "future" : "")
+                }
                 onClick={() => set(d)}
               >
                 {i + 1}

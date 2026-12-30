@@ -7,6 +7,8 @@ import {
   BlobWriter,
   TextReader,
   TextWriter,
+  Uint8ArrayReader,
+  Uint8ArrayWriter,
 } from "@zip.js/zip.js";
 import {
   pack,
@@ -15,6 +17,7 @@ import {
 } from "../../src/infra/export/archive";
 import { inspectImport, restore } from "../../src/infra/db/restore";
 import { db, snapshot } from "../../src/infra/db/local";
+import { deletePhoto, maxPhotoBytes } from "../../src/infra/db/photos";
 import { build, source, weekSource } from "../../src/features/review/reviews";
 const at = "2024-02-29T15:59:59Z";
 const p = {
@@ -67,6 +70,107 @@ it("encrypts the archive with a password and reads it back", async () => {
   expect(records).toEqual([p]);
   const plain = await pack([p]);
   expect((await unpackWithPassword(plain, "秘密")).records).toEqual([p]);
+});
+
+const photoMeta = {
+  id: "c8898b35-772a-4ebd-9907-f3a8cc509837",
+  day: "2024-02-29",
+  added: 1709180000000,
+  updated: 1709180000001,
+  title: "旅行",
+  description: "海边",
+};
+const jpeg = Uint8Array.of(0xff, 0xd8, 0xfe, 0xff, 0xd9);
+const photo = { ...photoMeta, image: jpeg.buffer };
+const photoExtras = { weeks: [], reviews: [], photos: [photo] };
+
+it("stores JPEG bytes in a password-protected photo-only archive", async () => {
+  const password = "照片";
+  const file = await pack([], undefined, photoExtras, password);
+  const zip = new ZipReader(new BlobReader(file), { useWebWorkers: false });
+  const all = await zip.getEntries();
+  expect(all.map((entry) => entry.filename)).toEqual([
+    `照片/${photo.id}.jpg`,
+    "index.json",
+  ]);
+  const [image, index] = all;
+  if (!image || !index || image.directory || index.directory) throw Error();
+  expect(await image.getData(new Uint8ArrayWriter(), { password })).toEqual(
+    jpeg,
+  );
+  const manifest = JSON.parse(
+    await index.getData(new TextWriter(), { password }),
+  );
+  expect(manifest.format).toBe("LifeLog-local-5");
+  expect(manifest.photos).toEqual([photoMeta]);
+  await zip.close();
+  await expect(unpack(file)).rejects.toThrow();
+  const archive = await unpack(file, password);
+  expect(archive.records).toEqual([]);
+  expect(archive.extras?.photos).toEqual([photo]);
+});
+
+it("rejects missing, unlisted, invalid, and oversized photo entries", async () => {
+  await expect(
+    pack([], undefined, {
+      ...photoExtras,
+      photos: [{ ...photo, image: new ArrayBuffer(maxPhotoBytes + 1) }],
+    }),
+  ).rejects.toThrow();
+  for (const [format, photos, filename, image] of [
+    ["LifeLog-local-5", [photoMeta], undefined, jpeg],
+    ["LifeLog-local-5", [photoMeta], "../photo.jpg", jpeg],
+    [
+      "LifeLog-local-5",
+      [photoMeta],
+      `照片/${photo.id}.jpg`,
+      Uint8Array.of(1, 2, 3),
+    ],
+    ["LifeLog-local-5", [photoMeta, photoMeta], `照片/${photo.id}.jpg`, jpeg],
+    ["LifeLog-local-4", undefined, `照片/${photo.id}.jpg`, jpeg],
+  ] as const) {
+    const zip = new ZipWriter(new BlobWriter(), { useWebWorkers: false });
+    if (filename) await zip.add(filename, new Uint8ArrayReader(image));
+    await zip.add(
+      "index.json",
+      new TextReader(
+        JSON.stringify({
+          format,
+          photos,
+          days: [],
+          weeks: [
+            {
+              start: "2024-02-26",
+              updated: at,
+            },
+          ],
+        }),
+      ),
+    );
+    await zip.add("周记/2024-02-26.md", new TextReader("周记"));
+    await expect(unpack(await zip.close())).rejects.toThrow();
+  }
+});
+
+it("adds missing photos but preserves local edits and deletion markers", async () => {
+  await db.photos.clear();
+  await db.photoDeletions.clear();
+  const inspect = () => inspectImport([], photoExtras);
+  const initial = await inspect();
+  expect(initial.extras?.photos).toEqual([photo]);
+  await restore(initial, {});
+  expect(await db.photos.get(photo.id)).toEqual(photo);
+  await db.photos.update(photo.id, { title: "本机编辑" });
+  const repeated = await inspect();
+  expect(repeated.skippedPhotos).toBe(1);
+  await restore(repeated, {});
+  expect((await db.photos.get(photo.id))?.title).toBe("本机编辑");
+  await deletePhoto(photo.id);
+  const deleted = await inspect();
+  expect(deleted.skippedPhotos).toBe(1);
+  await restore(deleted, {});
+  expect(await db.photos.get(photo.id)).toBeUndefined();
+  await expect(restore(initial, {})).rejects.toThrow();
 });
 
 it("rejects broken archives and unsafe paths", async () => {

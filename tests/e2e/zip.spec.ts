@@ -1,5 +1,55 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { generateDailySummary, mockDailySummary } from "./mock-daily-summary";
+
+test("a photo-only ZIP restores the image and caption in a clean browser", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const day = "2024-02-29";
+  await page.goto("/#/today?day=" + day + "&memory=1");
+  await page
+    .locator(".dayPhotos input[type=file]")
+    .setInputFiles("public/icon-192.png");
+  await page.getByRole("button", { name: "icon-192" }).click();
+  await page.getByLabel("照片标题").fill("散步");
+  await page.getByLabel("照片说明").fill("二月的河边。");
+  await page.getByRole("button", { name: "保存照片信息" }).click();
+  await expect(page.getByRole("button", { name: /散步/ })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await page.goto("/#/settings?panel=backup");
+  page.once("dialog", (dialog) => dialog.accept());
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出备份" }).click();
+  const buffer = await readFile(await (await downloaded).path());
+  const other = await browser.newPage({ baseURL });
+  try {
+    await other.goto("/#/settings?panel=backup");
+    await other.getByLabel("选择 ZIP").setInputFiles({
+      name: "photos.zip",
+      mimeType: "application/zip",
+      buffer,
+    });
+    await other.getByRole("button", { name: "确认导入" }).click();
+    await expect(
+      other.getByRole("status").filter({ hasText: /已导入/ }),
+    ).toContainText("1 张照片");
+    await other.goto("/#/today?day=" + day + "&memory=1");
+    const photo = other.getByRole("button", { name: /散步/ });
+    await expect(photo).toContainText("二月的河边。");
+    await photo.click();
+    const preview = other.getByRole("img", { name: "散步" });
+    await expect
+      .poll(() => preview.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+  } finally {
+    await other.close();
+  }
+});
+
 test("download offline, restore in clean browser and reject duplicate", async ({
   page,
   browser,

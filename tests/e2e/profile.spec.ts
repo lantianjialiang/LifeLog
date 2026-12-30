@@ -65,35 +65,21 @@ test("nickname validation and local persistence, medal wall and detail navigatio
   await page.locator(".medalBack").click();
   await expect(page.locator(".meHome")).toBeVisible();
 });
-test("equal compact review cards with real five-digit totals", async ({
+test("period reviews show rhythm without summary statistics", async ({
   page,
 }) => {
   await page.goto("/#/today");
   await page.getByLabel("日记原文").fill("字".repeat(12345));
   await expect(page.locator(".statusBar")).toContainText("日记已保存");
   await page.goto("/#/review");
-  const heights = [];
-  for (const tab of ["周", "月", "年", "全部"]) {
+  await expect(page.locator(".weekOverview")).toBeVisible();
+  await expect(page.locator(".rhythmCell")).toHaveCount(7);
+  await expect(page.locator(".rhythmCell:not(.l0)")).toHaveCount(1);
+  for (const tab of ["月", "年", "全部"]) {
     await page.getByRole("button", { name: tab, exact: true }).click();
-    const counts = page.locator('.figure[data-key="words"]');
-    await expect(counts).toContainText("1.2万");
-    for (const el of await page.locator(".figure").all()) {
-      await expect(el).toHaveCSS("align-items", "center");
-      await expect(el).toHaveCSS("text-align", "center");
-    }
-    heights.push((await page.locator(".figures").boundingBox())!.height);
-    expect(
-      await counts.locator("b").evaluate((e) => e.scrollWidth - e.clientWidth),
-    ).toBeLessThanOrEqual(1);
-    await counts.click();
-    await expect(page.locator(".figurePanel .lineRow")).toHaveText([
-      "原文字数12,345",
-      "整理稿字数0",
-    ]);
-    await counts.click();
+    await expect(page.locator(".rhythmCell:not(.l0)")).toHaveCount(1);
+    await expect(page.locator(".figures")).toHaveCount(0);
   }
-  expect(Math.max(...heights)).toBeLessThanOrEqual(104);
-  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1);
 });
 
 test("automatic update checks can be turned off", async ({ page }) => {

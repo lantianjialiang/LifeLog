@@ -168,16 +168,17 @@ test("calendar opens the selected summary and returns to the same date", async (
   }
 });
 
-test("stat details keep to three lines and expand on demand", async ({
+test("desktop weekly stat details keep to three lines and expand on demand", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  for (const day of ["2024-02-01", "2024-02-02", "2024-02-28", "2024-02-29"]) {
+  await page.setViewportSize({ width: 1100, height: 844 });
+  for (const day of ["2024-02-26", "2024-02-27", "2024-02-28", "2024-02-29"]) {
     await page.goto("/#/today?day=" + day);
     await page.getByLabel("日记原文").fill("闰日记录");
+    await page.getByRole("button", { name: "保存日记" }).click();
     await expect(page.getByText("日记已保存")).toBeVisible();
   }
-  await page.goto("/#/review?tab=month&month=2024-02");
+  await page.goto("/#/review?tab=week&week=2024-02-26");
   await page.locator('.figure[data-key="days"]').click();
   const rows = page.locator(".figurePanel .lineRow");
   await expect(rows).toHaveCount(3);
@@ -188,10 +189,12 @@ test("stat details keep to three lines and expand on demand", async ({
   await expect(page.locator(".figurePanel .figureList")).toBeVisible();
   // 明细只列已写日期，不再提示补写
   await expect(page.locator(".figurePanel")).not.toContainText("补写");
-  await expect(page.getByRole("link", { name: /2月29日/ })).toBeVisible();
+  await expect(
+    page.locator(".figurePanel").getByRole("link", { name: /2月29日/ }),
+  ).toBeVisible();
 });
 
-test("full-width mobile reviews show rhythm, figures and drill-down", async ({
+test("full-width mobile reviews show rhythm and drill-down", async ({
   page,
 }) => {
   for (const day of ["2024-02-01", "2024-02-28", "2024-02-29"]) {
@@ -206,11 +209,7 @@ test("full-width mobile reviews show rhythm, figures and drill-down", async ({
   await expect(page.getByText("本周还没写。")).toBeVisible();
   await page.getByText("月", { exact: true }).click();
   await page.getByLabel("回顾月份").fill("2024-02");
-  await expect(page.locator(".figure b")).toHaveText([
-    "3 天",
-    "原文 12 字",
-    "2 天",
-  ]);
+  await expect(page.locator(".figures")).toHaveCount(0);
   await expect(page.locator(".rhythmCell")).toHaveCount(29);
   await expect(page.locator(".rhythmCell:not(.l0)")).toHaveCount(3);
   await page.getByText("全部", { exact: true }).click();
@@ -285,9 +284,7 @@ test("review chains daily drafts, weekly, monthly, annual and all-time summaries
     await generateDailySummary(page);
   }
   await page.goto("/#/review?tab=week&week=2026-12-21");
-  await expect(
-    page.getByRole("heading", { name: "每日整理", exact: true }),
-  ).toBeVisible();
+  await page.locator(".weekOverview summary").click();
   await expect(page.locator(".childSummaries")).toContainText(
     "每日整理 2026-12-22",
   );
@@ -296,7 +293,9 @@ test("review chains daily drafts, weekly, monthly, annual and all-time summaries
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "用 AI 起稿", exact: true }).click();
   await page.getByRole("button", { name: "‹ 回顾" }).click();
-  await expect(page.locator(".reviewExcerpt")).toHaveText("周记起稿");
+  await expect(
+    page.locator(".weekOverview").getByRole("button", { name: "编辑" }),
+  ).toContainText("周记起稿");
 
   await page.goto("/#/review?tab=month&month=2026-12");
   await expect(page.locator(".childSummaries")).toContainText("周记");

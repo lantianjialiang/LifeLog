@@ -15,6 +15,11 @@ const paths = {
   download: "M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4",
   upload: "M12 15V3m-4 4 4-4 4 4M4 16v4h16v-4",
   restore: "M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2",
+  photo: "M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M16 8h.01",
+  search: "M15.5 15.5 21 21M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z",
+  list: "M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01",
+  shuffle:
+    "M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c1.5 0 2.7-1 4-3m4-6c1.3-2 2.5-3 4-3h3m-3-3 3 3-3 3",
 };
 
 export function ActionIcon({ kind }: { kind: keyof typeof paths }) {

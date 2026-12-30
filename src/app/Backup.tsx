@@ -77,19 +77,21 @@ export function useBackup(
     try {
       await flushEditors();
       const exported = Date.now();
-      const { days, weeks, reviews, drafts, trash } = await db.transaction(
-        "r",
-        [db.pages, db.weeks, db.reviews, db.drafts, db.trash],
-        async () => ({
-          days: (await db.pages.toArray()).filter(
-            (p) => p.entries.length || p.summary,
-          ),
-          weeks: await db.weeks.toArray(),
-          reviews: await db.reviews.toArray(),
-          drafts: await db.drafts.toArray(),
-          trash: await db.trash.where("expires").above(exported).toArray(),
-        }),
-      );
+      const { days, weeks, reviews, drafts, trash, photos } =
+        await db.transaction(
+          "r",
+          [db.pages, db.weeks, db.reviews, db.drafts, db.trash, db.photos],
+          async () => ({
+            days: (await db.pages.toArray()).filter(
+              (p) => p.entries.length || p.summary,
+            ),
+            weeks: await db.weeks.toArray(),
+            reviews: await db.reviews.toArray(),
+            drafts: await db.drafts.toArray(),
+            trash: await db.trash.where("expires").above(exported).toArray(),
+            photos: await db.photos.toArray(),
+          }),
+        );
       const encryption = password
         ? t(
             "将用压缩密码加密，请记牢密码，忘记后无法恢复。",
@@ -109,7 +111,9 @@ export function useBackup(
               drafts.length +
               " 份草稿、" +
               trash.length +
-              " 条最近删除，以及头像、昵称和界面设置。不含未保存的预览。" +
+              " 条最近删除、" +
+              photos.length +
+              " 张照片，以及头像、昵称和界面设置。不含未保存的预览。" +
               (config.model
                 ? "包含云端模型名称、接口地址和提示词，不含 API Key。"
                 : "") +
@@ -126,7 +130,9 @@ export function useBackup(
               drafts.length +
               " drafts, " +
               trash.length +
-              " recently deleted entries, profile and interface settings. Unsaved previews are excluded." +
+              " recently deleted entries, " +
+              photos.length +
+              " photos, profile and interface settings. Unsaved previews are excluded." +
               (config.model
                 ? " Model name, endpoint and prompts are included; API keys are not."
                 : "") +
@@ -159,6 +165,7 @@ export function useBackup(
           reviews,
           drafts,
           trash,
+          photos,
           settings: {
             language: language(),
             theme: theme(),
@@ -379,6 +386,12 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
       preview(undefined);
       const skipped =
         p.fresh.length + p.conflicts.length + p.drafts.length + p.identical - n;
+      if (p.extras?.photos) {
+        result += t(
+          ` 已导入 ${p.extras.photos.length} 张照片，跳过 ${p.skippedPhotos ?? 0} 张。`,
+          ` Imported ${p.extras.photos.length} photos and skipped ${p.skippedPhotos ?? 0}.`,
+        );
+      }
       msg(
         t(
           "已导入 " +
@@ -417,7 +430,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
   }
   return (
     <section className="backups">
-      <h2>{t(" 数据与备份 ", " Data and backups ")}</h2>
+      <h2>{t("本地备份", "Local backups")}</h2>
       <p>
         {t(
           " 日记保存在此浏览器，清除浏览数据会丢失。 ",
@@ -455,8 +468,8 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
       )}
       <p>
         {t(
-          " 明文备份包含日记、周记、总结、草稿、最近删除、个人资料、界面设置和已保存的模型配置，不含 API Key。 ",
-          " Plain-text backups include entries, weekly journals, summaries, drafts, recently deleted entries, profile, preferences and model settings. API keys are excluded. ",
+          " 备份包含日记、周记、总结、草稿、最近删除、照片、个人资料、界面设置和已保存的模型配置，不含 API Key。 ",
+          " Backups include entries, weekly journals, summaries, drafts, recently deleted entries, photos, profile, preferences and model settings. API keys are excluded. ",
         )}
       </p>
       {backup.passwordField}
@@ -533,6 +546,14 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
                   ", recently deleted: " +
                   (plan.extras.trash?.length ?? 0) +
                   ". Original expiry dates are kept. Drafts with local edits or conflicts are skipped.",
+              )}
+            </p>
+          )}
+          {plan.extras?.photos && (
+            <p>
+              {t(
+                `可新增 ${plan.extras.photos.length} 张照片，跳过已有或已删除的 ${plan.skippedPhotos ?? 0} 张。`,
+                `Can add ${plan.extras.photos.length} photos. ${plan.skippedPhotos ?? 0} existing or deleted photos will be skipped.`,
               )}
             </p>
           )}
@@ -670,6 +691,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
                   !plan.extras?.reviews.length &&
                   !plan.extras?.drafts?.length &&
                   !plan.extras?.trash?.length &&
+                  !plan.extras?.photos?.length &&
                   !preferences &&
                   !includeCloud)
               }

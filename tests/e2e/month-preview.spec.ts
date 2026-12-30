@@ -61,7 +61,7 @@ test("review pages keep a consistent gap between visible sections", async ({
   ]) {
     await page.goto(url);
     await expect(page.locator(".period")).toBeVisible();
-    await expect(page.locator(".figures")).toBeVisible();
+    await expect(page.locator(".rhythm")).toBeVisible();
     await expect(page.locator(".periodActions")).toBeHidden();
     const stack = page.locator(".weeklyReview, .periodContent");
     for (const [width, gap] of [
@@ -69,6 +69,10 @@ test("review pages keep a consistent gap between visible sections", async ({
       [881, 16],
     ] as const) {
       await page.setViewportSize({ width, height: 844 });
+      if (url.includes("tab=week"))
+        await expect(
+          page.locator(width === 390 ? ".weekOverview" : ".weeklyDetails"),
+        ).toBeVisible();
       const gaps = await stack.evaluate((element) => {
         const boxes = [...element.children]
           .map((child) => child.getBoundingClientRect())
@@ -77,7 +81,7 @@ test("review pages keep a consistent gap between visible sections", async ({
           .slice(1)
           .map((box, index) => box.top - boxes[index]!.bottom);
       });
-      expect(gaps.length).toBeGreaterThanOrEqual(3);
+      expect(gaps.length).toBeGreaterThanOrEqual(2);
       for (const sectionGap of gaps) expect(sectionGap).toBeCloseTo(gap);
     }
   }

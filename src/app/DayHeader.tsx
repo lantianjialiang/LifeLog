@@ -115,15 +115,16 @@ export function WeekDates({
   set: (day: string) => void;
 }) {
   const { from: start, to } = range(day, "week");
-  const recorded = useLiveQuery(
-    async () =>
-      new Set(
-        (await db.pages.where("day").between(start, to, true, true).toArray())
-          .filter((p) => p.entries.length)
-          .map((p) => p.day),
-      ),
-    [start, to],
-  );
+  const recorded = useLiveQuery(async () => {
+    const [pages, dates] = await Promise.all([
+      db.pages.where("day").between(start, to, true, true).toArray(),
+      db.photos.where("day").between(start, to, true, true).uniqueKeys(),
+    ]);
+    return new Set([
+      ...pages.filter((p) => p.entries.length).map((p) => p.day),
+      ...dates,
+    ]);
+  }, [start, to]);
   return (
     <div className="seven">
       {[..."一二三四五六日"].map((w, i) => {

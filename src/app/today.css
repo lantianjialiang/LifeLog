@@ -1,11 +1,12 @@
 @media (max-width: 880px) {
-  html[data-keyboard="open"] main.today:has(> .mobileJournal) {
+  html[data-keyboard="open"] main.today:has(> .mobileJournal > textarea:focus) {
     padding-bottom: 0;
     overflow: hidden;
   }
 
   html[data-keyboard="open"] main.today:has(> .mobileJournal) > [role="status"],
-  html[data-keyboard="open"] .mobileJournal .mobileWeek {
+  html[data-keyboard="open"] .mobileJournal .mobileWeek,
+  html[data-keyboard="open"] .mobileJournal:has(> textarea:focus) > .dayPhotos {
     display: none;
   }
 
@@ -26,15 +27,26 @@
 
   .today > .journal.mobileJournal {
     flex: 1 1 auto;
+    min-height: min-content;
   }
 
   .journal.mobileJournal:not(.sheet) > textarea {
     flex: 1 1 auto;
     field-sizing: fixed;
     height: 0;
-    min-height: 3lh;
+    min-height: max(3lh, 160px);
     overflow-y: auto;
     overscroll-behavior-y: contain;
+  }
+
+  html[data-keyboard="open"] .journal.mobileJournal:has(> textarea:focus) {
+    min-height: 0;
+  }
+
+  html[data-keyboard="open"]
+    .journal.mobileJournal:not(.sheet)
+    > textarea:focus {
+    min-height: 3lh;
   }
 
   .mobileJournalTop {

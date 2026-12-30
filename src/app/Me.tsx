@@ -7,12 +7,11 @@ import { Backup, type useBackup } from "./Backup";
 import { Model, useConfig } from "./Model";
 import { CheckForUpdates, type useUpdates } from "./Status";
 import { Trash } from "./Trash";
-import { Sync, useSyncStatus } from "./Sync";
-import { readRepo } from "../infra/sync/config";
+import { Sync } from "./Sync";
 import { ActionIcon } from "./ActionIcon";
 import "./settings-detail.css";
-import { t, locale, type Language } from "./language";
-import type { InterfaceStyle, Theme } from "./theme";
+import { t, locale } from "./language";
+import type { Theme } from "./theme";
 
 const icons = {
   days: "m5 12 4 4L19 6",
@@ -21,16 +20,10 @@ const icons = {
   trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   model: "m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z",
   backup: "M12 3v13m-4-4 4 4 4-4M5 21h14",
-  github:
-    "M7 18h10a3.5 3.5 0 0 0 .4-6.98A5.5 5.5 0 0 0 7 10.5 3.75 3.75 0 0 0 7 18ZM12 15V9m0 0L9.5 11.5M12 9l2.5 2.5",
-  language:
-    "M3 5h12M9 3v2M5 8a14 14 0 0 0 7 8M13 5a14 14 0 0 1-9 12m10 4 4-10 4 10m-6.5-3h5",
   appearance:
     "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-4v1m0 16v1m9-9h-1M4 12H3m15.5-6.5-.7.7M6.2 17.8l-.7.7m13 0-.7-.7M6.2 6.2l-.7-.7",
   about: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 8v5m0-8h.01",
   update: "M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4",
-  style:
-    "M12 3a9 9 0 1 0 0 18c1.4 0 2-1.4 1.5-2.7-.5-1.2.1-2.3 1.4-2.3H18c1.7 0 3-1.4 3-3.5A9.4 9.4 0 0 0 12 3ZM7 10h.1m2.8-3h.1m4 0h.1m3 3h.1",
 };
 type IconName = keyof typeof icons;
 type Panel = "model" | "backup" | "trash" | "medals" | "profile" | "sync";
@@ -92,24 +85,21 @@ function Tile({
 
 function Segments<T extends string>({
   name,
-  className,
   value,
   onChange,
   options,
 }: {
   name: string;
-  className: string;
   value: T;
   onChange: (value: T) => void;
-  options: readonly (readonly [T, string, string?])[];
+  options: readonly (readonly [T, string])[];
 }) {
   return (
-    <div className={"segments " + className} role="group" aria-label={name}>
-      {options.map(([code, label, accessibleLabel]) => (
+    <div className="segments" role="group" aria-label={name}>
+      {options.map(([code, label]) => (
         <button
           key={code}
           type="button"
-          aria-label={accessibleLabel}
           aria-pressed={value === code}
           onClick={() => onChange(code)}
         >
@@ -125,28 +115,18 @@ type BackupState = ReturnType<typeof useBackup>;
 export function Me({
   backup,
   updates,
-  lang,
   mode,
-  style,
   stats,
-  onLanguage,
   onTheme,
-  onStyle,
 }: {
   backup: BackupState;
   updates: ReturnType<typeof useUpdates>;
-  lang: Language;
   mode: Theme;
-  style: InterfaceStyle;
   stats: ReturnType<typeof useWritingStats>;
-  onLanguage: (lang: Language) => void;
   onTheme: (mode: Theme) => void;
-  onStyle: (style: InterfaceStyle) => void;
 }) {
   const { model } = useConfig();
   const profile = readProfile();
-  const sync = useSyncStatus();
-  const repo = readRepo();
   const number = new Intl.NumberFormat(locale());
   const days = stats ? number.format(stats.days) : "—";
   const characters = stats ? number.format(stats.characters) : "—";
@@ -165,7 +145,6 @@ export function Me({
     countLabel(characters, "character"),
   );
   const appearance = t("外观", "Appearance");
-  const interfaceLabel = t("界面风格", "Interface style");
 
   return (
     <div className="meHome">
@@ -257,73 +236,17 @@ export function Me({
           ›
         </span>
       </Tile>
-      <Tile
-        name="github"
-        title={t("GitHub 同步", "GitHub sync")}
-        detail={
-          !repo.owner || !repo.repo
-            ? t(
-                "连接私有仓库自动备份",
-                "Connect a private repository to back up",
-              )
-            : sync.phase === "conflict"
-              ? t("有内容需要确认", "Some days need a decision")
-              : sync.lastSyncAt
-                ? t("已同步", "Synced")
-                : t("等待首次同步", "Waiting for the first sync")
-        }
-        to="/settings?panel=sync"
-      >
-        <span className="meTileEnd" aria-hidden="true">
-          ›
-        </span>
-      </Tile>
-      <div className="meDisplayPreferences">
-        <div className="meDisplayPreference">
-          <div>
-            <Icon name="style" />
-            <b>{interfaceLabel}</b>
-          </div>
-          <Segments
-            name={interfaceLabel}
-            className="styleSwitch"
-            value={style}
-            onChange={onStyle}
-            options={[
-              ["plain", t("朴素", "Plain")],
-              ["colorful", t("彩色", "Colorful")],
-            ]}
-          />
-        </div>
-        <div className="meDisplayPreference">
-          <div>
-            <Icon name="appearance" />
-            <b>{appearance}</b>
-          </div>
+      <div className="mePreferences">
+        <div className="mePreference">
+          <Icon name="appearance" />
+          <span className="mePreferenceName">{appearance}</span>
           <Segments
             name={appearance}
-            className="themeSwitch"
             value={mode}
             onChange={onTheme}
             options={[
               ["light", t("浅色", "Light")],
               ["dark", t("深色", "Dark")],
-            ]}
-          />
-        </div>
-      </div>
-      <div className="mePreferences">
-        <div className="mePreference">
-          <Icon name="language" />
-          <span className="mePreferenceName">{t("语言", "Language")}</span>
-          <Segments
-            name="Language"
-            className="languageSwitch"
-            value={lang}
-            onChange={onLanguage}
-            options={[
-              ["zh", "中文", "中文"],
-              ["en", "EN", "English"],
             ]}
           />
         </div>
@@ -334,7 +257,6 @@ export function Me({
           </span>
           <Segments
             name={t("自动检查更新", "Automatic update checks")}
-            className="updateSwitch"
             value={updates.auto ? "on" : "off"}
             onChange={(value) => updates.setAuto(value === "on")}
             options={[
@@ -343,14 +265,14 @@ export function Me({
             ]}
           />
         </div>
-        <div className="meAboutRow">
-          <div className="mePreference">
-            <Icon name="about" />
-            <span className="mePreferenceName">{t("版本", "Version")}</span>
-            <small>v{version}</small>
-          </div>
-          <CheckForUpdates updates={updates} />
+      </div>
+      <div className="meAboutRow">
+        <div className="mePreference">
+          <Icon name="about" />
+          <span className="mePreferenceName">{t("版本", "Version")}</span>
+          <small>v{version}</small>
         </div>
+        <CheckForUpdates updates={updates} />
       </div>
       <p className="licenseInfo">
         <span className="copyright">© 2026 lantianjialiang</span>
@@ -369,12 +291,23 @@ export function MePanel({
 }) {
   return (
     <div className="mePanel settingsDetail">
-      <Link className="meBack" to="/settings">
+      <Link
+        className="meBack"
+        to={panel === "sync" ? "/settings?panel=backup" : "/settings"}
+      >
         <ActionIcon kind="back" />
-        {t("返回我", "Back to Me")}
+        {panel === "sync"
+          ? t("返回数据与备份", "Back to data and backups")
+          : t("返回我", "Back to Me")}
       </Link>
       {panel === "model" && <Model />}
-      {panel === "backup" && <Backup backup={backup} />}
+      {panel === "backup" && (
+        <>
+          <h2>{t("数据与备份", "Data and backups")}</h2>
+          <Sync backup={backup} />
+          <Backup backup={backup} />
+        </>
+      )}
       {panel === "trash" && <Trash />}
       {panel === "sync" && <Sync backup={backup} />}
     </div>

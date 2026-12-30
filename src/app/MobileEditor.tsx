@@ -1,4 +1,5 @@
 import { EntryMenu } from "./EntryMenu";
+import { Photos } from "./Photos";
 import { registerEditor } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
@@ -461,6 +462,7 @@ export function MobileEditor({
             {base ? t("保存修改", "Save changes") : t("保存日记", "Save entry")}
           </button>
         )}
+        <Photos key={day} day={day} />
       </div>
     );
   return (

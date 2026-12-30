@@ -7,6 +7,7 @@ import {
 } from "@zip.js/zip.js";
 import { z } from "zod";
 import { content, type Content } from "../db/local";
+import { maxPhotoBytes, photoMetaSchema, validPhotoImage } from "../db/photos";
 import { endpoint } from "../ai/local";
 import {
   draftSchema,
@@ -62,6 +63,7 @@ const index = z
       "LifeLog-local-2",
       "LifeLog-local-3",
       "LifeLog-local-4",
+      "LifeLog-local-5",
     ]),
     settings: settingsSchema.optional(),
     drafts: z.array(draftSchema).max(20000).optional(),
@@ -69,6 +71,7 @@ const index = z
     cloud: cloudSettings.optional(),
     weeks: z.array(weekMeta).max(20000).optional(),
     reviews: z.array(reviewMeta).max(20000).optional(),
+    photos: z.array(photoMetaSchema).max(20000).optional(),
     days: z
       .array(
         z.strictObject({
@@ -94,10 +97,14 @@ const index = z
       !!data.reviews?.length ||
       !!data.settings ||
       !!data.drafts?.length ||
-      !!data.trash?.length,
+      !!data.trash?.length ||
+      !!data.photos?.length,
   );
 function path(day: string) {
   return day.slice(0, 7) + "/" + day + "-";
+}
+function photoPath(id: string) {
+  return "照片/" + id + ".jpg";
 }
 function heading(at: string, offset: number) {
   const local = new Date(Date.parse(at) + offset * 60000)
@@ -131,11 +138,13 @@ export async function pack(
   });
   const days: z.infer<typeof index>["days"] = [];
   let total = 0;
-  async function add(path: string, text: string) {
-    const bytes = new TextEncoder().encode(text);
+  async function addBytes(path: string, bytes: Uint8Array<ArrayBuffer>) {
     total += bytes.length;
     check(total <= limit);
     await writer.add(path, new Uint8ArrayReader(bytes));
+  }
+  function add(path: string, text: string) {
+    return addBytes(path, new TextEncoder().encode(text));
   }
   for (const record of records) {
     const { day, entries, summary, stale } = content.parse(record);
@@ -163,6 +172,15 @@ export async function pack(
     await add("周记/" + week.start + ".md", week.text);
   for (const review of extras?.reviews ?? [])
     await add("总结/" + review.id + ".md", review.text);
+  const photoRows = extras?.photos ?? [];
+  check(photoRows.length <= 20000);
+  const photos = photoRows.map(({ image, ...data }) => {
+    check(validPhotoImage(image));
+    return photoMetaSchema.parse(data);
+  });
+  check(new Set(photos.map(({ id }) => id)).size === photos.length);
+  for (const { id, image } of photoRows)
+    await addBytes(photoPath(id), new Uint8Array(image));
   await add(
     "index.json",
     JSON.stringify(
@@ -170,8 +188,10 @@ export async function pack(
         settings: extras?.settings,
         drafts: extras?.drafts,
         trash: extras?.trash,
-        format:
-          extras?.settings || extras?.drafts || extras?.trash
+        photos: photos.length ? photos : undefined,
+        format: photos.length
+          ? "LifeLog-local-5"
+          : extras?.settings || extras?.drafts || extras?.trash
             ? "LifeLog-local-4"
             : extras
               ? "LifeLog-local-3"
@@ -222,17 +242,29 @@ export async function unpack(blob: Blob, password?: string) {
   check(blob.size <= limit);
   const reader = new ZipReader(new BlobReader(blob), { useWebWorkers: false });
   const files = new Map<string, string>();
+  const images = new Map<string, ArrayBuffer>();
   let total = 0;
   try {
     for await (const item of reader.getEntriesGenerator()) {
       const name = item.filename;
+      const image = /^照片\/([0-9a-fA-F-]{36})\.jpg$/.exec(name);
       check(
         !item.directory &&
-          files.size < 80001 &&
+          files.size + images.size < 100001 &&
           !files.has(name) &&
-          /^(index\.json|(?:\d{4}-\d\d-\d\d\/|\d{4}-\d\d\/\d{4}-\d\d-\d\d-)(原始日记|AI总结)\.md|周记\/\d{4}-\d{2}-\d{2}\.md|总结\/(?:all|\d{4}(?:-\d{2})?)\.md)$/.test(
-            name,
-          ),
+          !images.has(name) &&
+          (image
+            ? images.size < 20000 &&
+              item.uncompressedSize <= maxPhotoBytes &&
+              photoMetaSchema.shape.id.safeParse(image[1]).success
+            : files.size < 80001 &&
+              /^(index\.json|(?:\d{4}-\d\d-\d\d\/|\d{4}-\d\d\/\d{4}-\d\d-\d\d-)(原始日记|AI总结)\.md|周记\/\d{4}-\d{2}-\d{2}\.md|总结\/(?:all|\d{4}(?:-\d{2})?)\.md)$/.test(
+                name,
+              )),
+      );
+      check(
+        Number.isSafeInteger(item.uncompressedSize) &&
+          item.uncompressedSize >= 0,
       );
       total += item.uncompressedSize;
       check(total <= limit);
@@ -252,12 +284,17 @@ export async function unpack(blob: Blob, password?: string) {
         },
       );
       check(offset === bytes.length);
-      files.set(
-        name,
-        new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-          bytes,
-        ),
-      );
+      if (image) {
+        check(validPhotoImage(bytes.buffer));
+        images.set(name, bytes.buffer);
+      } else {
+        files.set(
+          name,
+          new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+            bytes,
+          ),
+        );
+      }
     }
   } finally {
     await reader.close();
@@ -294,7 +331,9 @@ export async function unpack(blob: Blob, password?: string) {
     check(!summary || value.trim());
     return content.parse({ day, entries: items, summary: value, stale });
   });
-  const v4 = manifest.format === "LifeLog-local-4";
+  const v5 = manifest.format === "LifeLog-local-5";
+  const v4 = v5 || manifest.format === "LifeLog-local-4";
+  check(v5 ? manifest.photos?.length : !manifest.photos);
   const { settings, drafts, trash } = manifest;
   check(v4 || (!settings && !drafts && !trash));
   if (drafts) check(new Set(drafts.map((d) => d.day)).size === drafts.length);
@@ -314,7 +353,14 @@ export async function unpack(blob: Blob, password?: string) {
     check(text.trim());
     return { ...meta, text };
   });
-  check(!files.size);
+  const photos = manifest.photos?.map((meta) => {
+    const name = photoPath(meta.id);
+    const image = images.get(name);
+    check(image !== undefined);
+    images.delete(name);
+    return { ...meta, image };
+  });
+  check(!files.size && !images.size);
   return {
     records: result,
     cloud: manifest.cloud,
@@ -324,6 +370,7 @@ export async function unpack(blob: Blob, password?: string) {
             weeks,
             reviews,
             ...(v4 ? { settings, drafts, trash } : {}),
+            ...(v5 ? { photos } : {}),
           },
         }
       : {}),

@@ -6,6 +6,7 @@ import { blank, db, save } from "../../src/infra/db/local";
 import * as engine from "../../src/infra/sync/engine";
 import { saveRepo } from "../../src/infra/sync/config";
 import { writeFile } from "../../src/infra/github/client";
+import { deletePhoto, editPhoto } from "../../src/infra/db/photos";
 
 const repo = { owner: "owner", repo: "repo", branch: "main" };
 
@@ -27,6 +28,8 @@ beforeEach(async () => {
   await db.weeks.clear();
   await db.reviews.clear();
   await db.trash.clear();
+  await db.photos.clear();
+  await db.photoDeletions.clear();
 });
 
 afterEach(() => {
@@ -51,6 +54,91 @@ it("uploads local days to the private repository", async () => {
   expect(body.format).toBe("lifelog-sync-1");
   expect(body.days[0].day).toBe("2026-12-01");
   expect(body.days[0].entries[0].text).toBe("甲");
+});
+
+it("stores JPEG files separately from the photo index and restores them by original date", async () => {
+  const remote: Remote = { files: new Map() };
+  installGitHub(remote);
+  await saveRepo(repo, "token");
+  const id = crypto.randomUUID();
+  const image = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9);
+  await db.photos.add({
+    id,
+    day: "2026-12-02",
+    added: 123,
+    title: "散步",
+    description: "傍晚",
+    image: image.buffer,
+  });
+  expect(await engine.push()).toBe(1);
+  const path = `photos/2026-12/${id}.jpg`;
+  expect([...remote.photos!.keys()]).toEqual([path]);
+  expect([...remote.photos!.get(path)!.bytes]).toEqual([...image]);
+  const index = JSON.parse(remote.files.get("photos.json")!.text);
+  expect(index.photos).toEqual([
+    {
+      id,
+      day: "2026-12-02",
+      added: 123,
+      title: "散步",
+      description: "傍晚",
+      sha: remote.photos!.get(path)!.sha,
+      size: image.length,
+    },
+  ]);
+  expect(await engine.push()).toBe(0);
+  await db.photos.clear();
+  const pulled = await engine.pull();
+  expect(pulled.skipped).toEqual([]);
+  expect(await db.photos.count()).toBe(0);
+  await engine.apply(pulled, {});
+  const restored = (await db.photos.get(id))!;
+  expect(restored).toMatchObject({
+    day: "2026-12-02",
+    title: "散步",
+    description: "傍晚",
+  });
+  expect(new Uint8Array(restored.image)).toEqual(image);
+
+  await editPhoto(id, "河边", "新说明");
+  expect(await engine.push()).toBe(1);
+  expect(remote.photos!.size).toBe(1);
+  await db.photos.put(restored);
+  await engine.sync();
+  expect(await db.photos.get(id)).toMatchObject({
+    title: "河边",
+    description: "新说明",
+  });
+
+  await deletePhoto(id);
+  await engine.sync();
+  await db.photoDeletions.clear();
+  await db.photos.put(restored);
+  await engine.sync();
+  expect(await db.photos.get(id)).toBeUndefined();
+  expect(await db.photoDeletions.get(id)).toBeDefined();
+});
+
+it("reuses an identical JPEG if publication of the photo index is retried", async () => {
+  const remote: Remote = { files: new Map(), failPhotoIndex: true };
+  installGitHub(remote);
+  await saveRepo(repo, "token");
+  const image = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9);
+  await db.photos.add({
+    id: crypto.randomUUID(),
+    day: "2026-12-04",
+    added: 123,
+    title: "",
+    description: "",
+    image: image.buffer,
+  });
+  await expect(engine.push()).rejects.toThrow();
+  expect(remote.photos!.size).toBe(1);
+  expect(remote.files.has("photos.json")).toBe(false);
+  remote.failPhotoIndex = false;
+  expect(await engine.push()).toBe(1);
+  expect(remote.photos!.size).toBe(1);
+  expect(remote.files.has("photos.json")).toBe(true);
 });
 
 it("skips uploading a shard that did not change", async () => {

@@ -14,6 +14,12 @@ import {
 import type { BackupSettings } from "../export/schema";
 import { hasToken, readRepo, readToken, type Repo } from "./config";
 import {
+  photoIndexName,
+  pushPhotos,
+  readPhotoIndex,
+  restorePhotos,
+} from "./photos";
+import {
   assemble,
   digest,
   fileOf,
@@ -157,6 +163,10 @@ export type Pull = {
   deleted: RemoteDeletion[];
   /** 不是 LifeLog 分片的文件，已跳过。 */
   skipped: string[];
+  photoBackup?: {
+    repo: Repo;
+    index: Awaited<ReturnType<typeof readPhotoIndex>>;
+  };
 };
 
 /** 拉取远端分片并生成导入预览；本地不会因为拉取而改变。 */
@@ -169,7 +179,15 @@ export async function pull(): Promise<Pull> {
   const days: Record<string, string[]> = {};
   const shards: Shard[] = [];
   const skipped: string[] = [];
+  let photoBackup: Pull["photoBackup"];
   for (const file of files) {
+    if (file.name === photoIndexName) {
+      photoBackup = {
+        repo,
+        index: await readPhotoIndex(repo, token, file.sha),
+      };
+      continue;
+    }
     remote[file.name] = file.sha;
     const known = cache.days[file.name];
     if (known && cache.remote[file.name] === file.sha) {
@@ -217,6 +235,7 @@ export async function pull(): Promise<Pull> {
   // 云端删掉的日子要能传回本机，否则删除不会同步到另一台设备。
   const deleted: RemoteDeletion[] = [];
   for (const file of files) {
+    if (file.name === photoIndexName) continue;
     const previous = cache.days[file.name];
     if (!previous) continue;
     const current = new Set(days[file.name] ?? []);
@@ -233,7 +252,7 @@ export async function pull(): Promise<Pull> {
   }
   plan.deleted = deleted;
 
-  return { plan, remote, days, updates, deleted, skipped };
+  return { plan, remote, days, updates, deleted, skipped, photoBackup };
 }
 
 /** 解析周记来源里的日期列表，用来判断远端周记是否还对应当前原文。 */
@@ -299,6 +318,22 @@ export async function apply(
   restoreSettings?: (value: BackupSettings) => void,
   acceptUpdates = false,
 ) {
+  const photoTarget = pulled.photoBackup && (await credentials());
+  if (photoTarget && pulled.photoBackup) {
+    const { repo } = photoTarget;
+    const source = pulled.photoBackup.repo;
+    if (
+      repo.owner !== source.owner ||
+      repo.repo !== source.repo ||
+      repo.branch !== source.branch
+    )
+      throw Error(
+        t(
+          "GitHub 仓库设置已改变，请重新同步。",
+          "The GitHub repository changed. Sync again.",
+        ),
+      );
+  }
   const plan = pulled.plan;
   if (acceptUpdates) {
     plan.extras = {
@@ -308,6 +343,12 @@ export async function apply(
     };
   }
   const count = await restore(plan, choices);
+  if (photoTarget && pulled.photoBackup)
+    await restorePhotos(
+      photoTarget.repo,
+      photoTarget.token,
+      pulled.photoBackup.index,
+    );
   if (plan.extras?.settings && restoreSettings)
     restoreSettings(plan.extras.settings);
   await refreshSources(plan);
@@ -343,7 +384,7 @@ export async function push(settings?: BackupSettings): Promise<number> {
     count++;
   }
   writeCache(cache);
-  return count;
+  return count + (await pushPhotos(repo, token, shas.get(photoIndexName)));
 }
 
 export type SyncResult = {

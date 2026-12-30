@@ -181,8 +181,7 @@ main.settings:has(.meHome, .mePanel) {
   --icon-end: #a84929;
 }
 
-.meIcon-trash,
-.meIcon-style {
+.meIcon-trash {
   --icon-start: #9275cc;
   --icon-end: #694caa;
 }
@@ -195,11 +194,6 @@ main.settings:has(.meHome, .mePanel) {
 .meIcon-backup {
   --icon-start: #3a94a7;
   --icon-end: #237084;
-}
-
-.meIcon-github {
-  --icon-start: #4d5566;
-  --icon-end: #272d3a;
 }
 
 .mePreferences {
@@ -329,36 +323,6 @@ a.mePreference:hover,
   flex: none;
 }
 
-.meDisplayPreferences {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.meDisplayPreference {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 17px;
-  background: var(--surface);
-}
-
-.meDisplayPreference > div:first-child {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.meDisplayPreference .segments {
-  width: 100%;
-}
-
-.meDisplayPreference .segments button {
-  min-width: 0;
-  padding-inline: 4px;
-}
-
 .profileHeader {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
@@ -449,11 +413,6 @@ a.mePreference:hover,
   padding-block: 12px;
 }
 
-.meIcon-language {
-  --icon-start: #427fc1;
-  --icon-end: #2b5d9a;
-}
-
 .meIcon-appearance {
   --icon-start: #bd7b26;
   --icon-end: #926019;
@@ -478,6 +437,12 @@ a.mePreference:hover,
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 10px;
   border-top: 1px solid var(--line);
+}
+.meHome > .meAboutRow {
+  padding-inline: 12px;
+  background: var(--surface);
+  border: 0;
+  border-radius: 18px;
 }
 .meUpdate {
   display: contents;
@@ -545,10 +510,6 @@ a.mePreference:hover,
 }
 
 @media (max-width: 360px) {
-  .meDisplayPreference {
-    padding-inline: 8px;
-  }
-
   .profileEditor {
     padding-inline: 12px;
   }

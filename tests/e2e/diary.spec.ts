@@ -39,14 +39,10 @@ test("switch weeks and show tags from real saved summaries", async ({
   await page.getByRole("link", { name: "回顾" }).click();
   await page.getByText("月", { exact: true }).click();
   await page.getByLabel("回顾月份").fill("2024-02");
-  await expect(page.locator(".figure b")).toHaveText([
-    "1 天",
-    "原文 4 字",
-    "1 天",
-  ]);
+  await expect(page.locator(".rhythmCell:not(.l0)")).toHaveCount(1);
   await expect(page.getByRole("button", { name: /#阅读/ })).toBeVisible();
   await page.getByLabel("回顾月份").fill("2024-03");
-  await expect(page.locator(".figureRow")).toHaveCount(0);
+  await expect(page.locator(".rhythmCell:not(.l0)")).toHaveCount(0);
   await expect(page.getByText("暂无记录")).toBeVisible();
 });
 test("calendar continue editing loads saved text", async ({ page }) => {
@@ -98,35 +94,6 @@ test("short home content stays at top and latest changes persist", async ({
   await expect(input).toHaveValue("版本5");
 });
 
-test("long counts remain readable on narrow screens", async ({ page }) => {
-  await page.goto("/");
-  await page.getByLabel("日记原文").fill("数字");
-  await page.getByText("保存日记").click();
-  await expect(page.getByText("日记已保存")).toBeVisible();
-  await page.goto("/#/review");
-  await page.getByText("月", { exact: true }).click();
-  const counts = page.locator(".figure b");
-  await expect(counts).toHaveCount(3);
-  await counts.evaluateAll((els) => {
-    for (const el of els) {
-      el.style.fontSize = "14px";
-      el.textContent = "12345678";
-    }
-  });
-  for (const width of [320, 375, 402, 900, 1280]) {
-    await page.setViewportSize({ width, height: 844 });
-    expect(
-      await counts.evaluateAll((els) =>
-        Math.max(...els.map((el) => el.scrollWidth - el.clientWidth)),
-      ),
-    ).toBeLessThanOrEqual(1);
-    expect(
-      await page
-        .locator("main")
-        .evaluate((el) => el.scrollWidth - el.clientWidth),
-    ).toBeLessThanOrEqual(1);
-  }
-});
 test("search highlights context in diary and summary, newest first", async ({
   page,
 }) => {

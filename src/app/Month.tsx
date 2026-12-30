@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, bodyOf, type Review } from "../infra/db/local";
+import { db, type Review } from "../infra/db/local";
 import { range, shiftDay, weekNumber } from "../domain/dates";
 import { dateName } from "./DayHeader";
 import {
@@ -20,17 +20,10 @@ import { ChildSummaries, ReviewCard } from "./ReviewDraft";
 import { PeriodText } from "./PeriodText";
 import { Themes, sections, linesOf } from "./Reading";
 import { Rhythm, levelOf, type Cell } from "./Rhythm";
-import {
-  Figures,
-  Next,
-  chars,
-  measure,
-  streakRow,
-  wordFigure,
-  type Figure,
-} from "./Figures";
+import { Next, chars } from "./Figures";
 import { Weekly } from "./Weekly";
 import { NotePrompt } from "./NotePrompt";
+import { Memories } from "./Memories";
 import { t, locale } from "./language";
 function periodText(id: string) {
   if (id === "all") return t("全部", "All-time");
@@ -158,9 +151,6 @@ function Periods({
   const days = pages.filter((p) => id === "all" || p.day.startsWith(id));
   const node = build(id, pages, cache, weeks),
     saved = node.saved;
-  const past = pages
-    .filter((p) => p.day < today && p.day.slice(5) === today.slice(5))
-    .reverse();
   const n = days.length;
   const monthStart = month + "-01";
   const monthEnd = range(monthStart, "month").to;
@@ -408,7 +398,6 @@ function Periods({
       })
     : "";
   const byDay = new Map(days.map((p) => [p.day, p]));
-  const m = measure(days);
   const children = node.children;
   const readyCount = children.filter((c) => c.saved).length;
   const usableCount = days.filter(usable).length;
@@ -551,83 +540,6 @@ function Periods({
       "Rhythm · shade shows characters that year; tap a cell to open it",
     );
   }
-  const figures: Figure[] = !tab
-    ? [
-        {
-          key: "days",
-          value: n + t(" 天", " days"),
-          label: t("记录", "Recorded"),
-          rows: days.map((page) => ({
-            key: page.day,
-            text: dateName(page.day),
-            hint: chars(page) + t(" 字 ›", " chars ›"),
-            to: "/today?day=" + page.day,
-          })),
-        },
-        wordFigure(m),
-        {
-          key: "streak",
-          value: m.longest + t(" 天", " days"),
-          label: t("最长连续", "Longest run"),
-          rows: [streakRow(m)],
-        },
-      ]
-    : tab === 1
-      ? [
-          {
-            key: "days",
-            value: n + t(" 天", " days"),
-            label: t("记录", "Recorded"),
-            rows: [
-              {
-                key: "coverage",
-                text: t("覆盖月份", "Months covered"),
-                hint: String(children.length),
-              },
-              ...months.map((key) => {
-                const count =
-                  children.find((child) => child.id === key)?.days.length ?? 0;
-                return {
-                  key,
-                  text: periodText(key),
-                  hint: count + t(" 天 ›", " days ›"),
-                  onClick: () => switchTab(0, key),
-                };
-              }),
-            ],
-          },
-          wordFigure(m),
-          {
-            key: "streak",
-            value: m.longest + t(" 天", " days"),
-            label: t("最长连续", "Longest run"),
-            rows: [streakRow(m)],
-          },
-        ]
-      : [
-          {
-            key: "days",
-            value: n + t(" 天", " days"),
-            label: t("记录", "Recorded"),
-            rows: children.map((c) => ({
-              key: c.id,
-              text:
-                t(c.id + "年", c.id) +
-                " · " +
-                c.days.length +
-                t(" 天", " days"),
-              hint: "›",
-              onClick: () => switchTab(1, c.days.at(-1)!.day.slice(0, 7)),
-            })),
-          },
-          wordFigure(m),
-          {
-            key: "streak",
-            value: m.longest + t(" 天", " days"),
-            label: t("最长连续", "Longest run"),
-            rows: [streakRow(m)],
-          },
-        ];
   const summary = saved ? (
     <ReviewCard
       title={journalTitle}
@@ -789,7 +701,6 @@ function Periods({
         </div>
       )}
       {periodActions}
-      {n > 0 && <Figures key={id} items={figures} />}
       {(tab === 0 || n > 0) && rhythm}
       {summary}
       {childSummaries}
@@ -852,17 +763,7 @@ function Periods({
         </section>
       ) : null}
       <Themes days={days} />
-      {!tab && past.length > 0 && (
-        <section className="periodList">
-          <h2>{t(" 那年今日 ", " On this day ")}</h2>
-          {past.map((p) => (
-            <Link key={p.day} className="lineRow" to={"/today?day=" + p.day}>
-              {p.day} · {bodyOf(p).slice(0, 35)}
-              <span>›</span>
-            </Link>
-          ))}
-        </section>
-      )}
+      <Memories today={today} />
 
       {tab === 2 && n > 0 && (
         <p className="footnote">

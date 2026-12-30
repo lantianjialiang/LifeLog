@@ -656,12 +656,12 @@ summary {
     background: var(--bg);
   }
   html[data-keyboard="open"]
-    .layout:has(.mobileJournal, .dailyDraftPage, .reviewDraft) {
+    .layout:has(.mobileJournal, .dailyDraftPage, .reviewDraft, .syncPanel) {
     min-height: 0;
     padding-top: 0;
   }
   html[data-keyboard="open"]
-    .layout:has(.mobileJournal, .dailyDraftPage, .reviewDraft)
+    .layout:has(.mobileJournal, .dailyDraftPage, .reviewDraft, .syncPanel)
     > aside {
     display: none;
   }
@@ -715,6 +715,9 @@ summary {
   }
   main > * {
     flex-shrink: 0;
+  }
+  html[data-keyboard="open"] main:has(.syncPanel) {
+    padding-bottom: 28px;
   }
   main > h1 {
     align-self: start;

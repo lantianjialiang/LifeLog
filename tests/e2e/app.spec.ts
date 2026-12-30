@@ -295,33 +295,14 @@ test("persistence request and offline license", async ({ page }) => {
 });
 test("English today shows a valid month in the header", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() =>
+    localStorage.setItem("lifelog-language", "en"),
+  );
   await page.goto("/#/settings");
-  await page.getByRole("button", { name: "English", exact: true }).click();
   await page.getByRole("link", { name: "Today" }).click();
   await expect(page.locator(".mobileJournalMonth")).toHaveText(
     /^[A-Z][a-z]{2} \d{4}$/,
   );
-});
-test("review word counts stay on one line on mobile", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await page.getByLabel("日记原文").fill("数字");
-  await expect(page.getByText("日记已保存")).toBeVisible();
-  await page.goto("/#/review");
-  await page.getByRole("button", { name: "月", exact: true }).click();
-  const words = page.locator('.figure[data-key="words"] b');
-  await expect(words).toHaveText("原文 2 字");
-  await words.evaluate((el) => {
-    el.textContent = "原文 4628 字";
-  });
-  expect(
-    await words.evaluate((el) => el.getBoundingClientRect().height),
-  ).toBeLessThan(26);
-  expect(
-    await page
-      .locator('.figure[data-key="words"] small')
-      .evaluate((el) => el.getBoundingClientRect().height),
-  ).toBeLessThan(20);
 });
 test("appearance toggle switches dark mode and status bar color", async ({
   page,
@@ -359,7 +340,9 @@ test("appearance offers only light and dark and defaults to light even on a dark
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/#/settings");
-  await expect(page.locator(".themeSwitch button")).toHaveCount(2);
+  await expect(
+    page.getByRole("group", { name: "外观" }).getByRole("button"),
+  ).toHaveCount(2);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: "浅色", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -367,43 +350,21 @@ test("appearance offers only light and dark and defaults to light even on a dark
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
-test("appearance, interface style and language are independent inline choices", async ({
+test("appearance and updates remain inline on narrow settings pages", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/#/settings");
-  const choice = (name: string) =>
-    page.getByRole("button", { name, exact: true });
-  for (const [theme, label] of [
-    ["dark", "深色"],
-    ["light", "浅色"],
-  ] as const) {
-    await choice(label).click();
-    for (const [style, title] of [
-      ["plain", "朴素"],
-      ["colorful", "彩色"],
-    ] as const) {
-      await choice(title).click();
-      await expect(page).toHaveURL(/#\/settings$/);
-      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await expect(page.locator("html")).toHaveAttribute("data-style", style);
-      await expect(choice(title)).toHaveAttribute("aria-pressed", "true");
-      expect(
-        await page
-          .locator("main")
-          .evaluate((el) => el.scrollWidth - el.clientWidth),
-      ).toBeLessThanOrEqual(1);
-    }
-  }
-  await choice("深色").click();
-  await choice("朴素").click();
-  await choice("English").click();
-  await page.reload();
-  await expect(choice("Plain")).toHaveAttribute("aria-pressed", "true");
-  await expect(choice("Dark")).toHaveAttribute("aria-pressed", "true");
-  await choice("中文").click();
-  await expect(choice("深色")).toHaveAttribute("aria-pressed", "true");
-  await expect(choice("朴素")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("group", { name: "外观" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "自动检查更新" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "界面风格" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Language" })).toHaveCount(0);
+  await expect(page.locator(".meAboutRow + .licenseInfo")).toBeVisible();
+  expect(
+    await page
+      .locator("main")
+      .evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
 });
 test("long diary keeps save status and actions above the writing area", async ({
   page,

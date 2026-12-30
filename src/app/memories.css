@@ -1,0 +1,194 @@
+.dayPhotos {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.dayPhotos h2,
+.memoryDiscovery > h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.photoRow,
+.memoryRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  border: 0;
+  border-radius: 0;
+  padding: 10px 0;
+  background: transparent;
+  text-align: start;
+}
+
+.memoryRow {
+  cursor: pointer;
+  list-style: none;
+}
+
+.memoryRow::-webkit-details-marker {
+  display: none;
+}
+
+.photoItem + .photoItem,
+.memoryItem + .memoryItem,
+.weekOverview > details {
+  border-top: 1px solid var(--line);
+}
+
+.photoRow b,
+.photoRow small,
+.memoryRow b,
+.memoryRow small {
+  display: block;
+}
+
+.photoRow small,
+.memoryRow small {
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.photoRow small,
+.memoryEntry span,
+.weekOverview .memoryRow small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.photoThumb {
+  width: clamp(82px, 30vw, 120px);
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  object-fit: contain;
+  background: var(--bg);
+}
+
+.dayPhotos .addPhotos {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+}
+
+.photoEditor,
+.memoryContent {
+  display: grid;
+  gap: 10px;
+  padding-block: 6px 12px;
+}
+
+.photoEditor label {
+  display: grid;
+  gap: 4px;
+}
+
+.photoEditor label textarea {
+  min-height: 76px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 16px;
+}
+
+.photoPreview {
+  width: 100%;
+  height: auto;
+  max-height: 65svh;
+  object-fit: contain;
+  background: var(--bg);
+  border-radius: 12px;
+}
+
+.memoryDiscovery {
+  display: grid;
+  gap: 8px;
+}
+
+.memoryList,
+.weekOverview {
+  padding: 2px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.memoryRow > .actionIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.memoryRow > :last-child,
+.photoRow > :last-child {
+  font-size: 22px;
+  color: var(--text-2);
+}
+
+.memoryEntry {
+  display: grid;
+  gap: 3px;
+  padding: 6px 0;
+}
+
+.memoryEntry time {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.memoryEntry span {
+  color: var(--text-2);
+}
+
+.weeklyDetails {
+  display: grid;
+  gap: var(--review-section-gap);
+}
+
+.weekDaily > .childSummaries {
+  padding: 0;
+}
+
+.weekDaily > .childSummaries > h2 {
+  display: none;
+}
+
+.calendarSearch {
+  position: relative;
+  display: grid;
+}
+
+.calendarSearch > .actionIcon {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 15px;
+  transform: translateY(-50%);
+  color: var(--text-2);
+  pointer-events: none;
+}
+
+.calendarSearch > input.search {
+  width: 100%;
+  padding-inline-start: 44px;
+}
+
+@media (max-width: 880px) {
+  .calendar .calendarSearch > input.search {
+    background: var(--accent-soft);
+  }
+}

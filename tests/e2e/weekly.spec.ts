@@ -35,7 +35,7 @@ test("weekly editor previews diary inline and returns without leaving", async ({
   await expect(editor).toHaveValue("这周的草稿");
   await expect(editor).toHaveJSProperty("selectionStart", 2);
 });
-test("weekly journal keeps manual edits and changes UI language", async ({
+test("weekly journal keeps manual edits and settings honor the saved language", async ({
   page,
 }) => {
   const requests: Record<string, unknown>[] = [];
@@ -93,19 +93,15 @@ test("weekly journal keeps manual edits and changes UI language", async ({
   );
   await expect(page.locator(".weeklyBody")).toHaveText("我写的周记");
   await page.getByRole("button", { name: "‹ 回顾" }).click();
-  await expect(page.locator(".reviewExcerpt")).toContainText("我写的周记");
+  await expect(
+    page.locator(".weekOverview").getByRole("button", { name: "编辑" }),
+  ).toContainText("我写的周记");
   await page.reload();
-  await expect(page.locator(".reviewExcerpt")).toContainText("我写的周记");
-  await page.getByRole("link", { name: "我" }).click();
-  const english = page.getByRole("button", { name: "English", exact: true });
-  const chinese = page.getByRole("button", { name: "中文", exact: true });
-  expect((await english.boundingBox())?.width).toBe(
-    (await chinese.boundingBox())?.width,
-  );
-  expect((await english.boundingBox())?.height).toBe(
-    (await chinese.boundingBox())?.height,
-  );
-  await english.click();
+  await expect(
+    page.locator(".weekOverview").getByRole("button", { name: "编辑" }),
+  ).toContainText("我写的周记");
+  await page.evaluate(() => localStorage.setItem("lifelog-language", "en"));
+  await page.goto("/#/settings");
   await expect(
     page.getByText("Recently Deleted", { exact: true }),
   ).toBeVisible();
@@ -129,10 +125,10 @@ test("weekly journal menu deletes the journal", async ({ page }) => {
   await page.getByRole("button", { name: "删除", exact: true }).click();
   await expect(page.getByText("本周还没写。")).toBeVisible();
   await page.reload();
-  await expect(page.locator(".reviewCard")).toHaveCount(0);
+  await expect(page.getByText("本周还没写。")).toBeVisible();
 });
 
-test("weekly overview organizes missing drafts above the journal preview", async ({
+test("weekly overview organizes missing drafts from the daily recaps row", async ({
   page,
 }) => {
   await mockDailySummary(page, "整理后的日记");
@@ -146,12 +142,12 @@ test("weekly overview organizes missing drafts above the journal preview", async
   await page.getByLabel("周记正文").fill("周记预览");
   await page.getByRole("button", { name: "‹ 回顾" }).click();
   const organize = page.getByRole("button", { name: "全部整理（2 天）" });
-  const card = page.locator(".reviewCard");
-  await expect(card.getByRole("heading")).toHaveText("周记");
-  await expect(card.locator(".reviewExcerpt")).toHaveText("周记预览");
-  expect((await organize.boundingBox())!.y).toBeLessThan(
-    (await card.boundingBox())!.y,
-  );
+  await expect(
+    page.getByRole("button", { name: "编辑", exact: true }),
+  ).toContainText("周记预览");
+  await expect(organize).toBeHidden();
+  await page.locator(".weekOverview summary").click();
+  await expect(organize).toBeVisible();
   page.once("dialog", (dialog) => void dialog.accept());
   await organize.click();
   await expect(page.locator(".weeklyReview").getByRole("status")).toHaveText(
@@ -179,12 +175,9 @@ test("monthly calendar week numbers open their week and the selected entry", asy
   await rhythm.getByRole("link", { name: "第52周" }).click();
   await expect(page).toHaveURL(/week=2026-12-21/);
   await expect(page.locator(".weekEntries")).toHaveCount(0);
-  await expect(page.locator(".next .lineRow")).toBeHidden();
-  await page.locator(".next summary").click();
-  await expect(page.locator(".next .lineRow")).toBeVisible();
-  await page
-    .locator(".rhythm")
-    .getByRole("link", { name: "2026-12-23", exact: true })
-    .click();
-  await expect(page.getByLabel("日记原文")).toHaveValue("散步");
+  const recap = page.getByRole("link", { name: /12月23日 星期三/ });
+  await expect(recap).toBeHidden();
+  await page.locator(".weekOverview summary").click();
+  await recap.click();
+  await expect(page).toHaveURL(/day=2026-12-23&summary=1/);
 });
