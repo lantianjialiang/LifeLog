@@ -35,6 +35,7 @@ import {
   applyStyle,
 } from "./theme";
 import { purge } from "../infra/db/local";
+import { startAutoSync } from "../infra/sync/engine";
 applyTheme();
 applyStyle();
 function App() {
@@ -123,6 +124,7 @@ function App() {
     };
   }, []);
   const updates = useUpdates();
+  useEffect(() => startAutoSync(), []);
   const tap = useRef<React.Touch | null>(null);
   const page = pages.find(([id]) => pathname === "/" + id);
   const title = useRef<HTMLHeadingElement>(null);
@@ -250,8 +252,8 @@ function App() {
           <footer>
             {id === "today" && backup.button}
             {t(
-              " 日记只保存在此浏览器 ",
-              " Entries are stored in this browser ",
+              " 日记保存在此浏览器，可选同步到 GitHub ",
+              " Entries live in this browser, optionally synced to GitHub ",
             )}
           </footer>
         </aside>

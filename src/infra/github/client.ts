@@ -1,0 +1,278 @@
+import { z } from "zod";
+import { t } from "../../app/language";
+
+export type Repo = { owner: string; repo: string; branch: string };
+
+/** 仓库内保存日记的目录，与源码仓库相互独立。 */
+export const folder = "lifelog";
+
+const api = "https://api.github.com";
+
+export class GitHubError extends Error {
+  readonly status: number;
+  readonly retryAfter?: number;
+  constructor(status: number, message: string, retryAfter?: number) {
+    super(message);
+    this.name = "GitHubError";
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+}
+
+const repoSchema = z.object({
+  private: z.boolean(),
+  default_branch: z.string().min(1),
+  permissions: z.object({ push: z.boolean(), pull: z.boolean() }).optional(),
+});
+
+const fileSchema = z.object({
+  name: z.string(),
+  sha: z.string(),
+  size: z.number(),
+});
+
+const blobSchema = z.object({
+  content: z.string(),
+  encoding: z.string(),
+});
+
+const writeSchema = z.object({
+  content: z.object({ sha: z.string() }),
+});
+
+function segment(value: string) {
+  return encodeURIComponent(value);
+}
+
+function repoUrl(repo: Repo) {
+  return api + "/repos/" + segment(repo.owner) + "/" + segment(repo.repo);
+}
+
+function pathUrl(repo: Repo, path: string) {
+  return repoUrl(repo) + "/contents/" + path.split("/").map(segment).join("/");
+}
+
+function describe(reply: Response) {
+  const status = reply.status;
+  const remaining = reply.headers.get("x-ratelimit-remaining");
+  const reset = reply.headers.get("x-ratelimit-reset");
+  const wait = reset
+    ? Math.max(0, Number(reset) * 1000 - Date.now())
+    : undefined;
+  if (status === 401)
+    return new GitHubError(
+      status,
+      t(
+        "访问令牌无效或已过期，请重新填写。",
+        "The access token is invalid or expired. Enter it again.",
+      ),
+    );
+  if (status === 403 || status === 429)
+    return remaining === "0" || status === 429
+      ? new GitHubError(
+          status,
+          t(
+            "GitHub 请求次数已用尽，请稍后再试。",
+            "The GitHub rate limit is reached. Try again later.",
+          ),
+          wait,
+        )
+      : new GitHubError(
+          status,
+          t(
+            "没有该仓库的读写权限，请检查令牌权限。",
+            "No read/write access to that repository. Check the token permissions.",
+          ),
+        );
+  if (status === 404)
+    return new GitHubError(
+      status,
+      t(
+        "找不到仓库或分支，请检查仓库名和分支。",
+        "Repository or branch not found. Check the name and the branch.",
+      ),
+    );
+  if (status === 409)
+    return new GitHubError(
+      status,
+      t(
+        "远端文件已被修改，请重新同步。",
+        "The remote file changed. Sync again.",
+      ),
+    );
+  if (status === 422)
+    return new GitHubError(
+      status,
+      t("GitHub 拒绝了这次写入。", "GitHub rejected the write."),
+    );
+  if (status >= 500)
+    return new GitHubError(
+      status,
+      t("GitHub 服务暂时不可用。", "GitHub is temporarily unavailable."),
+    );
+  return new GitHubError(
+    status,
+    t("GitHub 请求失败。", "The GitHub request failed."),
+  );
+}
+
+async function call(
+  repo: Repo,
+  token: string,
+  url: string,
+  init: RequestInit = {},
+) {
+  let reply: Response;
+  try {
+    reply = await fetch(url, {
+      ...init,
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: "Bearer " + token,
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(init.headers as Record<string, string> | undefined),
+      },
+      credentials: "omit",
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+    });
+  } catch {
+    throw new GitHubError(
+      0,
+      t(
+        "无法连接 GitHub，请检查网络。",
+        "Could not reach GitHub. Check the network.",
+      ),
+    );
+  }
+  if (reply.url && !reply.url.startsWith(api + "/"))
+    throw new GitHubError(
+      0,
+      t("GitHub 返回了意外的地址。", "GitHub returned an unexpected address."),
+    );
+  return reply;
+}
+
+function toBase64(text: string) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x2000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x2000));
+  return btoa(binary);
+}
+
+function fromBase64(value: string) {
+  const binary = atob(value.replace(/\s/g, ""));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
+/** 读取仓库信息，同时确认它是私有仓库。 */
+export async function info(repo: Repo, token: string) {
+  const reply = await call(repo, token, repoUrl(repo));
+  if (!reply.ok) throw describe(reply);
+  const data = repoSchema.safeParse(await reply.json().catch(() => null));
+  if (!data.success)
+    throw new GitHubError(
+      reply.status,
+      t("无法读取仓库信息。", "Could not read the repository information."),
+    );
+  return data.data;
+}
+
+/** 列出仓库的分支；空仓库返回空数组。 */
+export async function branches(repo: Repo, token: string): Promise<string[]> {
+  const reply = await call(
+    repo,
+    token,
+    repoUrl(repo) + "/branches?per_page=100",
+  );
+  if (reply.status === 404) return [];
+  if (!reply.ok) throw describe(reply);
+  const data = z
+    .array(z.object({ name: z.string() }))
+    .safeParse(await reply.json().catch(() => null));
+  if (!data.success)
+    throw new GitHubError(
+      reply.status,
+      t("无法读取分支列表。", "Could not read the branch list."),
+    );
+  return data.data.map((branch) => branch.name);
+}
+
+/** 列出一个目录下的文件；目录不存在时视为空目录。 */
+export async function listFiles(repo: Repo, token: string, path: string) {
+  const url = pathUrl(repo, path) + "?ref=" + segment(repo.branch);
+  const reply = await call(repo, token, url);
+  if (reply.status === 404) return [];
+  if (!reply.ok) throw describe(reply);
+  const body: unknown = await reply.json().catch(() => null);
+  const files = Array.isArray(body)
+    ? z.array(fileSchema).safeParse(body)
+    : z.array(fileSchema).safeParse([]);
+  if (!files.success)
+    throw new GitHubError(
+      reply.status,
+      t("无法读取仓库目录。", "Could not read the repository folder."),
+    );
+  return files.data.filter((file) => file.name.endsWith(".json"));
+}
+
+/**
+ * 按 blob sha 读取文件内容。
+ * 走 blob 接口而不是 contents 接口，contents 对超过 1 MB 的文件不再返回内容。
+ */
+export async function readBlob(
+  repo: Repo,
+  token: string,
+  sha: string,
+): Promise<string> {
+  const reply = await call(
+    repo,
+    token,
+    repoUrl(repo) + "/git/blobs/" + segment(sha),
+  );
+  if (!reply.ok) throw describe(reply);
+  const body = blobSchema.safeParse(await reply.json().catch(() => null));
+  if (!body.success || body.data.encoding !== "base64")
+    throw new GitHubError(
+      reply.status,
+      t("无法读取远端文件。", "Could not read the remote file."),
+    );
+  return fromBase64(body.data.content);
+}
+
+/** 新建或更新一个文件；传入 sha 时做并发保护。 */
+export async function writeFile(
+  repo: Repo,
+  token: string,
+  path: string,
+  text: string,
+  sha?: string,
+): Promise<{ sha: string }> {
+  const message = "LifeLog sync";
+  const content = toBase64(text);
+  const send = (branch?: string) =>
+    call(repo, token, pathUrl(repo, path), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message,
+        content,
+        ...(branch ? { branch } : {}),
+        ...(sha ? { sha } : {}),
+      }),
+    });
+  let reply = await send(repo.branch);
+  // 空仓库还没有任何分支，这时不带 branch 让 GitHub 用默认分支建第一个文件。
+  if (reply.status === 404 && !sha) reply = await send();
+  if (!reply.ok) throw describe(reply);
+  const data = writeSchema.safeParse(await reply.json().catch(() => null));
+  if (!data.success)
+    throw new GitHubError(
+      reply.status,
+      t("GitHub 没有确认这次写入。", "GitHub did not confirm the write."),
+    );
+  return { sha: data.data.content.sha };
+}

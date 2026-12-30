@@ -1,6 +1,6 @@
 import { build, source, weekSource } from "../../features/review/reviews";
 import { range } from "../../domain/dates";
-import type { Extras } from "../export/archive";
+import type { Extras } from "../export/schema";
 import {
   db,
   nextPage,
@@ -11,6 +11,8 @@ import {
 } from "./local";
 export type Choice = "local" | "incoming" | "both";
 export type Conflict = { local: Page; incoming: Content };
+/** 云端已删除、本机还留着的一天。 */
+export type RemoteDeletion = { day: string; local: Content; version: number };
 export type Preview = {
   fresh: Content[];
   conflicts: Conflict[];
@@ -18,6 +20,7 @@ export type Preview = {
   identical: number;
   extras?: Extras;
   reviewPages?: Content[];
+  deleted?: RemoteDeletion[];
 };
 export async function inspectImport(
   records: Content[],
@@ -30,6 +33,23 @@ export async function inspectImport(
     async () => {
       const ids = items.map((p) => p.day);
       if (new Set(ids).size !== ids.length) throw Error("日期重复");
+      if (extras) {
+        if (
+          new Set(extras.weeks.map((week) => week.start)).size !==
+          extras.weeks.length
+        )
+          throw Error("周记重复");
+        if (
+          new Set(extras.reviews.map((review) => review.id)).size !==
+          extras.reviews.length
+        )
+          throw Error("总结重复");
+        if (
+          new Set((extras.drafts ?? []).map((draft) => draft.day)).size !==
+          (extras.drafts ?? []).length
+        )
+          throw Error("草稿重复");
+      }
       const existing = await db.pages.bulkGet(ids),
         drafts = await db.drafts.bulkGet(ids);
       const [weeks, reviews] = extras
@@ -77,10 +97,19 @@ export async function inspectImport(
       }
       if (additions?.trash) {
         const saved = await db.trash.bulkGet(additions.trash.map((d) => d.id));
-        additions.trash = additions.trash.filter(
-          (d, i) => !saved[i] && d.expires > Date.now(),
-        );
+        const drafts = await db.drafts.toCollection().primaryKeys();
+        const blocked = new Set(drafts);
+        additions.trash = additions.trash.filter((d, i) => {
+          if (saved[i] || d.expires <= Date.now()) return false;
+          // 当天有草稿时导入会挡住恢复，先跳过并说明。
+          if (blocked.has(d.page.day)) {
+            result.drafts.push(d.page.day);
+            return false;
+          }
+          return true;
+        });
       }
+      result.drafts = [...new Set(result.drafts)];
       return result;
     },
   );
@@ -142,6 +171,21 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
       await db.pages.bulkPut(
         changes.map(({ data }, i) => nextPage(data, old[i])),
       );
+      for (const item of plan.deleted ?? []) {
+        if (choices[item.day] !== "incoming") continue;
+        const page = await db.pages.get(item.day);
+        if (!page) continue;
+        // 预览之后本地又变了就让整次同步重来，不要静默丢掉这次删除。
+        if (page.version !== item.version)
+          throw Error("本地记录已变化，请重新同步。");
+        await db.trash.add({
+          id: crypto.randomUUID(),
+          page,
+          expires: Date.now() + 30 * 86400000,
+        });
+        await db.pages.delete(item.day);
+        await db.drafts.delete(item.day);
+      }
       if (plan.extras) {
         const localPages = (await db.pages.toArray()).filter(
           (p) => p.entries.length,
@@ -149,7 +193,7 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
         const archived = new Map(
           (plan.reviewPages ?? []).map((p) => [p.day, p]),
         );
-        await db.weeks.bulkAdd(
+        await db.weeks.bulkPut(
           plan.extras.weeks.map((week) => {
             if (!week.source?.startsWith("zip:")) return week;
             const days = week.source.slice(4);
@@ -217,7 +261,7 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
                 : "",
             };
           }
-          await db.reviews.add(incoming);
+          await db.reviews.put(incoming);
         }
       }
       return changes.length;

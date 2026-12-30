@@ -197,6 +197,11 @@ main.settings:has(.meHome, .mePanel) {
   --icon-end: #237084;
 }
 
+.meIcon-github {
+  --icon-start: #4d5566;
+  --icon-end: #272d3a;
+}
+
 .mePreferences {
   padding-inline: 14px;
   border-radius: 17px;

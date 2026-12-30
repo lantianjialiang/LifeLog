@@ -1,0 +1,184 @@
+import { test, expect, type Page } from "@playwright/test";
+
+const remote = new Map<string, { text: string; sha: string }>();
+let counter = 0;
+
+function encode(text: string) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function decode(text: string) {
+  const binary = atob(text);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
+/** 用假的 GitHub 响应拦截 api.github.com，不碰真实仓库。 */
+async function mockGitHub(page: Page) {
+  await page.route(/https:\/\/api\.github\.com\/.*/, async (route) => {
+    const request = route.request();
+    const url = request.url();
+    if (url === "https://api.github.com/repos/owner/repo")
+      return route.fulfill({
+        json: {
+          private: true,
+          default_branch: "main",
+          permissions: { push: true, pull: true },
+        },
+      });
+    if (url.startsWith("https://api.github.com/repos/owner/repo/branches"))
+      return route.fulfill({ json: [{ name: "main" }] });
+    const blob = /\/git\/blobs\/([^?]+)$/.exec(url);
+    if (blob) {
+      const sha = decodeURIComponent(blob[1]!);
+      const item = [...remote.values()].find((file) => file.sha === sha);
+      if (!item) return route.fulfill({ status: 404, body: "missing" });
+      return route.fulfill({
+        json: {
+          content: encode(item.text),
+          encoding: "base64",
+          sha,
+          size: item.text.length,
+        },
+      });
+    }
+    const match = /\/contents\/lifelog(?:\/([^?]+))?(?:\?.*)?$/.exec(url);
+    if (!match) return route.fulfill({ status: 404, body: "not found" });
+    const name = match[1] ? decodeURIComponent(match[1]) : undefined;
+    if (request.method() === "PUT") {
+      const body = JSON.parse(request.postData() ?? "{}") as {
+        content: string;
+        sha?: string;
+      };
+      const current = name ? remote.get(name) : undefined;
+      if (body.sha && current && current.sha !== body.sha)
+        return route.fulfill({ status: 409, body: "conflict" });
+      const sha = "sha-" + ++counter;
+      remote.set(name!, { text: decode(body.content), sha });
+      return route.fulfill({ json: { content: { sha }, commit: { sha } } });
+    }
+    if (!name)
+      return route.fulfill({
+        json: [...remote.entries()].map(([file, item]) => ({
+          name: file,
+          sha: item.sha,
+          size: item.text.length,
+        })),
+      });
+    const file = remote.get(name);
+    if (!file) return route.fulfill({ status: 404, body: "missing" });
+    return route.fulfill({
+      json: {
+        type: "file",
+        encoding: "base64",
+        content: encode(file.text),
+        sha: file.sha,
+        size: file.text.length,
+      },
+    });
+  });
+}
+
+async function connect(page: Page) {
+  await page.goto("/#/settings?panel=sync");
+  await page.getByLabel("仓库所有者").fill("owner");
+  await page.getByLabel("仓库名").fill("repo");
+  await page.getByLabel("分支").fill("main");
+  await page.getByLabel("访问令牌").fill("ghp_synthetic");
+  await page.getByRole("button", { name: "保存并连接" }).click();
+  await expect(page.getByText(/已连接私有仓库/)).toBeVisible();
+}
+
+test.beforeEach(() => {
+  remote.clear();
+  counter = 0;
+});
+
+test("connects to a private repository and uploads saved entries", async ({
+  page,
+}) => {
+  await mockGitHub(page);
+  await page.goto("/#/today?day=2024-02-29");
+  await page.getByLabel("日记原文").fill("同步原文");
+  await page.getByText("保存日记").click();
+  await expect(page.getByText("日记已保存")).toBeVisible();
+
+  await connect(page);
+  await page.getByRole("button", { name: "立即同步" }).click();
+  await expect(page.getByText(/已同步/).first()).toBeVisible();
+
+  expect([...remote.keys()].sort()).toEqual(["2024-02.json", "settings.json"]);
+  const body = JSON.parse(remote.get("2024-02.json")!.text);
+  expect(body.format).toBe("lifelog-sync-1");
+  expect(body.days[0].day).toBe("2024-02-29");
+  expect(body.days[0].entries[0].text).toBe("同步原文");
+});
+
+test("offers a choice when the cloud copy of a day differs", async ({
+  page,
+}) => {
+  await mockGitHub(page);
+  remote.set("2024-02.json", {
+    text: JSON.stringify({
+      format: "lifelog-sync-1",
+      updated: new Date().toISOString(),
+      days: [
+        {
+          day: "2024-02-29",
+          entries: [{ at: "2024-02-29T09:00:00Z", text: "云端原文" }],
+          summary: "",
+          stale: false,
+        },
+      ],
+    }),
+    sha: "sha-remote",
+  });
+
+  await page.goto("/#/today?day=2024-02-29");
+  await page.getByLabel("日记原文").fill("本机原文");
+  await page.getByText("保存日记").click();
+  await expect(page.getByText("日记已保存")).toBeVisible();
+
+  await connect(page);
+  await page.getByRole("button", { name: "立即同步" }).click();
+  await expect(page.getByText(/冲突 1 天/).first()).toBeVisible();
+  await page.getByLabel("2024-02-29 冲突处理").selectOption("both");
+  await page.getByRole("button", { name: "应用并上传" }).click();
+  await expect(page.getByText(/已同步/).first()).toBeVisible();
+
+  await page.goto("/#/today?day=2024-02-29");
+  await expect(page.getByLabel("日记原文")).toHaveValue(/本机原文/);
+  await expect(page.getByLabel("日记原文")).toHaveValue(/云端原文/);
+
+  const body = JSON.parse(remote.get("2024-02.json")!.text);
+  expect(body.days[0].entries[0].text).toContain("云端原文");
+});
+
+test("fits a narrow screen without horizontal scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/settings?panel=sync");
+  await expect(
+    page.getByRole("heading", { name: "GitHub 同步" }),
+  ).toBeVisible();
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("refuses a repository that is not private", async ({ page }) => {
+  await page.route(/https:\/\/api\.github\.com\/.*/, (route) =>
+    route.fulfill({ json: { private: false, default_branch: "main" } }),
+  );
+  await page.goto("/#/settings?panel=sync");
+  await page.getByLabel("仓库所有者").fill("owner");
+  await page.getByLabel("仓库名").fill("repo");
+  await page.getByLabel("访问令牌").fill("ghp_synthetic");
+  await page.getByRole("button", { name: "保存并连接" }).click();
+  await expect(page.getByText(/不是私有仓库/)).toBeVisible();
+});

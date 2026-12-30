@@ -6,8 +6,22 @@ import {
   Uint8ArrayReader,
 } from "@zip.js/zip.js";
 import { z } from "zod";
-import { content, type Content, type Review, type Weekly } from "../db/local";
+import { content, type Content } from "../db/local";
 import { endpoint } from "../ai/local";
+import {
+  draftSchema,
+  settingsSchema,
+  trashSchema,
+  type Extras,
+} from "./schema";
+
+export {
+  draftSchema,
+  settingsSchema,
+  trashSchema,
+  type BackupSettings,
+  type Extras,
+} from "./schema";
 const cloudSettings = z.strictObject({
   base: z
     .string()
@@ -40,39 +54,6 @@ const reviewMeta = z.strictObject({
   source: z.string(),
   revision: z.string().min(1),
   generatedAt: z.number().finite().nonnegative().optional(),
-});
-const settingsSchema = z.strictObject({
-  language: z.enum(["zh", "en"]),
-  theme: z.enum(["light", "dark"]),
-  style: z.enum(["plain", "colorful"]),
-  profile: z.strictObject({
-    nickname: z
-      .string()
-      .trim()
-      .min(1)
-      .refine((v) => Array.from(v).length <= 32),
-    avatar: z
-      .string()
-      .max(512 * 1024)
-      .regex(/^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/)
-      .nullable(),
-  }),
-});
-export type BackupSettings = z.infer<typeof settingsSchema>;
-const draftSchema = z.strictObject({
-  day: z.iso.date(),
-  text: z.string().min(1),
-  base: z.int().nonnegative(),
-  token: z.string(),
-  index: z.int().optional(),
-});
-const trashSchema = z.strictObject({
-  id: z.string().min(1),
-  page: content.extend({
-    version: z.int().positive(),
-    updated: z.iso.datetime(),
-  }),
-  expires: z.int().positive(),
 });
 const index = z
   .strictObject({
@@ -138,13 +119,6 @@ function heading(at: string, offset: number) {
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error("归档格式或大小无效");
 }
-export type Extras = {
-  weeks: Weekly[];
-  reviews: Review[];
-  drafts?: z.infer<typeof draftSchema>[];
-  trash?: z.infer<typeof trashSchema>[];
-  settings?: BackupSettings;
-};
 export async function pack(
   records: Content[],
   cloud?: CloudSettings,

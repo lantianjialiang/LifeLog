@@ -38,9 +38,6 @@ export function applyTheme(value: Theme = theme()) {
     .querySelector('meta[name="color-scheme"]')
     ?.setAttribute("content", value);
   document
-    .querySelector('meta[name="color-scheme"]')
-    ?.setAttribute("content", value);
-  document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", dark ? "#111318" : "#F5F6FA");
   document

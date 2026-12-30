@@ -1,10 +1,10 @@
 {
   "name": "lifelog",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.13 <23"
+    "node": ">=22.13"
   },
   "scripts": {
     "dev": "vite",

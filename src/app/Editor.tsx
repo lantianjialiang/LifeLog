@@ -341,23 +341,27 @@ function Form({
                 disabled={inactive}
                 onClick={() => {
                   if (
-                    confirm(
+                    !confirm(
                       t(
                         "移至最近删除？30 天内可恢复。",
                         "Move to Recently Deleted? You can restore it within 30 days.",
                       ),
                     )
                   )
-                    void discard(base)
-                      .then(() => location.reload())
-                      .catch(() =>
-                        msg(
-                          t(
-                            "删除失败，请刷新重试。",
-                            "Delete failed. Refresh and try again.",
-                          ),
+                    return;
+                  // 先把待写入的草稿落盘，否则删除会被同一天的草稿挡住。
+                  pending.current?.();
+                  void queue.current
+                    .then(() => discard(base))
+                    .then(() => location.reload())
+                    .catch(() =>
+                      msg(
+                        t(
+                          "删除失败，请刷新重试。",
+                          "Delete failed. Refresh and try again.",
                         ),
-                      );
+                      ),
+                    );
                 }}
               >
                 <ActionIcon kind="trash" />

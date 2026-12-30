@@ -13,3 +13,4 @@ playwright-report/
 private/
 *.tsbuildinfo
 /.workbuddy
+travel/

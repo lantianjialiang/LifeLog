@@ -7,6 +7,8 @@ import { Backup, type useBackup } from "./Backup";
 import { Model, useConfig } from "./Model";
 import { CheckForUpdates, type useUpdates } from "./Status";
 import { Trash } from "./Trash";
+import { Sync, useSyncStatus } from "./Sync";
+import { readRepo } from "../infra/sync/config";
 import { ActionIcon } from "./ActionIcon";
 import "./settings-detail.css";
 import { t, locale, type Language } from "./language";
@@ -19,6 +21,8 @@ const icons = {
   trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   model: "m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z",
   backup: "M12 3v13m-4-4 4 4 4-4M5 21h14",
+  github:
+    "M7 18h10a3.5 3.5 0 0 0 .4-6.98A5.5 5.5 0 0 0 7 10.5 3.75 3.75 0 0 0 7 18ZM12 15V9m0 0L9.5 11.5M12 9l2.5 2.5",
   language:
     "M3 5h12M9 3v2M5 8a14 14 0 0 0 7 8M13 5a14 14 0 0 1-9 12m10 4 4-10 4 10m-6.5-3h5",
   appearance:
@@ -29,7 +33,7 @@ const icons = {
     "M12 3a9 9 0 1 0 0 18c1.4 0 2-1.4 1.5-2.7-.5-1.2.1-2.3 1.4-2.3H18c1.7 0 3-1.4 3-3.5A9.4 9.4 0 0 0 12 3ZM7 10h.1m2.8-3h.1m4 0h.1m3 3h.1",
 };
 type IconName = keyof typeof icons;
-type Panel = "model" | "backup" | "trash" | "medals" | "profile";
+type Panel = "model" | "backup" | "trash" | "medals" | "profile" | "sync";
 
 export function mePanel(search: string): Panel | undefined {
   const value = new URLSearchParams(search).get("panel");
@@ -38,7 +42,8 @@ export function mePanel(search: string): Panel | undefined {
     value === "backup" ||
     value === "trash" ||
     value === "medals" ||
-    value === "profile"
+    value === "profile" ||
+    value === "sync"
   )
     return value;
 }
@@ -140,6 +145,8 @@ export function Me({
 }) {
   const { model } = useConfig();
   const profile = readProfile();
+  const sync = useSyncStatus();
+  const repo = readRepo();
   const number = new Intl.NumberFormat(locale());
   const days = stats ? number.format(stats.days) : "—";
   const characters = stats ? number.format(stats.characters) : "—";
@@ -250,6 +257,27 @@ export function Me({
           ›
         </span>
       </Tile>
+      <Tile
+        name="github"
+        title={t("GitHub 同步", "GitHub sync")}
+        detail={
+          !repo.owner || !repo.repo
+            ? t(
+                "连接私有仓库自动备份",
+                "Connect a private repository to back up",
+              )
+            : sync.phase === "conflict"
+              ? t("有内容需要确认", "Some days need a decision")
+              : sync.lastSyncAt
+                ? t("已同步", "Synced")
+                : t("等待首次同步", "Waiting for the first sync")
+        }
+        to="/settings?panel=sync"
+      >
+        <span className="meTileEnd" aria-hidden="true">
+          ›
+        </span>
+      </Tile>
       <div className="meDisplayPreferences">
         <div className="meDisplayPreference">
           <div>
@@ -348,6 +376,7 @@ export function MePanel({
       {panel === "model" && <Model />}
       {panel === "backup" && <Backup backup={backup} />}
       {panel === "trash" && <Trash />}
+      {panel === "sync" && <Sync backup={backup} />}
     </div>
   );
 }

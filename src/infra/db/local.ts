@@ -169,14 +169,22 @@ export function save(data: Content, base: number, token?: string) {
 export function discard(page: Page) {
   return db.transaction("rw", [db.pages, db.trash, db.drafts], async () => {
     const day = page.day;
-    const current = await guard(day, page.version);
-    if (!current) throw Error(t("日记不存在", "The entry does not exist."));
+    const current = await db.pages.get(day);
+    if (!current || current.version !== page.version)
+      throw Error(
+        t(
+          "日记已变化，请刷新后重试。",
+          "The entry changed. Refresh and try again.",
+        ),
+      );
     await db.trash.add({
       id: crypto.randomUUID(),
       page: current,
       expires: Date.now() + 30 * 86400000,
     });
     await db.pages.delete(day);
+    // 同一天的草稿一起清掉，否则恢复时会被草稿挡住。
+    await db.drafts.delete(day);
   });
 }
 export function recover(id: string) {
