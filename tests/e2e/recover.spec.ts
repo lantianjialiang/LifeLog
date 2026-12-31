@@ -2,6 +2,43 @@ import { test, expect } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
+test("a photo index cursor failure does not prevent opening the existing diary", async ({
+  page,
+}) => {
+  const day = "2024-02-29";
+  await page.goto("/#/today?day=" + day);
+  const diary = page.getByLabel("日记原文");
+  await diary.fill("已保存的日记");
+  await page.getByRole("button", { name: "保存日记" }).click();
+  await expect(page.getByText("日记已保存")).toBeVisible();
+  const photoDay = "2024-02-28";
+  await page.getByRole("button", { name: photoDay }).click();
+  await page
+    .locator(".dayPhotos input[type=file]")
+    .setInputFiles("public/icon-192.png");
+  await expect(
+    page.getByRole("heading", { name: "照片 · 1 张" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: day }).click();
+  await page.addInitScript(() => {
+    const original = IDBIndex.prototype.openKeyCursor;
+    IDBIndex.prototype.openKeyCursor = function (...args) {
+      if (this.objectStore.name === "photos" && this.name === "day")
+        throw new DOMException("Unable to open cursor", "UnknownError");
+      return original.apply(this, args);
+    };
+  });
+  await page.reload();
+  await expect(diary).toHaveValue("已保存的日记");
+  await expect(page.getByRole("button", { name: photoDay })).toHaveClass(
+    /\bhas\b/,
+  );
+  await page.getByRole("button", { name: photoDay }).click();
+  await expect(
+    page.getByRole("heading", { name: "照片 · 1 张" }),
+  ).toBeVisible();
+});
+
 test("a failed bundle shows recovery actions instead of a blank page", async ({
   page,
 }) => {

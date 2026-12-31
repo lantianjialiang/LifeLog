@@ -111,13 +111,19 @@ export function WeekDates({
 }) {
   const { from: start, to } = range(day, "week");
   const recorded = useLiveQuery(async () => {
-    const [pages, dates] = await Promise.all([
+    const dates = Array.from({ length: 7 }, (_, i) => shiftDay(start, i));
+    const [pages, photoCounts] = await Promise.all([
       db.pages.where("day").between(start, to, true, true).toArray(),
-      db.photos.where("day").between(start, to, true, true).uniqueKeys(),
+      // Count only the visible days without opening a photo index cursor.
+      db.transaction("r", db.photos, () =>
+        Promise.all(
+          dates.map((date) => db.photos.where("day").equals(date).count()),
+        ),
+      ),
     ]);
     return new Set([
       ...pages.filter((p) => p.entries.length).map((p) => p.day),
-      ...dates,
+      ...dates.filter((_, i) => photoCounts[i]),
     ]);
   }, [start, to]);
   return (
