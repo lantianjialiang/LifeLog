@@ -9,25 +9,27 @@ import "./memories.css";
 export function Memories({ today }: { today: string }) {
   const [open, setOpen] = useState<"anniversary" | "random">();
   const [random, setRandom] = useState<string>();
-  const days = useLiveQuery(
-    async () => {
-      const earlier = db.pages.where("day").below(today);
-      const [pages, photoDays] = await Promise.all([
-        earlier
-          .filter((page) => !!(page.entries.length || page.summary))
-          .toArray(),
-        db.photos.where("day").below(today).uniqueKeys(),
-      ]);
-      const byDate = new Map<string, string>();
-      for (const day of photoDays)
-        byDate.set(String(day), t("有照片", "Photos"));
-      for (const page of pages)
+  const memories = useLiveQuery(async () => {
+    const [pages, photoDays] = await Promise.all([
+      db.pages.where("day").below(today).toArray(),
+      db.photos
+        .where("day")
+        .below(today)
+        .uniqueKeys()
+        .catch(() => null),
+    ]);
+    const byDate = new Map<string, string>();
+    for (const day of photoDays ?? [])
+      byDate.set(String(day), t("有照片", "Photos"));
+    for (const page of pages)
+      if (page.entries.length || page.summary)
         byDate.set(page.day, bodyOf(page) || page.summary);
-      return [...byDate].sort(([a], [b]) => b.localeCompare(a));
-    },
-    [today],
-    [],
-  );
+    return {
+      days: [...byDate].sort(([a], [b]) => b.localeCompare(a)),
+      photoReadFailed: photoDays === null,
+    };
+  }, [today]);
+  const days = memories?.days ?? [];
   const anniversaries = days.filter(([day]) => day.slice(5) === today.slice(5));
   const randomDay = days.find(([day]) => day === random) ?? days[0];
   function pick() {
@@ -66,6 +68,14 @@ export function Memories({ today }: { today: string }) {
   return (
     <div className="memoryDiscovery">
       <h2>{t("记忆发现", "Discover memories")}</h2>
+      {memories?.photoReadFailed && (
+        <p role="status">
+          {t(
+            "暂时无法读取照片回忆，可在日历中按日期查看照片。",
+            "Photo memories are temporarily unavailable. Browse photos by date in the calendar.",
+          )}
+        </p>
+      )}
       <section className="memoryList">
         {rows.map(({ id, icon, title, description }) => (
           <div className="memoryItem" key={id}>

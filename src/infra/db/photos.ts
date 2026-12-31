@@ -1,7 +1,21 @@
 import { z } from "zod";
+import { shiftDay } from "../../domain/dates";
 import { db } from "./local";
 
 export const maxPhotoBytes = 8 * 1024 * 1024;
+
+/** Count photos for a visible date range without using an index cursor. */
+export function photoCounts(first: string, days: number) {
+  return db.transaction("r", db.photos, async () => {
+    const counts = await Promise.all(
+      Array.from({ length: days }, async (_, i) => {
+        const day = shiftDay(first, i);
+        return [day, await db.photos.where("day").equals(day).count()] as const;
+      }),
+    );
+    return new Map(counts.filter(([, count]) => count > 0));
+  });
+}
 
 export const photoMetaSchema = z.strictObject({
   id: z.uuid(),

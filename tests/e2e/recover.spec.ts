@@ -2,10 +2,11 @@ import { test, expect } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
-test("a photo index cursor failure does not prevent opening the existing diary", async ({
+test("a failed cursor leaves saved diaries, review and calendar accessible", async ({
   page,
 }) => {
   const day = "2024-02-29";
+  await page.clock.setFixedTime(new Date(2028, 1, 29, 12));
   await page.goto("/#/today?day=" + day);
   const diary = page.getByLabel("日记原文");
   await diary.fill("已保存的日记");
@@ -27,6 +28,12 @@ test("a photo index cursor failure does not prevent opening the existing diary",
         throw new DOMException("Unable to open cursor", "UnknownError");
       return original.apply(this, args);
     };
+    const openCursor = IDBObjectStore.prototype.openCursor;
+    IDBObjectStore.prototype.openCursor = function (...args) {
+      if (this.name === "pages")
+        throw new DOMException("Unable to open cursor", "UnknownError");
+      return openCursor.apply(this, args);
+    };
   });
   await page.reload();
   await expect(diary).toHaveValue("已保存的日记");
@@ -37,6 +44,22 @@ test("a photo index cursor failure does not prevent opening the existing diary",
   await expect(
     page.getByRole("heading", { name: "照片 · 1 张" }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "回顾", exact: true }).click();
+  await expect(page.getByRole("button", { name: "写周记" })).toBeVisible();
+  await expect(page.getByText(/暂时无法读取照片回忆/)).toBeVisible();
+  await page.getByRole("button", { name: /那年今日/ }).click();
+  await expect(page.getByRole("link", { name: /已保存的日记/ })).toBeVisible();
+  for (const period of ["月", "年", "全部"]) {
+    const tab = page.getByRole("button", { name: period, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("heading", { name: "记忆发现" })).toBeVisible();
+  }
+  await page.goto("/#/calendar?day=" + photoDay);
+  await expect(page.getByRole("button", { name: photoDay })).toHaveClass(
+    /\bhas\b/,
+  );
+  await expect(page.getByRole("link", { name: "查看照片" })).toBeVisible();
 });
 
 test("a failed bundle shows recovery actions instead of a blank page", async ({

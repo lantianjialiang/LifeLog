@@ -2,6 +2,7 @@ import { t } from "./language";
 import { range, shiftDay } from "../domain/dates";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../infra/db/local";
+import { photoCounts } from "../infra/db/photos";
 export function dateName(day: string) {
   return t(
     Number(day.slice(5, 7)) + "月" + Number(day.slice(-2)) + "日",
@@ -111,19 +112,13 @@ export function WeekDates({
 }) {
   const { from: start, to } = range(day, "week");
   const recorded = useLiveQuery(async () => {
-    const dates = Array.from({ length: 7 }, (_, i) => shiftDay(start, i));
-    const [pages, photoCounts] = await Promise.all([
+    const [pages, photos] = await Promise.all([
       db.pages.where("day").between(start, to, true, true).toArray(),
-      // Count only the visible days without opening a photo index cursor.
-      db.transaction("r", db.photos, () =>
-        Promise.all(
-          dates.map((date) => db.photos.where("day").equals(date).count()),
-        ),
-      ),
+      photoCounts(start, 7),
     ]);
     return new Set([
       ...pages.filter((p) => p.entries.length).map((p) => p.day),
-      ...dates.filter((_, i) => photoCounts[i]),
+      ...photos.keys(),
     ]);
   }, [start, to]);
   return (

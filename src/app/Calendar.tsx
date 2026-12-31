@@ -9,7 +9,8 @@ import {
 import { range } from "../domain/dates";
 import { SearchResults } from "./SearchResults";
 import { useLiveQuery } from "dexie-react-hooks";
-import { bodyOf, db, monthPages, type Page } from "../infra/db/local";
+import { bodyOf, monthPages, type Page } from "../infra/db/local";
+import { photoCounts } from "../infra/db/photos";
 import { dateName, weekday } from "./DayHeader";
 import { AICard } from "./Summary";
 import { z } from "zod";
@@ -82,15 +83,10 @@ export function Calendar({ today }: { today: string }) {
   const query = q.trim();
   const month = day.slice(0, 7);
   const pages = useLiveQuery(() => monthPages(month), [month]);
-  const photoDays = useLiveQuery(
-    () =>
-      db.photos
-        .where("day")
-        .startsWith(month + "-")
-        .keys(),
-    [month],
-    [],
-  );
+  const photos = useLiveQuery(() => {
+    const first = month + "-01";
+    return photoCounts(first, Number(range(first, "month").to.slice(-2)));
+  }, [month]);
   const records = new Map(
     (pages ?? [])
       .filter((p) => p.entries.length || p.summary)
@@ -98,7 +94,7 @@ export function Calendar({ today }: { today: string }) {
   );
   const selected = records.get(day);
   const raw = selected ? bodyOf(selected) : "";
-  const photoCount = photoDays.filter((date) => date === day).length;
+  const photoCount = photos?.get(day) ?? 0;
   const link = "/today?day=" + day + (!raw && photoCount ? "&memory=1" : "");
   return (
     <>
@@ -124,7 +120,7 @@ export function Calendar({ today }: { today: string }) {
             today={today}
             day={day}
             records={records}
-            photoDays={new Set(photoDays.map(String))}
+            photoDays={photos && new Set(photos.keys())}
             set={selectDay}
             changeMonth={(m) =>
               selectDay(m === today.slice(0, 7) ? today : m + "-01")
