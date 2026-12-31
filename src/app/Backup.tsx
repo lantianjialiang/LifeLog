@@ -1,25 +1,27 @@
 import { flushEditors } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t, language, locale } from "./language";
-import { weekSource } from "../features/review/reviews";
 import { useEffect, useState } from "react";
+import { type backupDates, type Content } from "../infra/db/local";
+import { buildBackup, collectBackup } from "../infra/export/snapshot";
+import { latestSnapshot } from "../infra/export/snapshots";
 import {
-  db,
-  snapshot,
-  type backupDates,
-  type Content,
-} from "../infra/db/local";
+  autoBackupState,
+  downloadBlob,
+  subscribeAutoBackup,
+} from "./autoBackup";
 import {
   inspectImport,
   restore,
   type Preview,
   type Choice,
 } from "../infra/db/restore";
-import { range, stamp } from "../domain/dates";
+import { stamp } from "../domain/dates";
 import { useConfig, restoreCloud } from "./Model";
 import { readProfile } from "./Profile";
 import { theme, interfaceStyle } from "./theme";
-import type { BackupSettings, CloudSettings } from "../infra/export/archive";
+import type { CloudSettings } from "../infra/export/archive";
+import type { BackupSettings } from "../infra/export/schema";
 const DAY = 86400000;
 export function useBackup(
   dates: Awaited<ReturnType<typeof backupDates>> | null | undefined,
@@ -77,21 +79,12 @@ export function useBackup(
     try {
       await flushEditors();
       const exported = Date.now();
-      const { days, weeks, reviews, drafts, trash, photos } =
-        await db.transaction(
-          "r",
-          [db.pages, db.weeks, db.reviews, db.drafts, db.trash, db.photos],
-          async () => ({
-            days: (await db.pages.toArray()).filter(
-              (p) => p.entries.length || p.summary,
-            ),
-            weeks: await db.weeks.toArray(),
-            reviews: await db.reviews.toArray(),
-            drafts: await db.drafts.toArray(),
-            trash: await db.trash.where("expires").above(exported).toArray(),
-            photos: await db.photos.toArray(),
-          }),
-        );
+      const payload = await collectBackup();
+      const days = payload.records;
+      const { weeks, reviews } = payload.extras;
+      const photos = payload.extras.photos ?? [];
+      const drafts = payload.extras.drafts ?? [];
+      const trash = payload.extras.trash ?? [];
       const encryption = password
         ? t(
             "将用压缩密码加密，请记牢密码，忘记后无法恢复。",
@@ -145,36 +138,30 @@ export function useBackup(
         )
       )
         return;
-      const { pack } = await import("../infra/export/archive");
-      const file = await pack(
-        days.map(snapshot),
-        config.model ? config : undefined,
+      const { blob: file, skippedPhotos } = await buildBackup(
         {
-          weeks: weeks.map((week) => {
-            const end = range(week.start, "week").to;
-            const records = days.filter(
-              (p) => p.entries.length && p.day >= week.start && p.day <= end,
-            );
-            return week.source === weekSource(records)
-              ? {
-                  ...week,
-                  source: "zip:" + JSON.stringify(records.map((p) => p.day)),
-                }
-              : week;
-          }),
-          reviews,
-          drafts,
-          trash,
-          photos,
-          settings: {
-            language: language(),
-            theme: theme(),
-            style: interfaceStyle(),
-            profile: readProfile(),
+          records: days,
+          cloud: config.model ? config : undefined,
+          extras: {
+            ...payload.extras,
+            settings: {
+              language: language(),
+              theme: theme(),
+              style: interfaceStyle(),
+              profile: readProfile(),
+            },
           },
         },
-        password || undefined,
+        password,
       );
+      if (skippedPhotos)
+        msg(
+          t(
+            skippedPhotos + " 张照片损坏或超出体积上限，没有写进归档。",
+            skippedPhotos +
+              " photos were invalid or too large and are not in the archive.",
+          ),
+        );
       const link = document.createElement("a");
       link.href = URL.createObjectURL(file);
       link.download = "LifeLog-" + stamp(new Date()).day + ".zip";
@@ -305,6 +292,21 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
     [choices, choose] = useState<Record<string, Choice>>({});
   const [info, msg] = useState(""),
     [busy, lock] = useState(false);
+  const [auto, setAuto] = useState<{ at: number; days: number }>();
+  const [autoError, setAutoError] = useState("");
+  useEffect(() => {
+    const refresh = () =>
+      void latestSnapshot().then((item) =>
+        setAuto(item ? { at: item.at, days: item.days } : undefined),
+      );
+    refresh();
+    // 自动备份失败要看得见，不能只悄悄失败。
+    setAutoError(autoBackupState()?.error ?? "");
+    return subscribeAutoBackup(() => {
+      setAutoError(autoBackupState()?.error ?? "");
+      refresh();
+    });
+  }, []);
   async function read(file: File) {
     lock(true);
     preview(undefined);
@@ -326,12 +328,12 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
           "Checked " + entries.length + " days. Nothing has been saved yet.",
         ),
       );
-    } catch {
+    } catch (error) {
       msg(
         t(
           "无法读取完整的 LifeLog ZIP，请检查格式、索引、密码和大小（64 MiB 以内）。",
           "Could not read a complete LifeLog ZIP. Check the format, index, password and size (up to 64 MiB).",
-        ),
+        ) + (error instanceof Error ? " " + error.message : ""),
       );
     } finally {
       lock(false);
@@ -416,12 +418,12 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
             result,
         ),
       );
-    } catch {
+    } catch (error) {
       msg(
         t(
           "本地记录已变化或存储不足。未写入，请检查空间并重新选择文件。",
           "Local records changed or storage is full. Nothing was saved. Check space and choose the file again.",
-        ),
+        ) + (error instanceof Error ? " " + error.message : ""),
       );
       preview(undefined);
     } finally {
@@ -467,29 +469,61 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
         </p>
       )}
       <p>
+        {t(" 本机自动备份 · ", " Automatic backup on this device · ")}
+        {auto
+          ? new Date(auto.at).toLocaleString(locale()) +
+            " · " +
+            auto.days +
+            t(" 天", " days")
+          : t("还没有", "not yet")}
+      </p>
+      {autoError && (
+        <p role="alert">
+          {t(" 自动备份失败：", " Automatic backup failed: ") + autoError}
+        </p>
+      )}
+      <p>
         {t(
           " 备份包含日记、周记、总结、草稿、最近删除、照片、个人资料、界面设置和已保存的模型配置，不含 API Key。 ",
           " Backups include entries, weekly journals, summaries, drafts, recently deleted entries, photos, profile, preferences and model settings. API keys are excluded. ",
         )}
       </p>
-      {backup.passwordField}
-      <div className="backupActions">
-        {backup.button}
-        <label className="file btn">
-          <ActionIcon kind="upload" />
-          {t(" 导入备份 ", " Import backup ")}
-          <input
-            aria-label={t("选择 ZIP", "Choose ZIP")}
-            type="file"
-            accept=".zip,application/zip"
+      <div className="backupFields">
+        {auto && (
+          <button
             disabled={busy}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) void read(f);
+            onClick={() => {
+              void latestSnapshot().then((item) => {
+                if (item) downloadBlob(item.blob);
+              });
             }}
-          />
-        </label>
+          >
+            <ActionIcon kind="download" />
+            {t(
+              " 下载最近一次自动备份 ",
+              " Download the latest automatic backup ",
+            )}
+          </button>
+        )}
+        {backup.passwordField}
+        <div className="backupActions">
+          {backup.button}
+          <label className="file btn">
+            <ActionIcon kind="upload" />
+            {t(" 导入备份 ", " Import backup ")}
+            <input
+              aria-label={t("选择 ZIP", "Choose ZIP")}
+              type="file"
+              accept=".zip,application/zip"
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void read(f);
+              }}
+            />
+          </label>
+        </div>
       </div>
       {info && (
         <p className="backupStatus" role="status">

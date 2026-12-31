@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import { createHash } from "node:crypto";
+import { decodeBase64, encodeBase64 } from "./base64";
 
 export type Remote = {
   files: Map<string, { text: string; sha: string }>;
@@ -8,19 +9,6 @@ export type Remote = {
 };
 
 let counter = 0;
-
-export function encode(text: string) {
-  const bytes = new TextEncoder().encode(text);
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
-export function decode(text: string) {
-  const binary = atob(text);
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  return new TextDecoder("utf-8").decode(bytes);
-}
 
 export function resetRemote() {
   counter = 0;
@@ -57,7 +45,7 @@ export function installGitHub(remote: Remote, isPrivate = true) {
         );
         if (!file) return new Response("missing", { status: 404 });
         return Response.json({
-          content: encode(file.text),
+          content: encodeBase64(file.text),
           encoding: "base64",
           sha,
           size: file.text.length,
@@ -103,7 +91,7 @@ export function installGitHub(remote: Remote, isPrivate = true) {
         if (!body.sha && current)
           return new Response("exists", { status: 422 });
         const sha = "sha-" + ++counter;
-        remote.files.set(name!, { text: decode(body.content), sha });
+        remote.files.set(name!, { text: decodeBase64(body.content), sha });
         return Response.json({ content: { sha }, commit: { sha } });
       }
       if (!name) {
@@ -120,7 +108,7 @@ export function installGitHub(remote: Remote, isPrivate = true) {
       return Response.json({
         type: "file",
         encoding: "base64",
-        content: encode(file.text),
+        content: encodeBase64(file.text),
         sha: file.sha,
         size: file.text.length,
       });

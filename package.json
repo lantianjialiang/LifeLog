@@ -1,6 +1,6 @@
 {
   "name": "lifelog",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -37,6 +37,7 @@
     "@vitejs/plugin-react": "5",
     "eslint": "9",
     "fake-indexeddb": "6.2.9",
+    "jsdom": "^27.4.0",
     "prettier": "3",
     "tailwindcss": "4",
     "typescript": "5",

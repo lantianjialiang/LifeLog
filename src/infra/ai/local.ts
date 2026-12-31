@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { t } from "../../app/language";
-export const legacyPrompt = `你是我的私人日记编辑助手。请将我提供的文字或手写日记整理成简洁的 Markdown 日记。
+const legacyPrompt = `你是我的私人日记编辑助手。请将我提供的文字或手写日记整理成简洁的 Markdown 日记。
 
 整理要求：
 1. 删除口头禅、重复表达和无意义的语句。

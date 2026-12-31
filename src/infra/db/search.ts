@@ -1,6 +1,6 @@
 import { bodyOf, db, type Draft, type Page } from "./local";
 
-export type Source = "日期" | "原文" | "AI 总结" | "草稿";
+type Source = "日期" | "原文" | "AI 总结" | "草稿";
 export type Hit = { day: string; source: Source; snippet: string };
 const sourceOrder: Record<Source, number> = {
   日期: 0,

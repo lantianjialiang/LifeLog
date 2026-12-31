@@ -11,7 +11,7 @@ import {
   type Photo,
 } from "./local";
 export type Choice = "local" | "incoming" | "both";
-export type Conflict = { local: Page; incoming: Content };
+type Conflict = { local: Page; incoming: Content };
 /** 云端已删除、本机还留着的一天。 */
 export type RemoteDeletion = { day: string; local: Content; version: number };
 export type Preview = {
@@ -23,6 +23,8 @@ export type Preview = {
   extras?: Extras;
   reviewPages?: Content[];
   deleted?: RemoteDeletion[];
+  /** 用户明确同意覆盖的周记和总结。其它同名记录一律保留本机的。 */
+  replace?: { weeks?: string[]; reviews?: string[] };
 };
 async function newPhotos(photos: Photo[]) {
   const ids = photos.map(({ id }) => id);
@@ -84,8 +86,12 @@ export async function inspectImport(
         weeks: extras.weeks.filter((_, i) => !weeks[i]),
         reviews: extras.reviews.filter((_, i) => !reviews[i]),
       };
-      if (additions?.photos)
-        additions.photos = await newPhotos(additions.photos);
+      if (additions?.photos) {
+        const gone = new Set(extras?.deletedPhotos ?? []);
+        additions.photos = (await newPhotos(additions.photos)).filter(
+          (photo) => !gone.has(photo.id),
+        );
+      }
       const result: Preview = {
         extras: additions,
         reviewPages: items,
@@ -139,7 +145,7 @@ export async function inspectImport(
     },
   );
 }
-export function combine(local: Content, incoming: Content): Content {
+function combine(local: Content, incoming: Content): Content {
   const entries = local.entries.slice();
   const seen = new Map<string, number>();
   for (const e of entries) {
@@ -220,9 +226,18 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
         await db.drafts.delete(item.day);
       }
       if (plan.extras) {
+        // 归档里记着已删除的照片，导入后不要把它们复活。
+        const deletedIds = new Set(plan.extras.deletedPhotos ?? []);
+        if (deletedIds.size)
+          await db.photoDeletions.bulkPut(
+            [...deletedIds].map((id) => ({ id, updated: Date.now() })),
+          );
         if (plan.extras.photos?.length) {
-          const photos = await newPhotos(plan.extras.photos);
-          if (photos.length !== plan.extras.photos.length)
+          const wanted = plan.extras.photos.filter(
+            (photo) => !deletedIds.has(photo.id),
+          );
+          const photos = await newPhotos(wanted);
+          if (photos.length !== wanted.length)
             throw Error("照片已变化，请重新选择文件");
           await db.photos.bulkAdd(photos);
         }
@@ -232,30 +247,39 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
         const archived = new Map(
           (plan.reviewPages ?? []).map((p) => [p.day, p]),
         );
+        // 预览之后本机可能已经写入了同一周，那一份不能被静默覆盖；
+        // 用户明确同意覆盖的除外。
+        const replaceWeeks = new Set(plan.replace?.weeks ?? []);
+        const weekStarts = plan.extras.weeks.map((week) => week.start);
+        const takenWeeks = await db.weeks.bulkGet(weekStarts);
         await db.weeks.bulkPut(
-          plan.extras.weeks.map((week) => {
-            if (!week.source?.startsWith("zip:")) return week;
-            const days = week.source.slice(4);
-            const end = range(week.start, "week").to;
-            const pages = localPages.filter(
-              (p) => p.day >= week.start && p.day <= end,
-            );
-            const same =
-              JSON.stringify(pages.map((p) => p.day)) === days &&
-              pages.every(
-                (p) =>
-                  JSON.stringify(snapshot(p)) ===
-                  JSON.stringify(archived.get(p.day)),
+          plan.extras.weeks
+            .filter((week, i) => !takenWeeks[i] || replaceWeeks.has(week.start))
+            .map((week) => {
+              if (!week.source?.startsWith("zip:")) return week;
+              const days = week.source.slice(4);
+              const end = range(week.start, "week").to;
+              const pages = localPages.filter(
+                (p) => p.day >= week.start && p.day <= end,
               );
-            return { ...week, source: same ? weekSource(pages) : "" };
-          }),
+              const same =
+                JSON.stringify(pages.map((p) => p.day)) === days &&
+                pages.every(
+                  (p) =>
+                    JSON.stringify(snapshot(p)) ===
+                    JSON.stringify(archived.get(p.day)),
+                );
+              return { ...week, source: same ? weekSource(pages) : "" };
+            }),
         );
         if (plan.extras.drafts?.length) {
-          const pages = await db.pages.bulkGet(
-            plan.extras.drafts.map((d) => d.day),
-          );
+          const days = plan.extras.drafts.map((d) => d.day);
+          const pages = await db.pages.bulkGet(days);
+          const taken = await db.drafts.bulkGet(days);
+          // 本机草稿优先：预览之后新写的草稿让整次导入重来。
+          if (taken.some(Boolean)) throw Error("本机已有草稿，请重新选择文件");
           await db.drafts.bulkAdd(
-            plan.extras.drafts.map(({ day, text }, i) => {
+            plan.extras.drafts.map(({ day, text, index }, i) => {
               const page = pages[i];
               const freshId = crypto.randomUUID();
               if (
@@ -266,6 +290,7 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
               return {
                 day,
                 text,
+                index,
                 base: page?.version ?? 0,
                 token: freshId,
               };
@@ -273,6 +298,10 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
           );
         }
         if (plan.extras.trash?.length) {
+          const ids = plan.extras.trash.map((d) => d.id);
+          const taken = await db.trash.bulkGet(ids);
+          if (taken.some(Boolean))
+            throw Error("最近删除已变化，请重新选择文件");
           if (plan.extras.trash.some((d) => d.expires <= Date.now()))
             throw Error("最近删除已过期");
           await db.trash.bulkAdd(plan.extras.trash);
@@ -281,7 +310,12 @@ export function restore(plan: Preview, choices: Record<string, Choice>) {
           (await db.reviews.toArray()).map((p) => [p.id, p]),
         );
         const weeks = await db.weeks.toArray();
-        for (const review of plan.extras.reviews) {
+        const replaceReviews = new Set(plan.replace?.reviews ?? []);
+        const reviewIds = plan.extras.reviews.map((review) => review.id);
+        const takenReviews = await db.reviews.bulkGet(reviewIds);
+        for (const [index, review] of plan.extras.reviews.entries()) {
+          // 本机已有同一份总结时保留本机的；用户同意覆盖的除外。
+          if (takenReviews[index] && !replaceReviews.has(review.id)) continue;
           let incoming = review;
           if (review.id.length === 7 && review.source.startsWith("zip:")) {
             const pages = localPages.filter((p) => p.day.startsWith(review.id));

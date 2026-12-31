@@ -158,7 +158,7 @@ export function Themes({
     </section>
   );
 }
-export function Chips({ items }: { items: string[] }) {
+function Chips({ items }: { items: string[] }) {
   return (
     <div className="chips">
       {items.map((item, i) => (

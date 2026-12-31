@@ -42,6 +42,8 @@ export type Extras = {
   weeks: Weekly[];
   reviews: Review[];
   photos?: Photo[];
+  /** 已经删掉的照片，导入后不要再复活。 */
+  deletedPhotos?: string[];
   drafts?: z.infer<typeof draftSchema>[];
   trash?: z.infer<typeof trashSchema>[];
   settings?: BackupSettings;

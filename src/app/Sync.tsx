@@ -13,7 +13,7 @@ import "./sync.css";
 
 type BackupState = ReturnType<typeof useBackup>;
 
-export function useSyncStatus() {
+function useSyncStatus() {
   return useSyncExternalStore(engine.subscribeStatus, engine.getStatus);
 }
 

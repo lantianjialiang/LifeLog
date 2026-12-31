@@ -92,7 +92,6 @@ h3 {
 p,
 time,
 .count,
-.ticks,
 small {
   color: var(--text-2);
   font-size: 13px;
@@ -216,7 +215,6 @@ footer,
 section,
 .stack,
 .calDetail,
-.reviewMain,
 .plan,
 .backups {
   display: flex;
@@ -403,8 +401,7 @@ section,
 .actions,
 .monthPick,
 .tools,
-.aiHead,
-.ticks {
+.aiHead {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -542,8 +539,7 @@ time {
 .calendarGrid {
   min-height: max(540px, calc(100dvh - 120px));
 }
-.tools,
-.ticks {
+.tools {
   justify-content: space-between;
 }
 .monthPick {
@@ -597,12 +593,6 @@ time {
 .reviews {
   grid-template-columns: minmax(0, 1fr) 336px;
   align-items: start;
-}
-.reviewMain {
-  gap: 16px;
-}
-.ticks {
-  font-size: 12px;
 }
 summary {
   justify-content: start;
@@ -798,9 +788,6 @@ summary {
   }
   .calDetail h2 {
     font-size: 16px;
-  }
-  .reviewMain {
-    gap: 12px;
   }
 }
 @media (max-width: 360px) {

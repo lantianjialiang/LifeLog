@@ -11,6 +11,7 @@ import { Sync } from "./Sync";
 import { ActionIcon } from "./ActionIcon";
 import "./settings-detail.css";
 import { t, locale } from "./language";
+import { compactNumber } from "./format";
 import type { Theme } from "./theme";
 
 const icons = {
@@ -134,12 +135,7 @@ export function Me({
   const countLabel = (formatted: string, unit: string) =>
     formatted + " " + unit + (formatted === "1" ? "" : "s");
   const compact =
-    stats && stats.characters >= 10000
-      ? new Intl.NumberFormat(locale(), {
-          notation: "compact",
-          maximumFractionDigits: 1,
-        }).format(stats.characters)
-      : null;
+    stats && stats.characters >= 10000 ? compactNumber(stats.characters) : null;
   const exactCharacters = t(
     `累计 ${characters} 字`,
     countLabel(characters, "character"),
@@ -304,8 +300,8 @@ export function MePanel({
       {panel === "backup" && (
         <>
           <h2>{t("数据与备份", "Data and backups")}</h2>
-          <Sync backup={backup} />
           <Backup backup={backup} />
+          <Sync backup={backup} />
         </>
       )}
       {panel === "trash" && <Trash />}

@@ -43,7 +43,7 @@ const test = base.extend<{
   },
 });
 
-test("resume detects a new worker and reloads only after approval", async ({
+test("a new worker takes over by itself and reloads the app", async ({
   page,
   preview,
 }) => {
@@ -55,93 +55,58 @@ test("resume detects a new worker and reloads only after approval", async ({
   await expect(
     page.getByText("v" + metadata.version, { exact: false }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "检查更新" }).click();
-  await expect(page.getByText("已是最新版本")).toBeVisible();
-  await page.goto(preview.origin + "/#/settings?panel=model");
-  const modelName = page.getByLabel("模型名称");
-  await modelName.fill("尚未保存的输入");
+
+  // Mark the running page so we can tell that it reloaded into the new build.
+  await page.evaluate(() => {
+    (window as unknown as { __marker?: string }).__marker = "old";
+  });
   preview.publish();
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );
-  const update = page.getByRole("button", { name: "确认更新并重载" });
-  await expect(update).toBeVisible({ timeout: 15000 });
-  await expect(modelName).toBeFocused();
-  const later = page.getByRole("button", { name: "稍后", exact: true });
-  const actions = page.locator(".updateNoticeActions");
-  const [rowBox, laterBox, updateBox] = await Promise.all([
-    actions.boundingBox(),
-    later.boundingBox(),
-    update.boundingBox(),
-  ]);
-  if (!rowBox || !laterBox || !updateBox) throw Error("Update actions missing");
-  expect(laterBox.x).toBeCloseTo(rowBox.x);
-  expect(updateBox.x + updateBox.width).toBeCloseTo(rowBox.x + rowBox.width);
-  expect(updateBox.width).toBeGreaterThan(laterBox.width);
-  await later.click();
-  await expect(update).toBeHidden();
-  await expect(modelName).toHaveValue("尚未保存的输入");
-  await page.goto(preview.origin + "/#/settings");
-  await page.getByRole("button", { name: "检查更新" }).click();
-  await Promise.all([page.waitForEvent("load"), update.click()]);
+
+  await expect
+    .poll(
+      async () => {
+        try {
+          return await page.evaluate(
+            () =>
+              (window as unknown as { __marker?: string }).__marker ?? "new",
+          );
+        } catch {
+          // 重载会销毁执行上下文，等新页面准备好再问一次。
+          return "reloading";
+        }
+      },
+      { timeout: 30000 },
+    )
+    .toBe("new");
+  await expect(page.getByText("已更新到最新版本")).toBeVisible();
   await expect(
-    page.getByText("v" + metadata.version, { exact: false }),
-  ).toBeVisible();
-  await page.goto(preview.origin + "/#/settings?panel=model");
-  await expect(modelName).toHaveValue("");
-  await expect(update).toBeHidden();
+    page.getByRole("button", { name: "确认更新并重载" }),
+  ).toBeHidden();
 });
 
-test("a waiting worker prompts only when updates are enabled or checked manually", async ({
+test("the app stays usable while an update arrives", async ({
   page,
   preview,
 }) => {
-  await page.goto(preview.origin + "/#/settings");
+  await page.goto(preview.origin + "/#/settings?panel=model");
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
   await page.reload();
-
-  const auto = page.getByRole("group", { name: "自动检查更新" });
-  const on = auto.getByRole("button", { name: "开启", exact: true });
-  const off = auto.getByRole("button", { name: "关闭", exact: true });
-  const check = page.getByRole("button", { name: "检查更新" });
-  const update = page.getByRole("button", { name: "确认更新并重载" });
-  await off.click();
-  await check.click();
-  await expect(page.getByText("已是最新版本")).toBeVisible();
+  const modelName = page.getByLabel("模型名称");
+  await modelName.fill("尚未保存的输入");
 
   preview.publish();
-  // Install the new worker outside the app's manual and automatic checks.
-  await page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.ready;
-    await registration.update();
-  });
-  await expect
-    .poll(() =>
-      page.evaluate(async () => {
-        const registration = await navigator.serviceWorker.ready;
-        return registration.waiting?.state;
-      }),
-    )
-    .toBe("installed");
-  await expect(update).toBeHidden();
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );
-  await expect(update).toBeHidden();
 
-  await page.reload();
-  await expect(off).toHaveAttribute("aria-pressed", "true");
-  await expect(check).toBeEnabled();
-  await expect(update).toBeHidden();
-
-  await check.click();
-  await expect(update).toBeVisible();
-  await off.click();
-  await expect(update).toBeHidden();
-  await on.click();
-  await expect(update).toBeVisible();
-  await off.click();
-  await expect(update).toBeHidden();
+  // The update never blocks the page: no approval button, no blank screen.
+  await expect(
+    page.getByRole("button", { name: "确认更新并重载" }),
+  ).toBeHidden();
+  await expect(modelName).toBeVisible();
 });

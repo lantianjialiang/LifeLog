@@ -143,7 +143,8 @@ export function oneEntry(p: Content): Content {
     ...p,
     entries: [
       {
-        at: p.entries[0]!.at,
+        // 正文按时间顺序拼接，时间戳取最后一次修改。
+        at: p.entries[p.entries.length - 1]!.at,
         text: p.entries.map((e) => e.text).join("\n\n"),
       },
     ],

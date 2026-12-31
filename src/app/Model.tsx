@@ -180,6 +180,7 @@ export async function restoreKey() {
     }),
   );
   config = profileConfig(active);
+  notify();
 }
 
 function profileConnection(id: ProfileId) {

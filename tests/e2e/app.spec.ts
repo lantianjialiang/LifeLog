@@ -234,45 +234,49 @@ test.describe("mobile tab activation", () => {
     expect(await page.evaluate(() => history.length)).toBe(initial + 4);
     await expect(page.getByLabel("日记原文")).toHaveValue("测试草稿");
   });
-  test("read and edit a saved summary without cancelling the original", async ({
-    page,
-  }) => {
-    await mockDailySummary(page, "初版整理稿");
-    await page.goto("/");
-    const diary = page.getByLabel("日记原文");
-    await diary.fill("原文");
-    const summary = page.getByLabel("AI 总结");
-    const open = page.getByRole("button", {
-      name: /AI 总结/,
-    });
-    await diary.blur();
-    await open.tap();
-    await generateDailySummary(page);
-    await page.getByRole("button", { name: /返回/ }).tap();
-    for (const content of ["日记总结内容。".repeat(80), "修改后的总结"]) {
+  test.describe("daily summary with a mocked model", () => {
+    test.use({ serviceWorkers: "block" });
+
+    test("read and edit a saved summary without cancelling the original", async ({
+      page,
+    }) => {
+      await mockDailySummary(page, "初版整理稿");
+      await page.goto("/");
+      const diary = page.getByLabel("日记原文");
+      await diary.fill("原文");
+      const summary = page.getByLabel("AI 总结");
+      const open = page.getByRole("button", {
+        name: /AI 总结/,
+      });
       await diary.blur();
       await open.tap();
-      await page.locator(".summaryCard .reading").tap();
-      await summary.fill(content);
-      await summary.blur();
-      await expect(
-        page.locator(".dailyDraftHeading [role='status']"),
-      ).toHaveText("AI 总结已保存");
-      await expect(
-        page.getByRole("button", { name: "原文", exact: true }),
-      ).toHaveCount(0);
-      await page.reload();
-      await expect(diary).toHaveValue("原文");
-    }
-    await diary.fill("新原文");
-    await diary.blur();
-    await open.tap();
-    await expect(page.getByText("原文已修改")).toBeVisible();
-    await expect(page.locator(".reading")).toHaveText("修改后的总结");
-    await page.getByRole("button", { name: /返回/ }).tap();
-    await expect(page.getByRole("textbox", { name: "日记原文" })).toHaveValue(
-      "新原文",
-    );
+      await generateDailySummary(page);
+      await page.getByRole("button", { name: /返回/ }).tap();
+      for (const content of ["日记总结内容。".repeat(80), "修改后的总结"]) {
+        await diary.blur();
+        await open.tap();
+        await page.locator(".summaryCard .reading").tap();
+        await summary.fill(content);
+        await summary.blur();
+        await expect(
+          page.locator(".dailyDraftHeading [role='status']"),
+        ).toHaveText("AI 总结已保存");
+        await expect(
+          page.getByRole("button", { name: "原文", exact: true }),
+        ).toHaveCount(0);
+        await page.reload();
+        await expect(diary).toHaveValue("原文");
+      }
+      await diary.fill("新原文");
+      await diary.blur();
+      await open.tap();
+      await expect(page.getByText("原文已修改")).toBeVisible();
+      await expect(page.locator(".reading")).toHaveText("修改后的总结");
+      await page.getByRole("button", { name: /返回/ }).tap();
+      await expect(page.getByRole("textbox", { name: "日记原文" })).toHaveValue(
+        "新原文",
+      );
+    });
   });
 });
 test("persistence request and offline license", async ({ page }) => {

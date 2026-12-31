@@ -1,22 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
+import { decodeBase64, encodeBase64 } from "../helpers/base64";
 
 const remote = new Map<string, { text: string; sha: string }>();
 let counter = 0;
 
-function encode(text: string) {
-  const bytes = new TextEncoder().encode(text);
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
-function decode(text: string) {
-  const binary = atob(text);
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  return new TextDecoder("utf-8").decode(bytes);
-}
-
 /** 用假的 GitHub 响应拦截 api.github.com，不碰真实仓库。 */
+test.use({ serviceWorkers: "block" });
+
 async function mockGitHub(page: Page) {
   await page.route(/https:\/\/api\.github\.com\/.*/, async (route) => {
     const request = route.request();
@@ -38,7 +28,7 @@ async function mockGitHub(page: Page) {
       if (!item) return route.fulfill({ status: 404, body: "missing" });
       return route.fulfill({
         json: {
-          content: encode(item.text),
+          content: encodeBase64(item.text),
           encoding: "base64",
           sha,
           size: item.text.length,
@@ -57,7 +47,7 @@ async function mockGitHub(page: Page) {
       if (body.sha && current && current.sha !== body.sha)
         return route.fulfill({ status: 409, body: "conflict" });
       const sha = "sha-" + ++counter;
-      remote.set(name!, { text: decode(body.content), sha });
+      remote.set(name!, { text: decodeBase64(body.content), sha });
       return route.fulfill({ json: { content: { sha }, commit: { sha } } });
     }
     if (!name)
@@ -74,7 +64,7 @@ async function mockGitHub(page: Page) {
       json: {
         type: "file",
         encoding: "base64",
-        content: encode(file.text),
+        content: encodeBase64(file.text),
         sha: file.sha,
         size: file.text.length,
       },
@@ -178,14 +168,14 @@ test("keeps lower Sync fields visible when the mobile keyboard opens", async ({
   await page.goto("/#/settings");
   await page.getByRole("link", { name: /数据与备份/ }).click();
   const headings = page.locator(".settingsDetail h2");
-  await expect(headings).toHaveText(["数据与备份", "GitHub 同步", "本地备份"]);
+  await expect(headings).toHaveText(["数据与备份", "本地备份", "GitHub 同步"]);
   const action = page.getByRole("button", { name: "保存并连接" });
-  const token = page.getByLabel("访问令牌");
+  const tokenField = page.getByLabel("访问令牌");
   expect((await action.boundingBox())!.x).toBeCloseTo(
-    (await token.boundingBox())!.x,
+    (await tokenField.boundingBox())!.x,
     0,
   );
-  await token.evaluate((input) => input.focus({ preventScroll: true }));
+  await tokenField.evaluate((input) => input.focus({ preventScroll: true }));
   await page.evaluate(() => {
     const viewport = window.visualViewport!;
     Object.defineProperty(viewport, "height", {
@@ -196,11 +186,11 @@ test("keeps lower Sync fields visible when the mobile keyboard opens", async ({
   });
   await expect
     .poll(async () => {
-      const box = await token.boundingBox();
+      const box = await tokenField.boundingBox();
       return box ? box.y >= 0 && box.y + box.height <= 350 : false;
     })
     .toBe(true);
-  await expect(token).toBeFocused();
+  await expect(tokenField).toBeFocused();
   const branch = page.getByLabel("分支");
   await branch.evaluate((input) => input.focus({ preventScroll: true }));
   await expect

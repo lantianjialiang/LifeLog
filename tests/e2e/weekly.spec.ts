@@ -93,13 +93,9 @@ test("weekly journal keeps manual edits and settings honor the saved language", 
   );
   await expect(page.locator(".weeklyBody")).toHaveText("我写的周记");
   await page.getByRole("button", { name: "‹ 回顾" }).click();
-  await expect(
-    page.locator(".weekOverview").getByRole("button", { name: "编辑" }),
-  ).toContainText("我写的周记");
+  await expect(page.locator(".reviewExcerpt")).toContainText("我写的周记");
   await page.reload();
-  await expect(
-    page.locator(".weekOverview").getByRole("button", { name: "编辑" }),
-  ).toContainText("我写的周记");
+  await expect(page.locator(".reviewExcerpt")).toContainText("我写的周记");
   await page.evaluate(() => localStorage.setItem("lifelog-language", "en"));
   await page.goto("/#/settings");
   await expect(
@@ -123,9 +119,9 @@ test("weekly journal menu deletes the journal", async ({ page }) => {
   await expect(page.locator(".more button")).toHaveText(["复制", "删除"]);
   page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "删除", exact: true }).click();
-  await expect(page.getByText("本周还没写。")).toBeVisible();
+  await expect(page.getByText("本周暂无记录。")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("本周还没写。")).toBeVisible();
+  await expect(page.getByText("本周暂无记录。")).toBeVisible();
 });
 
 test("weekly overview organizes missing drafts from the daily recaps row", async ({
@@ -142,11 +138,7 @@ test("weekly overview organizes missing drafts from the daily recaps row", async
   await page.getByLabel("周记正文").fill("周记预览");
   await page.getByRole("button", { name: "‹ 回顾" }).click();
   const organize = page.getByRole("button", { name: "全部整理（2 天）" });
-  await expect(
-    page.getByRole("button", { name: "编辑", exact: true }),
-  ).toContainText("周记预览");
-  await expect(organize).toBeHidden();
-  await page.locator(".weekOverview summary").click();
+  await expect(page.locator(".reviewExcerpt")).toContainText("周记预览");
   await expect(organize).toBeVisible();
   page.once("dialog", (dialog) => void dialog.accept());
   await organize.click();
@@ -175,9 +167,7 @@ test("monthly calendar week numbers open their week and the selected entry", asy
   await rhythm.getByRole("link", { name: "第52周" }).click();
   await expect(page).toHaveURL(/week=2026-12-21/);
   await expect(page.locator(".weekEntries")).toHaveCount(0);
-  const recap = page.getByRole("link", { name: /12月23日 星期三/ });
-  await expect(recap).toBeHidden();
-  await page.locator(".weekOverview summary").click();
-  await recap.click();
-  await expect(page).toHaveURL(/day=2026-12-23&summary=1/);
+  // 周记页不再有「每日整理」一栏，直接用节奏条跳到某一天。
+  await page.getByRole("link", { name: "2026-12-23", exact: true }).click();
+  await expect(page).toHaveURL(/day=2026-12-23/);
 });

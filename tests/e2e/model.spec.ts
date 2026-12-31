@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { generateDailySummary } from "./mock-daily-summary";
 
+test.use({ serviceWorkers: "block" });
+
 test.describe("alternate model", () => {
-  test.use({ serviceWorkers: "block" });
   test("keeps two profiles and sends a refused draft to the alternate only with consent", async ({
     page,
   }) => {
@@ -164,7 +165,6 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
 });
 test.describe("mobile cloud configuration", () => {
   test.use({
-    serviceWorkers: "block", // Keep requests visible to the mocked API after reopening.
     hasTouch: true,
     isMobile: true,
     viewport: { width: 402, height: 874 },

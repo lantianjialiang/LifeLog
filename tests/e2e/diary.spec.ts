@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { generateDailySummary, mockDailySummary } from "./mock-daily-summary";
+
+const withMockedSummary = test.extend({ serviceWorkers: "block" });
+
 test("draft, edit, offline and search", async ({ page, context }) => {
   await page.goto("/");
   const input = page.getByLabel("日记原文");
@@ -24,27 +27,28 @@ test("draft, edit, offline and search", async ({ page, context }) => {
   await page.getByRole("searchbox").fill("🌱");
   await expect(page.locator(".row")).toHaveCount(1);
 });
-test("switch weeks and show tags from real saved summaries", async ({
-  page,
-}) => {
-  await mockDailySummary(page, "## 标签\n阅读、散步");
-  await page.goto("/#/today?day=2024-02-29");
-  await page.getByLabel("下一周").click();
-  await expect(page.getByLabel("日记日期")).toHaveValue("2024-03-07");
-  await page.getByLabel("上一周").click();
-  await expect(page.getByLabel("日记日期")).toHaveValue("2024-02-29");
-  await page.getByLabel("日记原文").fill("测试文字");
-  await page.getByText("保存日记").click();
-  await generateDailySummary(page);
-  await page.getByRole("link", { name: "回顾" }).click();
-  await page.getByText("月", { exact: true }).click();
-  await page.getByLabel("回顾月份").fill("2024-02");
-  await expect(page.locator(".rhythmCell:not(.l0)")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /#阅读/ })).toBeVisible();
-  await page.getByLabel("回顾月份").fill("2024-03");
-  await expect(page.locator(".rhythmCell:not(.l0)")).toHaveCount(0);
-  await expect(page.getByText("暂无记录")).toBeVisible();
-});
+withMockedSummary(
+  "switch weeks and show tags from real saved summaries",
+  async ({ page }) => {
+    await mockDailySummary(page, "## 标签\n阅读、散步");
+    await page.goto("/#/today?day=2024-02-29");
+    await page.getByLabel("下一周").click();
+    await expect(page.getByLabel("日记日期")).toHaveValue("2024-03-07");
+    await page.getByLabel("上一周").click();
+    await expect(page.getByLabel("日记日期")).toHaveValue("2024-02-29");
+    await page.getByLabel("日记原文").fill("测试文字");
+    await page.getByText("保存日记").click();
+    await generateDailySummary(page);
+    await page.getByRole("link", { name: "回顾" }).click();
+    await page.getByText("月", { exact: true }).click();
+    await page.getByLabel("回顾月份").fill("2024-02");
+    await expect(page.locator(".rhythmCell:not(.l0)")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /#阅读/ })).toBeVisible();
+    await page.getByLabel("回顾月份").fill("2024-03");
+    await expect(page.locator(".rhythmCell:not(.l0)")).toHaveCount(0);
+    await expect(page.getByText("暂无记录")).toBeVisible();
+  },
+);
 test("calendar continue editing loads saved text", async ({ page }) => {
   await page.goto("/#/today?day=2024-02-29");
   await page.getByLabel("日记原文").fill("日历回带内容");
@@ -94,63 +98,68 @@ test("short home content stays at top and latest changes persist", async ({
   await expect(input).toHaveValue("版本5");
 });
 
-test("search highlights context in diary and summary, newest first", async ({
-  page,
-}) => {
-  await mockDailySummary(page, "摘要".repeat(90) + "总结里有🌱a+b，🌱A+B");
-  const input = page.getByLabel("日记原文");
-  for (const day of ["2024-02-01", "2024-03-01"]) {
-    await page.goto("/#/today?day=" + day);
-    await input.fill(
-      day === "2024-02-01"
-        ? "开头".repeat(100) + "前面 🌱A+B 后面"
-        : "其他内容",
+withMockedSummary(
+  "search highlights context in diary and summary, newest first",
+  async ({ page }) => {
+    await mockDailySummary(page, "摘要".repeat(90) + "总结里有🌱a+b，🌱A+B");
+    const input = page.getByLabel("日记原文");
+    for (const day of ["2024-02-01", "2024-03-01"]) {
+      await page.goto("/#/today?day=" + day);
+      await input.fill(
+        day === "2024-02-01"
+          ? "开头".repeat(100) + "前面 🌱A+B 后面"
+          : "其他内容",
+      );
+      await page.getByText("保存日记").click();
+      await expect(page.getByText("日记已保存")).toBeVisible();
+    }
+    await generateDailySummary(page);
+    await page.getByRole("link", { name: "日历" }).click();
+    const search = page.getByRole("searchbox");
+    await search.fill("🌱a+b");
+    await expect(page.locator(".searchSummary")).toHaveText(
+      "命中 2 天 · 2 条结果",
     );
+    await expect(page.locator(".row b")).toHaveText([
+      "2024-03-01",
+      "2024-02-01",
+    ]);
+    await expect(page.locator(".row small")).toHaveText(["AI 总结", "原文"]);
+    await expect(page.locator(".row mark")).toHaveText([
+      "🌱a+b",
+      "🌱A+B",
+      "🌱A+B",
+    ]);
+    await expect(page.locator(".row").last()).toContainText("前面 🌱A+B 后面");
+    await search.fill("2024-03");
+    await expect(page.locator(".row mark")).toHaveText("2024-03");
+    await expect(page.locator(".row small")).toHaveText("日期");
+  },
+);
+withMockedSummary(
+  "search shows original, summary and draft hits for the same day",
+  async ({ page }) => {
+    await mockDailySummary(page, "琥珀总结");
+    await page.goto("/#/today?day=2024-05-01");
+    const input = page.getByLabel("日记原文");
+    await input.fill("琥珀原文");
     await page.getByText("保存日记").click();
     await expect(page.getByText("日记已保存")).toBeVisible();
-  }
-  await generateDailySummary(page);
-  await page.getByRole("link", { name: "日历" }).click();
-  const search = page.getByRole("searchbox");
-  await search.fill("🌱a+b");
-  await expect(page.locator(".searchSummary")).toHaveText(
-    "命中 2 天 · 2 条结果",
-  );
-  await expect(page.locator(".row b")).toHaveText(["2024-03-01", "2024-02-01"]);
-  await expect(page.locator(".row small")).toHaveText(["AI 总结", "原文"]);
-  await expect(page.locator(".row mark")).toHaveText([
-    "🌱a+b",
-    "🌱A+B",
-    "🌱A+B",
-  ]);
-  await expect(page.locator(".row").last()).toContainText("前面 🌱A+B 后面");
-  await search.fill("2024-03");
-  await expect(page.locator(".row mark")).toHaveText("2024-03");
-  await expect(page.locator(".row small")).toHaveText("日期");
-});
-test("search shows original, summary and draft hits for the same day", async ({
-  page,
-}) => {
-  await mockDailySummary(page, "琥珀总结");
-  await page.goto("/#/today?day=2024-05-01");
-  const input = page.getByLabel("日记原文");
-  await input.fill("琥珀原文");
-  await page.getByText("保存日记").click();
-  await expect(page.getByText("日记已保存")).toBeVisible();
-  await generateDailySummary(page);
-  await input.fill("琥珀草稿");
-  await expect(page.getByText("草稿已保存 · 尚未写入日记")).toBeVisible();
-  await page.getByRole("link", { name: "日历", exact: true }).click();
-  await page.getByRole("searchbox").fill("琥珀");
-  await expect(page.locator(".searchSummary")).toHaveText(
-    "命中 1 天 · 3 条结果",
-  );
-  await expect(page.locator(".row small")).toHaveText([
-    "原文",
-    "AI 总结",
-    "草稿",
-  ]);
-});
+    await generateDailySummary(page);
+    await input.fill("琥珀草稿");
+    await expect(page.getByText("草稿已保存 · 尚未写入日记")).toBeVisible();
+    await page.getByRole("link", { name: "日历", exact: true }).click();
+    await page.getByRole("searchbox").fill("琥珀");
+    await expect(page.locator(".searchSummary")).toHaveText(
+      "命中 1 天 · 3 条结果",
+    );
+    await expect(page.locator(".row small")).toHaveText([
+      "原文",
+      "AI 总结",
+      "草稿",
+    ]);
+  },
+);
 
 test("future dates are disabled and the open menu icon is centered", async ({
   page,

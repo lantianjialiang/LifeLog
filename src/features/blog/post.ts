@@ -1,9 +1,9 @@
-export type BlogDay = {
+type BlogDay = {
   day: string;
   summary: string;
 };
 
-export type Composed = {
+type Composed = {
   title: string;
   date: string;
   body: string;
@@ -44,11 +44,7 @@ export function datesIn(text: string) {
   );
 }
 
-export function hasDayHeading(text: string) {
-  return datesIn(text).length > 0;
-}
-
-export function collectTags(days: BlogDay[]) {
+function collectTags(days: BlogDay[]) {
   const found = new Set<string>();
   for (const day of days)
     for (const match of day.summary.matchAll(/标签[：:]?\s*([^\n]+)/g))

@@ -84,6 +84,19 @@ main.settings:has(.settingsDetail) > h1 {
   background: var(--surface);
 }
 
+.settingsDetail .backupFields {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.settingsDetail .backupFields .backupActions {
+  padding-block: 0;
+  border-block: 0;
+}
+
 .settingsDetail .backupStatus {
   color: var(--accent);
 }

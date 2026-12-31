@@ -52,6 +52,9 @@ export default defineConfig({
         ],
         ignoreURLParametersMatching: [],
         cleanupOutdatedCaches: true,
+        // 新版本立刻接管并刷新，手机不会卡在已经跑不起来的旧版本上。
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],

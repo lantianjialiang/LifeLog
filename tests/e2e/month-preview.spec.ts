@@ -71,7 +71,9 @@ test("review pages keep a consistent gap between visible sections", async ({
       await page.setViewportSize({ width, height: 844 });
       if (url.includes("tab=week"))
         await expect(
-          page.locator(width === 390 ? ".weekOverview" : ".weeklyDetails"),
+          page.locator(
+            width === 390 ? ".weeklyReview > .summaryBlock" : ".weeklyDetails",
+          ),
         ).toBeVisible();
       const gaps = await stack.evaluate((element) => {
         const boxes = [...element.children]

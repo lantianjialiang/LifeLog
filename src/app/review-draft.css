@@ -130,18 +130,6 @@ main.review .recap:has(.reviewDraft) {
   border: 0;
   border-radius: 16px;
 }
-.weeklyReview .weekOrganize {
-  width: 100%;
-  gap: 6px;
-  border-radius: 999px;
-}
-.weeklyReview .weekOrganize .actionIcon {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  color: inherit;
-  background: transparent;
-}
 @media (max-width: 880px) {
   main.review:has(.weeklyReview) {
     background: var(--bg);

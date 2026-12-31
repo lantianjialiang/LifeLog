@@ -30,7 +30,7 @@ import {
   type Shard,
 } from "./shards";
 
-export type Phase = "idle" | "busy" | "conflict" | "error";
+type Phase = "idle" | "busy" | "conflict" | "error";
 
 export type Status = {
   phase: Phase;
@@ -341,6 +341,11 @@ export async function apply(
       weeks: [...(plan.extras?.weeks ?? []), ...pulled.updates.weeks],
       reviews: [...(plan.extras?.reviews ?? []), ...pulled.updates.reviews],
     };
+    // 用户勾选过的周记和总结允许覆盖本机的同名记录。
+    plan.replace = {
+      weeks: pulled.updates.weeks.map((week) => week.start),
+      reviews: pulled.updates.reviews.map((review) => review.id),
+    };
   }
   const count = await restore(plan, choices);
   if (photoTarget && pulled.photoBackup)
@@ -387,7 +392,7 @@ export async function push(settings?: BackupSettings): Promise<number> {
   return count + (await pushPhotos(repo, token, shas.get(photoIndexName)));
 }
 
-export type SyncResult = {
+type SyncResult = {
   plan: Preview;
   pulled: Pull;
   applied: number;

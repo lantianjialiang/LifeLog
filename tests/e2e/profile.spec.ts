@@ -72,7 +72,7 @@ test("period reviews show rhythm without summary statistics", async ({
   await page.getByLabel("日记原文").fill("字".repeat(12345));
   await expect(page.locator(".statusBar")).toContainText("日记已保存");
   await page.goto("/#/review");
-  await expect(page.locator(".weekOverview")).toBeVisible();
+  await expect(page.locator(".weeklyReview > .summaryBlock")).toBeVisible();
   await expect(page.locator(".rhythmCell")).toHaveCount(7);
   await expect(page.locator(".rhythmCell:not(.l0)")).toHaveCount(1);
   for (const tab of ["月", "年", "全部"]) {

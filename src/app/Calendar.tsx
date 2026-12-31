@@ -13,7 +13,7 @@ import { bodyOf, db, monthPages, type Page } from "../infra/db/local";
 import { dateName, weekday } from "./DayHeader";
 import { AICard } from "./Summary";
 import { z } from "zod";
-export function MonthPicker({
+function MonthPicker({
   month,
   set,
   label,
@@ -195,7 +195,7 @@ export function Calendar({ today }: { today: string }) {
     </>
   );
 }
-export function CalendarPanel({
+function CalendarPanel({
   today,
   day,
   records,

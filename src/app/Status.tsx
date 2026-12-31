@@ -1,8 +1,11 @@
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
+import { autoBackup, type AutoBackupResult } from "./autoBackup";
 import { useEffect, useRef, useState } from "react";
 
 const autoUpdateKey = "lifelog-auto-update";
+const updatedKey = "lifelog-just-updated";
+const autoBackupKey = "lifelog-auto-backup";
 
 /** 用户可以关掉自动检查更新，只保留手动检查。 */
 function readAutoUpdate() {
@@ -21,6 +24,30 @@ function writeAutoUpdate(on: boolean) {
   }
 }
 
+/** 上一次重载是因为新版本接管，用来在重载后告诉用户。 */
+function takeUpdated() {
+  try {
+    const value = sessionStorage.getItem(updatedKey);
+    sessionStorage.removeItem(updatedKey);
+    return value === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** 升级前自动备份的结果，重载后告诉用户备份去了哪里。 */
+function takeAutoBackup(): AutoBackupResult | undefined {
+  try {
+    const value = sessionStorage.getItem(autoBackupKey);
+    sessionStorage.removeItem(autoBackupKey);
+    if (!value) return undefined;
+    const result = JSON.parse(value) as AutoBackupResult;
+    return result;
+  } catch {
+    return undefined;
+  }
+}
+
 type ManualCheck = { worker?: ServiceWorker };
 
 export function useUpdates() {
@@ -31,11 +58,23 @@ export function useUpdates() {
   const [checking, setChecking] = useState(false);
   const [applying, setApplying] = useState(false);
   const [ready, setReady] = useState(false);
+  const [updated, setUpdated] = useState(takeUpdated);
+  const [backup, setBackup] = useState(takeAutoBackup);
   const [auto, chooseAuto] = useState(readAutoUpdate);
   const autoRef = useRef(auto);
   const manualCheck = useRef<ManualCheck | undefined>(undefined);
+  // 更新完成后的提示只是路过一下，过一会儿就自己消失。
+  useEffect(() => {
+    if (!updated && !backup) return;
+    const timer = setTimeout(() => {
+      setUpdated(false);
+      setBackup(undefined);
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [updated, backup]);
   const checkingRef = useRef(false);
   const registration = useRef<ServiceWorkerRegistration | undefined>(undefined);
+  const pendingBackup = useRef<Promise<unknown>>(Promise.resolve());
 
   function setAuto(on: boolean) {
     autoRef.current = on;
@@ -103,6 +142,25 @@ export function useUpdates() {
     window.addEventListener("pageshow", resume, { signal });
     document.addEventListener("visibilitychange", resume, { signal });
     if (import.meta.env.PROD && "serviceWorker" in navigator) {
+      // 新版本接管时立刻重载，别让手机停留在已经跑不起来的旧版本上。
+      let claimed = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener(
+        "controllerchange",
+        () => {
+          if (!claimed) {
+            claimed = true;
+            return;
+          }
+          try {
+            sessionStorage.setItem(updatedKey, "1");
+          } catch {
+            /* 存储不可用时只是不显示提示 */
+          }
+          // 等升级前的备份做完再重载，不然这一趟备份会被打断。
+          void pendingBackup.current.finally(() => location.reload());
+        },
+        { signal },
+      );
       navigator.serviceWorker
         .register("./sw.js", { updateViaCache: "none" })
         .then((reg) => {
@@ -115,6 +173,18 @@ export function useUpdates() {
             const request = manualCheck.current;
             if (request) request.worker ??= worker;
             if (autoRef.current || request?.worker === worker) setMessage("");
+            // 新版本接管前先把数据备份一份：存本机，配了 GitHub 就再上传一份。
+            pendingBackup.current = autoBackup({
+              download: true,
+              remote: true,
+            }).then((result) => {
+              try {
+                sessionStorage.setItem(autoBackupKey, JSON.stringify(result));
+              } catch {
+                /* 存储不可用时只是不显示提示 */
+              }
+              return result;
+            });
             worker.addEventListener(
               "statechange",
               () => {
@@ -146,14 +216,17 @@ export function useUpdates() {
     return () => events.abort();
   }, []);
 
-  function apply() {
+  async function apply() {
     if (!waiting || applying) return;
     manualCheck.current = undefined;
     if (waiting.state === "activated" || waiting.state === "redundant") {
+      await pendingBackup.current;
       window.location.reload();
       return;
     }
     setApplying(true);
+    // 备份完成再让新版本接管。
+    await pendingBackup.current;
     waiting.addEventListener("statechange", () => {
       if (waiting.state === "activated") window.location.reload();
       if (waiting.state === "redundant") {
@@ -173,6 +246,8 @@ export function useUpdates() {
     applying,
     error,
     message,
+    updated,
+    backup,
     auto,
     setAuto,
     apply,
@@ -232,6 +307,23 @@ export function Status({
             " 离线支持或更新失败，请联网后刷新。 ",
             " Offline setup or update failed. Refresh when online. ",
           )}
+        </p>
+      )}
+      {updates.updated && (
+        <p>{t(" 已更新到最新版本。 ", " Updated to the latest version. ")}</p>
+      )}
+      {updates.backup && (
+        <p>
+          {updates.backup.error
+            ? t(
+                " 升级前的自动备份没有完成：" + updates.backup.error,
+                " The automatic backup before the update did not finish: " +
+                  updates.backup.error,
+              )
+            : t(" 升级前已自动备份：", " Backed up before the update: ") +
+              (updates.backup.local ? t("本机", "this device") : "") +
+              (updates.backup.remote ? t("、GitHub", ", GitHub") : "") +
+              t("。", ".")}
         </p>
       )}
       {updates.waiting && (

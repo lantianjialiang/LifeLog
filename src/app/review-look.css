@@ -1,46 +1,3 @@
-.recap section.figures {
-  padding: 0;
-  background: transparent;
-  border-radius: 16px;
-}
-.figures .figurePanel {
-  background: var(--surface);
-  border: 0;
-  border-radius: 14px;
-  padding-inline: 14px;
-}
-.figures .figureRow {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr);
-}
-.figures .figureRow .figure {
-  align-items: center;
-  justify-content: center;
-  min-height: 52px;
-  padding: 5px 2px;
-  min-width: 0;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.figures .figureRow [data-key="words"] b {
-  font-size: clamp(11px, 3.6vw, 17px);
-}
-.figures .figureRow .figure small {
-  white-space: normal;
-  color: var(--text-2);
-}
-.figures .figurePanel .lineRow > span {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-.figures .figurePanel .figureList {
-  max-height: 138px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.figures .figurePanel .figureToggle {
-  color: var(--accent);
-  background: none;
-}
 .rhythmWeek {
   display: grid;
   place-items: center;
@@ -50,9 +7,6 @@
   font-variant-numeric: tabular-nums;
 }
 .rhythmWeek:hover {
-  background: var(--accent-soft);
-}
-.figureRow button.figure:hover {
   background: var(--accent-soft);
 }
 [data-style="colorful"] .calDetail h2::before {
@@ -267,9 +221,6 @@ main.review .journalEditor .journalActions .more > div button .actionIcon svg {
 .journalEditor h2.dateTitle {
   font-size: 22px;
   margin: 12px 0 0;
-}
-.weeklyReview .summaryBlock .blogMsg {
-  color: var(--accent);
 }
 @media (max-width: 360px) {
   .noteCard .noteTools {

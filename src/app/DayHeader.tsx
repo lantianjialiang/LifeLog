@@ -1,5 +1,5 @@
 import { t } from "./language";
-import { range } from "../domain/dates";
+import { range, shiftDay } from "../domain/dates";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../infra/db/local";
 export function dateName(day: string) {
@@ -21,17 +21,12 @@ export function weekday(day: string) {
     }),
   );
 }
-function shift(day: string, delta: number) {
-  const d = new Date(day);
-  d.setUTCDate(d.getUTCDate() + delta);
-  return d.toISOString().slice(0, 10);
-}
 export function nextWeek(day: string, today: string) {
   return range(day, "week").to >= today
     ? null
-    : shift(day, 7) > today
+    : shiftDay(day, 7) > today
       ? today
-      : shift(day, 7);
+      : shiftDay(day, 7);
 }
 export function DayHeader({
   day,
@@ -87,7 +82,7 @@ export function DayHeader({
           </h3>
           <button
             aria-label={t("上一周", "Previous week")}
-            onClick={() => set(shift(day, -7))}
+            onClick={() => set(shiftDay(day, -7))}
           >
             ‹
           </button>
@@ -128,7 +123,7 @@ export function WeekDates({
   return (
     <div className="seven">
       {[..."一二三四五六日"].map((w, i) => {
-        const d = shift(start, i);
+        const d = shiftDay(start, i);
         return (
           <button
             aria-label={d}

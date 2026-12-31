@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { generateDailySummary, mockDailySummary } from "./mock-daily-summary";
+import { generateDailySummary } from "./mock-daily-summary";
 
 test("a photo-only ZIP restores the image and caption in a clean browser", async ({
   page,
@@ -56,11 +56,15 @@ test("download offline, restore in clean browser and reject duplicate", async ({
   context,
   baseURL,
 }) => {
-  await mockDailySummary(page, "合成总结");
   await page.goto("/#/today?day=2024-02-29");
   await page.getByLabel("日记原文").fill("测试原文 ☀\n第二行");
   await page.getByText("保存日记").click();
-  await generateDailySummary(page);
+  await page.goto("/#/today?day=2024-02-29&summary=1");
+  await page.getByRole("button", { name: "编辑总结内容" }).click();
+  const summary = page.getByRole("textbox", { name: "AI 总结" });
+  await summary.fill("合成总结");
+  await summary.blur();
+  await expect(page.getByText("AI 总结已保存", { exact: true })).toBeVisible();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
@@ -294,77 +298,83 @@ test("immediate export includes pending desktop draft and recoverable trash", as
   }
 });
 
-test("zip keeps weekly and monthly summaries fresh after import", async ({
-  page,
-  browser,
-  baseURL,
-}) => {
-  await page.route("https://api.example.com/**", async (route) => {
-    const input = JSON.parse(
-      route.request().postDataJSON().messages[1].content,
-    ) as Record<string, unknown>;
-    const text =
-      "每日 AI 整理稿" in input
-        ? "周记起稿"
-        : "周记" in input
-          ? "月记起稿"
-          : "每日整理 " + input.日期;
-    await route.fulfill({
-      headers: { "access-control-allow-origin": "*" },
-      json: { choices: [{ message: { content: text } }] },
+test.describe("ZIP with generated reviews", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("zip keeps weekly and monthly summaries fresh after import", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await page.route("https://api.example.com/**", async (route) => {
+      const input = JSON.parse(
+        route.request().postDataJSON().messages[1].content,
+      ) as Record<string, unknown>;
+      const text =
+        "每日 AI 整理稿" in input
+          ? "周记起稿"
+          : "周记" in input
+            ? "月记起稿"
+            : "每日整理 " + input.日期;
+      await route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        json: { choices: [{ message: { content: text } }] },
+      });
     });
-  });
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      "lifelog-ai-settings",
-      JSON.stringify({
-        base: "https://api.example.com/v1",
-        remote: true,
-        model: "test",
-      }),
-    ),
-  );
-  await page.goto("/#/today?day=2026-12-21");
-  await page.getByLabel("日记原文").fill("原文 2026-12-21");
-  await page.getByText("保存日记", { exact: true }).click();
-  await expect(page.getByText("日记已保存")).toBeVisible();
-  await generateDailySummary(page);
-  await page.goto("/#/review?tab=week&week=2026-12-21");
-  await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
-  await page.getByRole("button", { name: "写周记", exact: true }).click();
-  page.once("dialog", (d) => void d.accept());
-  await page.getByRole("button", { name: "用 AI 起稿", exact: true }).click();
-  await page.getByRole("button", { name: "‹ 回顾" }).click();
-  await expect(page.locator(".reviewExcerpt")).toHaveText("周记起稿");
-  await page.goto("/#/review?tab=month&month=2026-12");
-  await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
-  await page.getByRole("button", { name: "写月记", exact: true }).click();
-  page.once("dialog", (d) => void d.accept());
-  await page.getByRole("button", { name: "生成本月总结", exact: true }).click();
-  await page.getByRole("button", { name: "‹ 回顾" }).click();
-  await expect(page.locator(".reviewExcerpt")).toHaveText("月记起稿");
-
-  await page.goto("/#/settings?panel=backup");
-  page.on("dialog", (d) => void d.accept());
-  const file = page.waitForEvent("download", { timeout: 10000 });
-  await page.getByText("导出备份", { exact: true }).click();
-  const path = test.info().outputPath("chain.zip");
-  await (await file).saveAs(path);
-  await page.getByText("已保存备份").click();
-
-  const other = await browser.newPage({ baseURL });
-  try {
-    await other.goto("/#/settings?panel=backup");
-    await other.getByLabel("选择 ZIP").setInputFiles(path);
-    await other.getByText("确认导入").click();
-    await expect(other.getByText(/已导入 1 天/)).toBeVisible();
-    await other.goto("/#/review?tab=month&month=2026-12");
-    await expect(other.locator(".childSummaries")).toContainText("周记起稿");
-    await expect(other.locator(".childSummaries")).not.toContainText(
-      "周记可更新",
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "lifelog-ai-settings",
+        JSON.stringify({
+          base: "https://api.example.com/v1",
+          remote: true,
+          model: "test",
+        }),
+      ),
     );
-    await expect(other.getByText(/可更新/)).toHaveCount(0);
-  } finally {
-    await other.close();
-  }
+    await page.goto("/#/today?day=2026-12-21");
+    await page.getByLabel("日记原文").fill("原文 2026-12-21");
+    await page.getByText("保存日记", { exact: true }).click();
+    await expect(page.getByText("日记已保存")).toBeVisible();
+    await generateDailySummary(page);
+    await page.goto("/#/review?tab=week&week=2026-12-21");
+    await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
+    await page.getByRole("button", { name: "写周记", exact: true }).click();
+    page.once("dialog", (d) => void d.accept());
+    await page.getByRole("button", { name: "用 AI 起稿", exact: true }).click();
+    await page.getByRole("button", { name: "‹ 回顾" }).click();
+    await expect(page.locator(".reviewExcerpt")).toHaveText("周记起稿");
+    await page.goto("/#/review?tab=month&month=2026-12");
+    await expect(page.locator(".periodActions .topAction")).toHaveCount(0);
+    await page.getByRole("button", { name: "写月记", exact: true }).click();
+    page.once("dialog", (d) => void d.accept());
+    await page
+      .getByRole("button", { name: "生成本月总结", exact: true })
+      .click();
+    await page.getByRole("button", { name: "‹ 回顾" }).click();
+    await expect(page.locator(".reviewExcerpt")).toHaveText("月记起稿");
+
+    await page.goto("/#/settings?panel=backup");
+    page.on("dialog", (d) => void d.accept());
+    const file = page.waitForEvent("download", { timeout: 10000 });
+    await page.getByText("导出备份", { exact: true }).click();
+    const path = test.info().outputPath("chain.zip");
+    await (await file).saveAs(path);
+    await page.getByText("已保存备份").click();
+
+    const other = await browser.newPage({ baseURL });
+    try {
+      await other.goto("/#/settings?panel=backup");
+      await other.getByLabel("选择 ZIP").setInputFiles(path);
+      await other.getByText("确认导入").click();
+      await expect(other.getByText(/已导入 1 天/)).toBeVisible();
+      await other.goto("/#/review?tab=month&month=2026-12");
+      await expect(other.locator(".childSummaries")).toContainText("周记起稿");
+      await expect(other.locator(".childSummaries")).not.toContainText(
+        "周记可更新",
+      );
+      await expect(other.getByText(/可更新/)).toHaveCount(0);
+    } finally {
+      await other.close();
+    }
+  });
 });

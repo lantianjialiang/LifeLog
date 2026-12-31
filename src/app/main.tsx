@@ -36,8 +36,19 @@ import {
 } from "./theme";
 import { purge } from "../infra/db/local";
 import { startAutoSync } from "../infra/sync/engine";
+import { startAutoBackup } from "./autoBackup";
+import { ErrorBoundary } from "./ErrorBoundary";
 applyTheme();
 applyStyle();
+
+/** 挂载成功后告诉 index.html 的看门狗脚本：应用已经起来了。 */
+function Boot() {
+  useEffect(() => {
+    (window as unknown as { __lifelogBoot?: () => void }).__lifelogBoot?.();
+  }, []);
+  return null;
+}
+
 function App() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
@@ -147,6 +158,7 @@ function App() {
   }, []);
   const updates = useUpdates();
   useEffect(() => startAutoSync(), []);
+  useEffect(() => startAutoBackup(), []);
   const tap = useRef<React.Touch | null>(null);
   const page = pages.find(([id]) => pathname === "/" + id);
   const title = useRef<HTMLHeadingElement>(null);
@@ -344,10 +356,13 @@ function App() {
     </div>
   );
 }
-void restoreKey().then(() =>
-  createRoot(document.getElementById("root")!).render(
-    <HashRouter useTransitions={false}>
+// 先渲染再恢复密钥：密钥读不出来或卡住，都不能让页面停在空白。
+void restoreKey().catch(() => undefined);
+createRoot(document.getElementById("root")!).render(
+  <HashRouter useTransitions={false}>
+    <ErrorBoundary>
       <App />
-    </HashRouter>,
-  ),
+      <Boot />
+    </ErrorBoundary>
+  </HashRouter>,
 );

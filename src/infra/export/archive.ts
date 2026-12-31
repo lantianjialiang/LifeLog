@@ -6,6 +6,7 @@ import {
   Uint8ArrayReader,
 } from "@zip.js/zip.js";
 import { z } from "zod";
+import { t } from "../../app/language";
 import { content, type Content } from "../db/local";
 import { maxPhotoBytes, photoMetaSchema, validPhotoImage } from "../db/photos";
 import { endpoint } from "../ai/local";
@@ -16,13 +17,6 @@ import {
   type Extras,
 } from "./schema";
 
-export {
-  draftSchema,
-  settingsSchema,
-  trashSchema,
-  type BackupSettings,
-  type Extras,
-} from "./schema";
 const cloudSettings = z.strictObject({
   base: z
     .string()
@@ -64,6 +58,7 @@ const index = z
       "LifeLog-local-3",
       "LifeLog-local-4",
       "LifeLog-local-5",
+      "LifeLog-local-6",
     ]),
     settings: settingsSchema.optional(),
     drafts: z.array(draftSchema).max(20000).optional(),
@@ -72,6 +67,7 @@ const index = z
     weeks: z.array(weekMeta).max(20000).optional(),
     reviews: z.array(reviewMeta).max(20000).optional(),
     photos: z.array(photoMetaSchema).max(20000).optional(),
+    deletedPhotos: z.array(z.uuid()).max(20000).optional(),
     days: z
       .array(
         z.strictObject({
@@ -123,14 +119,21 @@ function heading(at: string, offset: number) {
     "\n\n"
   );
 }
-function check(ok: unknown): asserts ok {
-  if (!ok) throw Error("归档格式或大小无效");
+/** 出错时尽量指出是归档里的哪一项，方便用户判断。 */
+function check(ok: unknown, what?: string): asserts ok {
+  if (!ok)
+    throw Error(
+      what
+        ? t("归档内容无效：" + what, "Invalid archive content: " + what)
+        : t("归档格式或大小无效", "Invalid archive format or size"),
+    );
 }
 export async function pack(
   records: Content[],
   cloud?: CloudSettings,
   extras?: Extras,
   password?: string,
+  report?: { skippedPhotos?: number },
 ) {
   const writer = new ZipWriter(new BlobWriter("application/zip"), {
     useWebWorkers: false,
@@ -148,7 +151,9 @@ export async function pack(
   }
   for (const record of records) {
     const { day, entries, summary, stale } = content.parse(record);
-    if (!entries.length && !summary) continue;
+    // 只有空白的总结按没有总结处理，免得导出后自己都导不回来。
+    const hasSummary = !!summary.trim();
+    if (!entries.length && !hasSummary) continue;
     const meta = entries.map((e) => ({
       at: e.at,
       length: e.text.length,
@@ -157,7 +162,7 @@ export async function pack(
     days.push({
       day,
       entries: meta,
-      summary: !!summary,
+      summary: hasSummary,
       stale,
     });
     await add(
@@ -166,21 +171,35 @@ export async function pack(
         .map((e, i) => heading(e.at, meta[i]!.offset) + e.text)
         .join(separator),
     );
-    if (summary) await add(path(day) + "AI总结.md", summary);
+    if (hasSummary) await add(path(day) + "AI总结.md", summary);
   }
-  for (const week of extras?.weeks ?? [])
-    await add("周记/" + week.start + ".md", week.text);
-  for (const review of extras?.reviews ?? [])
+  // 空白的周记和总结不写进归档，索引和文件保持一致。
+  const weeks = (extras?.weeks ?? []).filter((week) => week.text.trim());
+  const reviews = (extras?.reviews ?? []).filter((review) =>
+    review.text.trim(),
+  );
+  for (const week of weeks) await add("周记/" + week.start + ".md", week.text);
+  for (const review of reviews)
     await add("总结/" + review.id + ".md", review.text);
   const photoRows = extras?.photos ?? [];
-  check(photoRows.length <= 20000);
-  const photos = photoRows.map(({ image, ...data }) => {
-    check(validPhotoImage(image));
-    return photoMetaSchema.parse(data);
-  });
+  const photos: z.infer<typeof photoMetaSchema>[] = [];
+  let skippedPhotos = 0;
+  for (const { image, ...data } of photoRows) {
+    // 坏照片或超出体积上限的照片跳过，归档仍然可以导入。
+    if (
+      photos.length >= 20000 ||
+      !validPhotoImage(image) ||
+      total + image.byteLength > limit
+    ) {
+      skippedPhotos++;
+      continue;
+    }
+    const meta = photoMetaSchema.parse(data);
+    photos.push(meta);
+    await addBytes(photoPath(meta.id), new Uint8Array(image));
+  }
+  if (report) report.skippedPhotos = skippedPhotos;
   check(new Set(photos.map(({ id }) => id)).size === photos.length);
-  for (const { id, image } of photoRows)
-    await addBytes(photoPath(id), new Uint8Array(image));
   await add(
     "index.json",
     JSON.stringify(
@@ -189,26 +208,33 @@ export async function pack(
         drafts: extras?.drafts,
         trash: extras?.trash,
         photos: photos.length ? photos : undefined,
-        format: photos.length
-          ? "LifeLog-local-5"
-          : extras?.settings || extras?.drafts || extras?.trash
-            ? "LifeLog-local-4"
-            : extras
-              ? "LifeLog-local-3"
-              : "LifeLog-local-2",
-        weeks: extras?.weeks.map(({ start, updated, source }) => ({
-          start,
-          updated,
-          source,
-        })),
-        reviews: extras?.reviews.map(
-          ({ id, source, revision, generatedAt }) => ({
-            id,
-            source,
-            revision,
-            generatedAt,
-          }),
-        ),
+        deletedPhotos: extras?.deletedPhotos?.length
+          ? extras.deletedPhotos
+          : undefined,
+        format: extras?.deletedPhotos?.length
+          ? "LifeLog-local-6"
+          : photos.length
+            ? "LifeLog-local-5"
+            : extras?.settings || extras?.drafts || extras?.trash
+              ? "LifeLog-local-4"
+              : extras
+                ? "LifeLog-local-3"
+                : "LifeLog-local-2",
+        weeks: weeks.length
+          ? weeks.map(({ start, updated, source }) => ({
+              start,
+              updated,
+              source,
+            }))
+          : undefined,
+        reviews: reviews.length
+          ? reviews.map(({ id, source, revision, generatedAt }) => ({
+              id,
+              source,
+              revision,
+              generatedAt,
+            }))
+          : undefined,
         days,
         cloud: cloud && {
           base: cloud.base,
@@ -261,6 +287,7 @@ export async function unpack(blob: Blob, password?: string) {
               /^(index\.json|(?:\d{4}-\d\d-\d\d\/|\d{4}-\d\d\/\d{4}-\d\d-\d\d-)(原始日记|AI总结)\.md|周记\/\d{4}-\d{2}-\d{2}\.md|总结\/(?:all|\d{4}(?:-\d{2})?)\.md)$/.test(
                 name,
               )),
+        name,
       );
       check(
         Number.isSafeInteger(item.uncompressedSize) &&
@@ -301,7 +328,7 @@ export async function unpack(blob: Blob, password?: string) {
   }
   function take(path: string) {
     const data = files.get(path);
-    check(data !== undefined);
+    check(data !== undefined, path);
     files.delete(path);
     return data;
   }
@@ -331,9 +358,11 @@ export async function unpack(blob: Blob, password?: string) {
     check(!summary || value.trim());
     return content.parse({ day, entries: items, summary: value, stale });
   });
-  const v5 = manifest.format === "LifeLog-local-5";
+  const v6 = manifest.format === "LifeLog-local-6";
+  const v5 = v6 || manifest.format === "LifeLog-local-5";
   const v4 = v5 || manifest.format === "LifeLog-local-4";
   check(v5 ? manifest.photos?.length : !manifest.photos);
+  check(v6 ? !!manifest.deletedPhotos?.length : !manifest.deletedPhotos);
   const { settings, drafts, trash } = manifest;
   check(v4 || (!settings && !drafts && !trash));
   if (drafts) check(new Set(drafts.map((d) => d.day)).size === drafts.length);
@@ -344,19 +373,21 @@ export async function unpack(blob: Blob, password?: string) {
       (!manifest.weeks && !manifest.reviews),
   );
   const weeks = (manifest.weeks ?? []).map((meta) => {
-    const text = take("周记/" + meta.start + ".md");
-    check(text.trim());
+    const name = "周记/" + meta.start + ".md";
+    const text = take(name);
+    check(text.trim(), name);
     return { ...meta, text };
   });
   const reviews = (manifest.reviews ?? []).map((meta) => {
-    const text = take("总结/" + meta.id + ".md");
-    check(text.trim());
+    const name = "总结/" + meta.id + ".md";
+    const text = take(name);
+    check(text.trim(), name);
     return { ...meta, text };
   });
   const photos = manifest.photos?.map((meta) => {
     const name = photoPath(meta.id);
     const image = images.get(name);
-    check(image !== undefined);
+    check(image !== undefined, name);
     images.delete(name);
     return { ...meta, image };
   });
@@ -371,6 +402,7 @@ export async function unpack(blob: Blob, password?: string) {
             reviews,
             ...(v4 ? { settings, drafts, trash } : {}),
             ...(v5 ? { photos } : {}),
+            ...(v6 ? { deletedPhotos: manifest.deletedPhotos ?? [] } : {}),
           },
         }
       : {}),

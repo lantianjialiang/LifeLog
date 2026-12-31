@@ -38,9 +38,257 @@
       })();
     </script>
     <title>LifeLog</title>
+    <script>
+      (function () {
+        var timer = setTimeout(function () {
+          if (!alive()) fail();
+        }, 20000);
+        function button(text) {
+          var b = document.createElement("button");
+          b.textContent = text;
+          b.style.cssText =
+            "appearance:none;border:1px solid #8290ab;border-radius:10px;background:#fff;color:#1b2a47;font:inherit;padding:.55rem .95rem;cursor:pointer";
+          return b;
+        }
+        function reset() {
+          Promise.resolve()
+            .then(function () {
+              return "serviceWorker" in navigator
+                ? navigator.serviceWorker.getRegistrations()
+                : [];
+            })
+            .then(function (list) {
+              return Promise.all(
+                Array.prototype.map.call(list, function (one) {
+                  return one.unregister();
+                }),
+              );
+            })
+            .then(function () {
+              return "caches" in window ? caches.keys() : [];
+            })
+            .then(function (keys) {
+              return Promise.all(
+                Array.prototype.map.call(keys, function (key) {
+                  return caches.delete(key);
+                }),
+              );
+            })
+            .catch(function () {})
+            .then(function () {
+              location.reload();
+            });
+        }
+        function probe(note) {
+          var started = Date.now();
+          fetch("./index.html", { cache: "no-store" })
+            .then(function (reply) {
+              return reply.text();
+            })
+            .then(function (text) {
+              note.textContent = /LifeLog/i.test(text)
+                ? "站点可访问（" + (Date.now() - started) + " ms）"
+                : "站点返回了异常内容";
+            })
+            .catch(function (error) {
+              note.textContent =
+                "连不上站点：" +
+                (error && error.message ? error.message : "网络错误");
+            });
+        }
+        function copy(text, note) {
+          function fallback() {
+            var area = document.createElement("textarea");
+            area.value = text;
+            area.setAttribute("readonly", "");
+            area.style.cssText = "position:fixed;left:-9999px;top:0";
+            document.body.appendChild(area);
+            area.select();
+            var ok = false;
+            try {
+              ok = document.execCommand("copy");
+            } catch (e) {
+              ok = false;
+            }
+            area.remove();
+            note.textContent = ok
+              ? "诊断信息已复制，粘贴给开发者即可。"
+              : "复制失败，请长按下面的文字复制。";
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              navigator.clipboard.writeText(text).then(function () {
+                note.textContent = "诊断信息已复制，粘贴给开发者即可。";
+              }, fallback);
+            } catch (e) {
+              fallback();
+            }
+          } else {
+            fallback();
+          }
+        }
+        function diagnostics() {
+          function safe(value) {
+            return Promise.resolve(value).catch(function () {
+              return "读取失败";
+            });
+          }
+          var sw = safe(
+            "serviceWorker" in navigator
+              ? navigator.serviceWorker
+                  .getRegistrations()
+                  .then(function (list) {
+                    return list.length + " 个";
+                  })
+              : "不支持",
+          );
+          var cache = safe(
+            "caches" in window
+              ? caches.keys().then(function (keys) {
+                  return keys.length ? keys.join(", ") : "无";
+                })
+              : "不支持",
+          );
+          var databases = safe(
+            indexedDB.databases
+              ? indexedDB.databases().then(function (list) {
+                  return list.length
+                    ? list
+                        .map(function (one) {
+                          return one.name + "@" + one.version;
+                        })
+                        .join(", ")
+                    : "无";
+                })
+              : "不支持",
+          );
+          return Promise.all([sw, cache, databases]).then(function (parts) {
+            return [
+              "LifeLog 诊断 · " + new Date().toISOString(),
+              "页面 " + location.href,
+              "浏览器 " + navigator.userAgent,
+              "网络 " + (navigator.onLine ? "在线" : "离线"),
+              "Service Worker " + parts[0],
+              "缓存 " + parts[1],
+              "本地数据库 " + parts[2],
+              "",
+              "请把这段文字发给开发者。",
+            ].join("\n");
+          });
+        }
+        var reportText = "";
+        function collect() {
+          return diagnostics().then(function (text) {
+            reportText = text;
+            return text;
+          });
+        }
+        // 页面一加载就开始收集，用户点按钮时文本已经备好，
+        // 剪贴板需要的用户手势不会因为等待而过期。
+        collect();
+        function show(root) {
+          root.textContent = "";
+          var box = document.createElement("div");
+          box.setAttribute("role", "alert");
+          box.style.cssText =
+            "max-width:30rem;margin:12vh auto;padding:0 1.5rem;text-align:left;font:16px/1.7 system-ui,-apple-system,sans-serif;color:#1b2a47";
+          var head = document.createElement("h2");
+          head.textContent = "应用加载失败";
+          head.style.cssText = "font-size:1.2rem;margin:0 0 .6rem";
+          var text = document.createElement("p");
+          text.textContent =
+            "页面没有加载成功。请确认手机能打开 GitHub Pages，再点下面的按钮重试。";
+          text.style.cssText = "margin:0 0 1.1rem;color:#55607a";
+          var note = document.createElement("p");
+          note.style.cssText = "margin:0 0 1.1rem;color:#55607a";
+          var row = document.createElement("div");
+          row.style.cssText = "display:flex;flex-wrap:wrap;gap:.6rem";
+          var again = button("重新加载");
+          var clear = button("清除缓存并重载");
+          var test = button("测试网络连接");
+          var report = button("复制诊断信息");
+          var area = document.createElement("textarea");
+          area.setAttribute("readonly", "");
+          area.hidden = true;
+          area.style.cssText =
+            "width:100%;min-height:7rem;margin:.8rem 0 0;padding:.6rem;border:1px solid #c3cbdd;border-radius:10px;background:#fff;color:#1b2a47;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical";
+          again.onclick = function () {
+            location.reload();
+          };
+          clear.onclick = reset;
+          test.onclick = function () {
+            test.disabled = true;
+            probe(note);
+          };
+          report.onclick = function () {
+            report.disabled = true;
+            function reveal(text) {
+              area.value = text;
+              area.hidden = false;
+              area.focus();
+              area.select();
+              copy(text, note);
+            }
+            if (reportText) reveal(reportText);
+            else collect().then(reveal);
+          };
+          row.appendChild(again);
+          row.appendChild(clear);
+          row.appendChild(test);
+          row.appendChild(report);
+          box.appendChild(head);
+          box.appendChild(text);
+          box.appendChild(row);
+          box.appendChild(note);
+          box.appendChild(area);
+          var hint = document.createElement("p");
+          hint.textContent =
+            "日记保存在本机浏览器里，清除缓存不会删除日记内容。";
+          hint.style.cssText =
+            "margin:1.1rem 0 0;font-size:.85rem;color:#818ba1";
+          box.appendChild(hint);
+          root.appendChild(box);
+        }
+        // 应用真的渲染出来了才算活着。React 挂上却什么都没画出来，同样算坏了。
+        function alive() {
+          var root = document.getElementById("root");
+          if (!root) return false;
+          return !!root.querySelector("main");
+        }
+        function fail() {
+          var root = document.getElementById("root");
+          if (!root) return;
+          // React 自己的兜底页已经在显示，别把它擦掉。
+          if (root.querySelector(".recover")) return;
+          if (alive()) return;
+          show(root);
+        }
+        window.__lifelogFail = fail;
+        window.__lifelogBoot = function () {
+          clearTimeout(timer);
+          // 应用起来之后再看一眼：什么都没有渲染出来也要兜底。
+          setTimeout(function () {
+            if (!alive()) fail();
+          }, 8000);
+        };
+        // 脚本加载失败时，浏览器会在 script 元素上派发 error 事件。
+        window.addEventListener(
+          "error",
+          function (event) {
+            var target = event.target;
+            if (target && target.tagName === "SCRIPT") fail();
+          },
+          true,
+        );
+      })();
+    </script>
   </head>
   <body>
     <div id="root">应用加载中，请稍候。若加载失败，请刷新页面。</div>
-    <script type="module" src="/src/app/main.tsx"></script>
+    <script
+      type="module"
+      src="/src/app/main.tsx"
+      onerror="window.__lifelogFail && window.__lifelogFail()"
+    ></script>
   </body>
 </html>

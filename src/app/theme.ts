@@ -1,5 +1,5 @@
 export type Theme = "light" | "dark";
-export type InterfaceStyle = "plain" | "colorful";
+type InterfaceStyle = "plain" | "colorful";
 
 const themeKey = "lifelog-theme";
 const styleKey = "lifelog-style";
@@ -24,7 +24,7 @@ export function theme(): Theme {
   return read(themeKey) === "dark" ? "dark" : "light";
 }
 
-export function isDark(value: Theme = theme()) {
+function isDark(value: Theme = theme()) {
   return value === "dark";
 }
 

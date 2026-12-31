@@ -54,7 +54,7 @@ export async function copyMarkdown(
   }
 }
 
-export type ChildRow = {
+type ChildRow = {
   key: string;
   label: string;
   text?: string;

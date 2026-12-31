@@ -35,7 +35,7 @@ function RowArrow() {
   );
 }
 
-export function ConnectModel({ plain = false }: { plain?: boolean }) {
+function ConnectModel({ plain = false }: { plain?: boolean }) {
   return (
     <Link className="btn summaryOption" to="/settings?panel=model">
       {!plain && <ActionIcon kind="connect" />}

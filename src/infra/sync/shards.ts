@@ -75,13 +75,19 @@ function empty(key: string): Shard {
 
 /** 把本地数据库整理成按月分片的数据。 */
 export async function localShards(settings?: BackupSettings): Promise<Shard[]> {
-  const [pages, weeks, reviews, drafts, trash] = await Promise.all([
-    db.pages.toArray(),
-    db.weeks.toArray(),
-    db.reviews.toArray(),
-    db.drafts.toArray(),
-    db.trash.toArray(),
-  ]);
+  // 一个事务里读完，和导出走同一套快照，避免读到半旧半新的数据。
+  const [pages, weeks, reviews, drafts, trash] = await db.transaction(
+    "r",
+    [db.pages, db.weeks, db.reviews, db.drafts, db.trash],
+    async () =>
+      Promise.all([
+        db.pages.toArray(),
+        db.weeks.toArray(),
+        db.reviews.toArray(),
+        db.drafts.toArray(),
+        db.trash.toArray(),
+      ]),
+  );
   const map = new Map<string, Shard>();
   const bucket = (key: string) => {
     const found = map.get(key);
