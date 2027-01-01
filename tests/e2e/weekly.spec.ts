@@ -198,3 +198,37 @@ test("mobile week review shows themes from daily summaries", async ({
     themes.locator(".chips button", { hasText: "#电影" }),
   ).toContainText("2");
 });
+
+test("week and month/year reviews show themes on mobile and desktop", async ({
+  page,
+}) => {
+  await mockDailySummary(
+    page,
+    "## 20261221\n\n整理后的正文\n\n## 标签\n\n阿琴、电影",
+  );
+  for (const day of ["2026-12-21", "2026-12-22"]) {
+    await page.goto("/#/today?day=" + day);
+    await page.getByLabel("日记原文").fill("日记原文 " + day);
+    await page.getByLabel("日记原文").blur();
+    await page.getByRole("button", { name: /AI 总结/ }).click();
+    await generateDailySummary(page);
+  }
+  const tabs = [
+    "tab=week&week=2026-12-21",
+    "tab=month&month=2026-12",
+    "tab=year&month=2026-12",
+    "tab=all&month=2026-12",
+  ];
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1100, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const tab of tabs) {
+      await page.goto("/#/review?" + tab);
+      const themes = page.locator(".themes");
+      await expect(themes).toBeVisible();
+      await expect(themes).toContainText("#阿琴");
+    }
+  }
+});
