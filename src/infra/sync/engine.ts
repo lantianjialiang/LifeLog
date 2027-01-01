@@ -531,20 +531,26 @@ async function report(task: () => Promise<SyncResult>) {
         preview: result.pulled,
       });
     } else {
+      const unchanged = result.applied === 0 && result.pushed === 0;
       setStatus({
         phase: "idle",
-        message: t(
-          "已同步 · 写入 " +
-            result.applied +
-            " 天，上传 " +
-            result.pushed +
-            " 个分片。",
-          "Synced · " +
-            result.applied +
-            " days written, " +
-            result.pushed +
-            " shards uploaded.",
-        ),
+        message: unchanged
+          ? t(
+              "已同步 · 已是最新，没有需要上传的内容。",
+              "Synced · Already up to date. Nothing to upload.",
+            )
+          : t(
+              "已同步 · 写入 " +
+                result.applied +
+                " 天，上传 " +
+                result.pushed +
+                " 个分片。",
+              "Synced · " +
+                result.applied +
+                " days written, " +
+                result.pushed +
+                " shards uploaded.",
+            ),
         lastSyncAt: Date.now(),
         pending: 0,
         preview: undefined,

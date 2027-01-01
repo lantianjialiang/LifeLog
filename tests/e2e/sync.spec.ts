@@ -106,6 +106,20 @@ test.beforeEach(() => {
   counter = 0;
 });
 
+test("uses generic placeholder examples instead of a real account", async ({
+  page,
+}) => {
+  await page.goto("/#/settings?panel=sync");
+  await expect(page.getByLabel("仓库所有者")).toHaveAttribute(
+    "placeholder",
+    "your-github-name",
+  );
+  await expect(page.getByLabel("仓库名")).toHaveAttribute(
+    "placeholder",
+    "your-repo-name",
+  );
+});
+
 test("connects to a private repository and uploads saved entries", async ({
   page,
 }) => {

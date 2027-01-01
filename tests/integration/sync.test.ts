@@ -174,6 +174,7 @@ it("skips uploading a shard that did not change", async () => {
   );
   expect((await engine.sync()).pushed).toBe(1);
   expect((await engine.sync()).pushed).toBe(0);
+  expect(engine.getStatus().message).toContain("已是最新");
 });
 
 it("stops before uploading when a day differs from the cloud copy", async () => {

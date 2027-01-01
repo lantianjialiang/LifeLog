@@ -60,7 +60,6 @@ main.settings:has(.settingsDetail) > h1 {
   background: var(--accent-soft);
 }
 
-.settingsDetail .backupActions,
 .settingsDetail .backupPlanActions {
   display: flex;
   flex-wrap: wrap;
@@ -68,8 +67,17 @@ main.settings:has(.settingsDetail) > h1 {
 }
 
 .settingsDetail .backupActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
   padding-block: 12px;
   border-block: 1px solid var(--line);
+}
+
+.settingsDetail .backupActions > :is(button, .file) {
+  min-width: 0;
+  padding-inline: 8px;
+  white-space: nowrap;
 }
 
 .settingsDetail .backupActions > button:enabled {
@@ -109,12 +117,6 @@ main.settings:has(.settingsDetail) > h1 {
 .settingsDetail .backupFields .backupActions {
   padding-block: 0;
   border-block: 0;
-}
-
-@media (max-width: 480px) {
-  .settingsDetail .backupActions > button:first-child {
-    flex-basis: 100%;
-  }
 }
 
 .settingsDetail .backupStatus {

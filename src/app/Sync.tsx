@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { flushEditors } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { readProfile } from "./Profile";
@@ -168,6 +169,7 @@ export function Sync({ backup }: { backup: BackupState }) {
     setInfo("");
     try {
       setPulled(undefined);
+      await flushEditors();
       await engine.sync(syncSettings(), true);
     } catch (e) {
       setError(
@@ -235,7 +237,7 @@ export function Sync({ backup }: { backup: BackupState }) {
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="lantianjialiang"
+            placeholder="your-github-name"
             onChange={(event) => setOwner(event.target.value)}
           />
         </label>
@@ -246,7 +248,7 @@ export function Sync({ backup }: { backup: BackupState }) {
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="LifeLog-data"
+            placeholder="your-repo-name"
             onChange={(event) => setRepo(event.target.value)}
           />
         </label>

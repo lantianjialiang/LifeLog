@@ -26,6 +26,15 @@ test("the backup panel puts local backups first and aligns both forms", async ({
     .boundingBox();
   expect(Math.round(local!.x)).toBe(Math.round(remote!.x));
   expect(Math.round(localButton!.x)).toBe(Math.round(remoteButton!.x));
+  // 手机宽度下导出和导入并排，各占一半，不分成两行。
+  const exportButton = await page
+    .getByRole("button", { name: "导出备份" })
+    .boundingBox();
+  const importButton = await page.locator(".backupActions .file").boundingBox();
+  expect(Math.round(exportButton!.y)).toBe(Math.round(importButton!.y));
+  expect(
+    Math.abs(exportButton!.width - importButton!.width),
+  ).toBeLessThanOrEqual(1);
 });
 
 test("the update notice clears itself instead of sticking to the top", async ({
