@@ -39,7 +39,8 @@
   width: 100%;
 }
 
-.syncActions {
+.syncActions,
+.syncBranchHint {
   grid-column: 2;
 }
 
@@ -125,7 +126,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .syncActions {
+  .syncActions,
+  .syncBranchHint {
     grid-column: 1;
   }
 

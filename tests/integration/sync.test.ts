@@ -352,6 +352,51 @@ it("reports an invalid token and a missing repository", async () => {
     vi.fn(async () => new Response("nope", { status: 404 })),
   );
   await expect(engine.pull()).rejects.toThrow(/找不到|not found/);
+  await expect(engine.pull()).rejects.toThrow(/owner\/repo.*Contents/);
+});
+
+it("distinguishes an inaccessible branch list from an empty repository", async () => {
+  await saveRepo(repo, "token");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      url.includes("/branches")
+        ? new Response(null, { status: 404 })
+        : Response.json({ private: true, default_branch: "main" }),
+    ),
+  );
+  await expect(engine.verify(repo, "token")).rejects.toThrow(
+    /分支列表.*Contents/,
+  );
+  vi.mocked(fetch).mockImplementation(async (url) =>
+    url.toString().includes("/branches")
+      ? Response.json([])
+      : Response.json({ private: true, default_branch: "main" }),
+  );
+  await expect(engine.verify(repo, "token")).resolves.toMatchObject({
+    empty: true,
+  });
+});
+
+it("does not treat a tree 404 as an empty branch when the root is not confirmed empty", async () => {
+  const remote: Remote = { files: new Map() };
+  installGitHub(remote);
+  await saveRepo(repo, "token");
+  await save(remoteDay("不要覆盖远端", "2026-12-01T08:00:00Z"), 0);
+  const request = fetch;
+  const inaccessible = vi.fn(async (input: string, init?: RequestInit) => {
+    if (input.includes("/git/trees/"))
+      return new Response(null, { status: 404 });
+    if (input.includes("/contents?ref="))
+      return Response.json([{ name: "lifelog", type: "dir" }]);
+    return request(input, init);
+  });
+  vi.stubGlobal("fetch", inaccessible);
+  await expect(engine.sync()).rejects.toThrow(/分支 main 的备份目录/);
+  expect(
+    inaccessible.mock.calls.some(([, init]) => init?.method === "PUT"),
+  ).toBe(false);
+  expect(remote.files.size).toBe(0);
 });
 
 it("does not overwrite a file that changed on the server", async () => {

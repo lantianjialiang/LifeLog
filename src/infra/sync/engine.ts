@@ -145,11 +145,8 @@ export async function verify(repo: Repo, token: string) {
   if (!list.includes(repo.branch))
     throw Error(
       t(
-        "找不到分支 " + repo.branch + "，可用分支：" + list.join("、"),
-        "Branch " +
-          repo.branch +
-          " not found. Available branches: " +
-          list.join(", "),
+        `找不到分支 ${repo.branch}。可用分支：${list.join("、")}。请先在备份仓库创建 ${repo.branch}，或填写已有分支。`,
+        `Branch ${repo.branch} does not exist. Available branches: ${list.join(", ")}. Create ${repo.branch} in the backup repository or enter an existing branch.`,
       ),
     );
   return { ...details, empty: false };

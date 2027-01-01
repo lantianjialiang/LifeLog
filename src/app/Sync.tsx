@@ -5,7 +5,13 @@ import { readProfile } from "./Profile";
 import { theme, interfaceStyle } from "./theme";
 import { language } from "./language";
 import * as engine from "../infra/sync/engine";
-import { clearRepo, readRepo, saveRepo, type Repo } from "../infra/sync/config";
+import {
+  clearRepo,
+  hasToken,
+  readRepo,
+  saveRepo,
+  type Repo,
+} from "../infra/sync/config";
 import type { Choice } from "../infra/db/restore";
 import type { Content } from "../infra/db/local";
 import type { useBackup } from "./Backup";
@@ -49,9 +55,16 @@ function Compare({ title, data }: { title: string; data: Content }) {
 
 export function Sync({ backup }: { backup: BackupState }) {
   const saved = readRepo();
+  const preferredBranch =
+    /iPhone|iPad|iPod|Android|Windows Phone/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+      ? "main"
+      : "b-desk-test";
   const [owner, setOwner] = useState(saved.owner);
   const [repo, setRepo] = useState(saved.repo);
-  const [branch, setBranch] = useState(saved.branch);
+  const [branch, setBranch] = useState(
+    saved.owner && saved.repo ? saved.branch : preferredBranch,
+  );
   const [token, setToken] = useState("");
   const [info, setInfo] = useState("");
   const [error, setError] = useState("");
@@ -62,6 +75,10 @@ export function Sync({ backup }: { backup: BackupState }) {
   const [acceptUpdates, setAcceptUpdates] = useState(false);
   const status = useSyncStatus();
   const connected = !!saved.owner && !!saved.repo;
+  const settingsChanged =
+    owner.trim() !== saved.owner ||
+    repo.trim() !== saved.repo ||
+    branch.trim() !== saved.branch;
   useEffect(() => {
     const preview = status.preview;
     if (
@@ -94,9 +111,16 @@ export function Sync({ backup }: { backup: BackupState }) {
             "Fill in the owner and the repository name.",
           ),
         );
+      if (target.owner.includes("/") || target.repo.includes("/"))
+        throw Error(
+          t(
+            "请分开填写仓库所有者和仓库名。仓库名只填地址最后一段，分支另填。",
+            "Enter the owner and repository name separately. Use the last part of the repository URL and enter the branch separately.",
+          ),
+        );
       if (!token.trim())
         throw Error(t("请填写访问令牌。", "Enter the access token."));
-      const details = await engine.verify(target, token.trim());
+      await engine.verify(target, token.trim());
       await saveRepo(target, token.trim());
       setPulled(undefined);
       setInfo(
@@ -105,15 +129,15 @@ export function Sync({ backup }: { backup: BackupState }) {
             target.owner +
             "/" +
             target.repo +
-            "，默认分支 " +
-            details.default_branch +
+            "，同步分支 " +
+            target.branch +
             "。",
           "Connected to the private repository " +
             target.owner +
             "/" +
             target.repo +
-            ", default branch " +
-            details.default_branch +
+            ", syncing branch " +
+            target.branch +
             ".",
         ),
       );
@@ -131,7 +155,7 @@ export function Sync({ backup }: { backup: BackupState }) {
     clearRepo();
     setOwner("");
     setRepo("");
-    setBranch("main");
+    setBranch(preferredBranch);
     setToken("");
     setInfo("");
     setError("");
@@ -233,10 +257,22 @@ export function Sync({ backup }: { backup: BackupState }) {
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="main"
+            placeholder={preferredBranch}
+            aria-describedby="sync-branch-hint"
             onChange={(event) => setBranch(event.target.value)}
           />
         </label>
+        <p className="syncHint syncBranchHint" id="sync-branch-hint">
+          {connected && settingsChanged
+            ? t(
+                "配置已更改，请先保存并连接。",
+                "Save and connect before syncing with changed settings.",
+              )
+            : t(
+                `本设备建议使用 ${preferredBranch}。测试分支应先在 GitHub 建好。`,
+                `Suggested for this device: ${preferredBranch}. Create test branches on GitHub first.`,
+              )}
+        </p>
         <label>
           {t("访问令牌", "Access token")}
           <input
@@ -258,7 +294,10 @@ export function Sync({ backup }: { backup: BackupState }) {
             <ActionIcon kind="save" />
             {t(" 保存并连接 ", " Save and connect ")}
           </button>
-          <button disabled={busy} onClick={() => void syncNow()}>
+          <button
+            disabled={busy || !connected || !hasToken() || settingsChanged}
+            onClick={() => void syncNow()}
+          >
             <ActionIcon kind="restore" />
             {busy
               ? t(" 同步中… ", " Syncing… ")

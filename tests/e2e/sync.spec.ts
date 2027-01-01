@@ -7,7 +7,11 @@ let counter = 0;
 /** 用假的 GitHub 响应拦截 api.github.com，不碰真实仓库。 */
 test.use({ serviceWorkers: "block" });
 
-async function mockGitHub(page: Page) {
+async function mockGitHub(
+  page: Page,
+  branches = ["main", "b-desk-test"],
+  emptyTreeReturns404 = false,
+) {
   await page.route(/https:\/\/api\.github\.com\/.*/, async (route) => {
     const request = route.request();
     const url = request.url();
@@ -20,7 +24,10 @@ async function mockGitHub(page: Page) {
         },
       });
     if (url.startsWith("https://api.github.com/repos/owner/repo/branches"))
-      return route.fulfill({ json: [{ name: "main" }] });
+      return route.fulfill({ json: branches.map((name) => ({ name })) });
+    if (url.includes("/contents?ref=")) return route.fulfill({ json: [] });
+    if (url.includes("/git/trees/") && emptyTreeReturns404 && !remote.size)
+      return route.fulfill({ status: 404, json: { message: "Not Found" } });
     if (url.includes("/git/trees/"))
       return route.fulfill({
         json: {
@@ -163,9 +170,15 @@ test("offers a choice when the cloud copy of a day differs", async ({
   expect(remote.get("2024/02/2024-02-29.md")?.text).toContain("云端原文");
 });
 
-test("fits a narrow screen without horizontal scrolling", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("syncs to an empty desktop branch even when GitHub returns a missing tree", async ({
+  page,
+}) => {
   await page.goto("/#/settings?panel=sync");
+  const branch = page.getByLabel("分支");
+  await expect(branch).toHaveValue("b-desk-test");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(branch).toHaveValue("b-desk-test");
   await expect(
     page.getByRole("heading", { name: "GitHub 同步" }),
   ).toBeVisible();
@@ -175,6 +188,73 @@ test("fits a narrow screen without horizontal scrolling", async ({ page }) => {
       document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(1);
+  await mockGitHub(page, ["main", "b-desk-test"], true);
+  await page.getByLabel("仓库所有者").fill("owner");
+  await page.getByLabel("仓库名").fill("repo");
+  await page.getByLabel("访问令牌").fill("ghp_synthetic");
+  await page.getByRole("button", { name: "保存并连接" }).click();
+  await expect(page.getByText(/同步分支 b-desk-test/)).toBeVisible();
+  const write = page.waitForRequest(
+    (request) =>
+      request.method() === "PUT" &&
+      request.url().includes("/contents/lifelog/"),
+  );
+  await page.getByRole("button", { name: "立即同步" }).click();
+  expect((await write).postDataJSON().branch).toBe("b-desk-test");
+});
+
+test("suggests main on iPhone and respects a saved branch", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    serviceWorkers: "block",
+    viewport: { width: 390, height: 844 },
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)",
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/#/settings?panel=sync");
+    const branch = page.getByLabel("分支");
+    await expect(branch).toHaveValue("main");
+    await page.evaluate(() => {
+      localStorage.setItem(
+        "lifelog-github",
+        JSON.stringify({ owner: "owner", repo: "repo", branch: "custom" }),
+      );
+    });
+    await page.reload();
+    await expect(branch).toHaveValue("custom");
+  } finally {
+    await context.close();
+  }
+});
+
+test("explains a missing test branch and only syncs the saved branch", async ({
+  page,
+}) => {
+  await mockGitHub(page, ["main"]);
+  await page.goto("/#/settings?panel=sync");
+  const branch = page.getByLabel("分支");
+  await expect(branch).toHaveValue("b-desk-test");
+  const sync = page.getByRole("button", { name: "立即同步" });
+  await expect(sync).toBeDisabled();
+  await page.getByLabel("仓库所有者").fill("owner");
+  await page.getByLabel("仓库名").fill("repo");
+  await page.getByLabel("访问令牌").fill("ghp_synthetic");
+  const connect = page.getByRole("button", { name: "保存并连接" });
+  await connect.click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("找不到分支 b-desk-test");
+  await expect(alert).toContainText("可用分支：main");
+  expect(remote.size).toBe(0);
+  await branch.fill("main");
+  await connect.click();
+  await expect(sync).toBeEnabled();
+  await branch.fill("another-branch");
+  await expect(sync).toBeDisabled();
+  await expect(page.getByText(/配置已更改，请先保存并连接/)).toBeVisible();
 });
 
 test("keeps lower Sync fields visible when the mobile keyboard opens", async ({

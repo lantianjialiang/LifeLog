@@ -52,7 +52,7 @@ function pathUrl(repo: Repo, path: string) {
   return repoUrl(repo) + "/contents/" + path.split("/").map(segment).join("/");
 }
 
-function describe(reply: Response) {
+function describe(reply: Response, missing?: string) {
   const status = reply.status;
   const remaining = reply.headers.get("x-ratelimit-remaining");
   const reset = reply.headers.get("x-ratelimit-reset");
@@ -87,10 +87,11 @@ function describe(reply: Response) {
   if (status === 404)
     return new GitHubError(
       status,
-      t(
-        "找不到仓库或分支，请检查仓库名和分支。",
-        "Repository or branch not found. Check the name and the branch.",
-      ),
+      missing ??
+        t(
+          "远端备份文件不存在或无法访问，请重新同步。",
+          "A remote backup file is missing or inaccessible. Sync again.",
+        ),
     );
   if (status === 409)
     return new GitHubError(
@@ -172,7 +173,14 @@ function fromBase64(value: string) {
 /** 读取仓库信息，同时确认它是私有仓库。 */
 export async function info(repo: Repo, token: string) {
   const reply = await call(repo, token, repoUrl(repo));
-  if (!reply.ok) throw describe(reply);
+  if (!reply.ok)
+    throw describe(
+      reply,
+      t(
+        `找不到私有备份仓库 ${repo.owner}/${repo.repo}，或当前令牌无法访问。请核对仓库名称，并确认令牌已授权该仓库及 Contents 读写权限。`,
+        `Private backup repository ${repo.owner}/${repo.repo} was not found or is inaccessible. Check the name and grant the token Contents read/write access to that repository.`,
+      ),
+    );
   const data = repoSchema.safeParse(await reply.json().catch(() => null));
   if (!data.success)
     throw new GitHubError(
@@ -189,8 +197,14 @@ export async function branches(repo: Repo, token: string): Promise<string[]> {
     token,
     repoUrl(repo) + "/branches?per_page=100",
   );
-  if (reply.status === 404) return [];
-  if (!reply.ok) throw describe(reply);
+  if (!reply.ok)
+    throw describe(
+      reply,
+      t(
+        `已找到仓库 ${repo.owner}/${repo.repo}，但无法读取分支列表。请检查令牌对该仓库的 Contents 权限。`,
+        `Repository ${repo.owner}/${repo.repo} was found, but its branches could not be read. Check the token's Contents permissions.`,
+      ),
+    );
   const data = z
     .array(z.object({ name: z.string() }))
     .safeParse(await reply.json().catch(() => null));
@@ -202,7 +216,6 @@ export async function branches(repo: Repo, token: string): Promise<string[]> {
   return data.data.map((branch) => branch.name);
 }
 
-/** 列出一个目录下的文件；目录不存在时视为空目录。 */
 const treeSchema = z.object({
   truncated: z.boolean(),
   tree: z.array(
@@ -215,7 +228,26 @@ export async function listFiles(repo: Repo, token: string) {
   const url =
     repoUrl(repo) + "/git/trees/" + segment(repo.branch) + "?recursive=1";
   const reply = await call(repo, token, url);
-  if (!reply.ok) throw describe(reply);
+  if (reply.status === 404) {
+    // GitHub can return 404 for the Git tree of an existing empty branch.
+    const root = await call(
+      repo,
+      token,
+      repoUrl(repo) + "/contents?ref=" + segment(repo.branch),
+    );
+    if (root.ok) {
+      const entries: unknown = await root.json().catch(() => null);
+      if (Array.isArray(entries) && entries.length === 0) return [];
+    }
+  }
+  if (!reply.ok)
+    throw describe(
+      reply,
+      t(
+        `无法读取分支 ${repo.branch} 的备份目录。请检查该分支是否仍存在，以及令牌的 Contents 权限。`,
+        `Could not read the backup tree on branch ${repo.branch}. Check that the branch still exists and that the token has Contents access.`,
+      ),
+    );
   const files = treeSchema.safeParse(await reply.json().catch(() => null));
   if (!files.success || files.data.truncated)
     throw new GitHubError(
@@ -364,7 +396,14 @@ async function putFile(
     if (target.private && target.default_branch === repo.branch)
       reply = await send();
   }
-  if (!reply.ok) throw describe(reply);
+  if (!reply.ok)
+    throw describe(
+      reply,
+      t(
+        `无法写入 ${repo.owner}/${repo.repo} 的 ${repo.branch} 分支。请检查分支是否存在，以及令牌的 Contents 读写权限。`,
+        `Could not write to ${repo.owner}/${repo.repo} on branch ${repo.branch}. Check that the branch exists and the token has Contents read/write access.`,
+      ),
+    );
   const data = writeSchema.safeParse(await reply.json().catch(() => null));
   if (!data.success)
     throw new GitHubError(
