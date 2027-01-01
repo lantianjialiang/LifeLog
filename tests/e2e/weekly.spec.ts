@@ -1,4 +1,4 @@
-import { mockDailySummary } from "./mock-daily-summary";
+import { generateDailySummary, mockDailySummary } from "./mock-daily-summary";
 import { test, expect } from "@playwright/test";
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
 test("weekly editor previews diary inline and returns without leaving", async ({
@@ -170,4 +170,31 @@ test("monthly calendar week numbers open their week and the selected entry", asy
   // 周记页不再有「每日整理」一栏，直接用节奏条跳到某一天。
   await page.getByRole("link", { name: "2026-12-23", exact: true }).click();
   await expect(page).toHaveURL(/day=2026-12-23/);
+});
+
+test("mobile week review shows themes from daily summaries", async ({
+  page,
+}) => {
+  await mockDailySummary(
+    page,
+    "## 20261221\n\n整理后的正文\n\n## 标签\n\n阿琴、电影",
+  );
+  for (const day of ["2026-12-21", "2026-12-22"]) {
+    await page.goto("/#/today?day=" + day);
+    await page.getByLabel("日记原文").fill("日记原文 " + day);
+    await page.getByLabel("日记原文").blur();
+    await page.getByRole("button", { name: /AI 总结/ }).click();
+    await generateDailySummary(page);
+  }
+  await page.goto("/#/review?tab=week&week=2026-12-21");
+  const themes = page.locator(".themes");
+  await expect(themes).toBeVisible();
+  await expect(themes.getByRole("heading", { name: "主题" })).toBeVisible();
+  await expect(themes.locator(".chips button")).toHaveCount(2);
+  await expect(
+    themes.locator(".chips button", { hasText: "#阿琴" }),
+  ).toContainText("2");
+  await expect(
+    themes.locator(".chips button", { hasText: "#电影" }),
+  ).toContainText("2");
 });

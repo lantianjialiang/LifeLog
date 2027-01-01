@@ -670,6 +670,7 @@ function Week({
             <div className="periodActions">{organizeAction}</div>
           )}
           {journalCard}
+          <Themes days={pages} limit={6} />
         </>
       )}
       {batchStatus && <p role="status">{batchStatus}</p>}
