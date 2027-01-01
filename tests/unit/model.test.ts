@@ -7,6 +7,7 @@ import {
   previousCompactPrompt,
   previousNarrativePrompt,
   previousBlogPrompt,
+  previousStructuredPrompt,
 } from "../../src/infra/ai/local";
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -16,7 +17,9 @@ it("updates the saved stock daily prompt and keeps edited prompts", () => {
   expect(dailyPrompt(previousCompactPrompt)).toBe(defaultPrompt);
   expect(dailyPrompt(previousNarrativePrompt)).toBe(defaultPrompt);
   expect(dailyPrompt(previousBlogPrompt)).toBe(defaultPrompt);
+  expect(dailyPrompt(previousStructuredPrompt)).toBe(defaultPrompt);
   expect(defaultPrompt).toContain("最多 650 字");
+  expect(defaultPrompt).toContain("每件事单独成段，段与段之间空一行");
   for (const section of ["今日纪事", "今日感受", "今日思考", "值得记住的瞬间"])
     expect(defaultPrompt).toContain("## " + section);
   const custom = previousBlogPrompt + "\n记录当天读的书。";

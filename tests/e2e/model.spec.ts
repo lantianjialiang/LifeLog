@@ -144,6 +144,7 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
   const prompt = page.getByLabel("系统提示词");
   await expect(prompt).toHaveValue(/## \{日期8\}/);
   await expect(prompt).toHaveValue(/## 今日纪事/);
+  await expect(prompt).toHaveValue(/每件事单独成段/);
   await expect(prompt).toHaveValue(/## 今日感受/);
   await expect(prompt).toHaveValue(/## 今日思考/);
   await expect(prompt).toHaveValue(/## 值得记住的瞬间/);
