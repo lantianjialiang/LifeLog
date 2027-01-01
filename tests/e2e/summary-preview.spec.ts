@@ -77,7 +77,7 @@ test("mobile diary returns to the same date after model setup and generating", a
   expect(requests).toHaveLength(1);
   expect(requests[0]?.[0]).toMatchObject({ role: "system" });
   expect(requests[0]?.[0]?.content).toContain("## 20241223");
-  expect(requests[0]?.[0]?.content).toContain("最多 120 字");
+  expect(requests[0]?.[0]?.content).toContain("最多 650 字");
   expect(requests[0]?.[0]?.content).toContain("## 标签");
   await expect(page.getByText("去散步了。", { exact: true })).toBeVisible();
 

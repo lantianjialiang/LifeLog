@@ -4,6 +4,7 @@ import {
   endpoint,
   dailyPrompt,
   defaultPrompt,
+  previousCompactPrompt,
   previousBlogPrompt,
 } from "../../src/infra/ai/local";
 afterEach(() => {
@@ -11,7 +12,9 @@ afterEach(() => {
 });
 it("updates the saved stock daily prompt and keeps edited prompts", () => {
   expect(dailyPrompt()).toBe(defaultPrompt);
+  expect(dailyPrompt(previousCompactPrompt)).toBe(defaultPrompt);
   expect(dailyPrompt(previousBlogPrompt)).toBe(defaultPrompt);
+  expect(defaultPrompt).toContain("最多 650 字");
   const custom = previousBlogPrompt + "\n记录当天读的书。";
   expect(dailyPrompt(custom)).toBe(custom);
 });

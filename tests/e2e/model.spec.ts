@@ -144,7 +144,7 @@ test("connection, consent, prompt and key lifetime", async ({ page }) => {
   const prompt = page.getByLabel("系统提示词");
   await expect(prompt).toHaveValue(/## \{日期8\}/);
   await expect(prompt).toHaveValue(/正文只写一段/);
-  await expect(prompt).toHaveValue(/最多 120 字/);
+  await expect(prompt).toHaveValue(/最多 650 字/);
   await expect(prompt).toHaveValue(/## 标签/);
   await expect(prompt).not.toHaveValue(/不压缩、不概括/);
   await prompt.fill("测试提示");
