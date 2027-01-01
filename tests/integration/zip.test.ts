@@ -12,6 +12,7 @@ import {
 } from "@zip.js/zip.js";
 import {
   pack,
+  planBackupVolumes,
   unpack,
   unpackWithPassword,
 } from "../../src/infra/export/archive";
@@ -83,6 +84,57 @@ const photoMeta = {
 const jpeg = Uint8Array.of(0xff, 0xd8, 0xfe, 0xff, 0xd9);
 const photo = { ...photoMeta, image: jpeg.buffer };
 const photoExtras = { weeks: [], reviews: [], photos: [photo] };
+
+it("plans independent encrypted ZIPs without dropping photos or deletion records", async () => {
+  const secondPhoto = {
+    ...photo,
+    id: "11111111-1111-4111-8111-111111111111",
+    day: "2024-03-01",
+    title: "散步",
+    description: "早上的公园",
+  };
+  const deletedId = "22222222-2222-4222-8222-222222222222";
+  const volumes = planBackupVolumes(
+    {
+      records: [p],
+      extras: {
+        ...photoExtras,
+        photos: [photo, secondPhoto],
+        deletedPhotos: [deletedId],
+      },
+    },
+    2300,
+  );
+  const results = [];
+  for (const volume of volumes) {
+    const file = await volume.pack("秘密");
+    expect(file.size).toBeLessThan(2300);
+    results.push(await unpack(file, "秘密"));
+  }
+  expect(results).toHaveLength(4);
+  expect(results.flatMap((result) => result.records)).toEqual([p]);
+  expect(results.flatMap((result) => result.extras?.photos ?? [])).toEqual([
+    photo,
+    secondPhoto,
+  ]);
+  expect(
+    results.flatMap((result) => result.extras?.deletedPhotos ?? []),
+  ).toEqual([deletedId]);
+});
+
+it("plans a single archive for a small backup and detects a photo it cannot preserve", async () => {
+  const payload = { records: [p], extras: photoExtras };
+  expect(planBackupVolumes(payload)).toHaveLength(1);
+  expect(() =>
+    planBackupVolumes({
+      ...payload,
+      extras: {
+        ...photoExtras,
+        photos: [{ ...photo, image: new ArrayBuffer(4) }],
+      },
+    }),
+  ).toThrow();
+});
 
 it("stores JPEG bytes in a password-protected photo-only archive", async () => {
   const password = "照片";

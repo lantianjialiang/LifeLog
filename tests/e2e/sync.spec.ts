@@ -21,6 +21,17 @@ async function mockGitHub(page: Page) {
       });
     if (url.startsWith("https://api.github.com/repos/owner/repo/branches"))
       return route.fulfill({ json: [{ name: "main" }] });
+    if (url.includes("/git/trees/"))
+      return route.fulfill({
+        json: {
+          truncated: false,
+          tree: [...remote].map(([name, file]) => ({
+            path: "lifelog/" + name,
+            type: "blob",
+            sha: file.sha,
+          })),
+        },
+      });
     const blob = /\/git\/blobs\/([^?]+)$/.exec(url);
     if (blob) {
       const sha = decodeURIComponent(blob[1]!);
@@ -62,6 +73,7 @@ async function mockGitHub(page: Page) {
     if (!file) return route.fulfill({ status: 404, body: "missing" });
     return route.fulfill({
       json: {
+        name: name.slice(name.lastIndexOf("/") + 1),
         type: "file",
         encoding: "base64",
         content: encodeBase64(file.text),
@@ -100,11 +112,16 @@ test("connects to a private repository and uploads saved entries", async ({
   await page.getByRole("button", { name: "立即同步" }).click();
   await expect(page.getByText(/已同步/).first()).toBeVisible();
 
-  expect([...remote.keys()].sort()).toEqual(["2024-02.json", "settings.json"]);
-  const body = JSON.parse(remote.get("2024-02.json")!.text);
-  expect(body.format).toBe("lifelog-sync-1");
+  expect([...remote.keys()].sort()).toEqual([
+    "2024/02/2024-02-29-AI整理稿.md",
+    "2024/02/2024-02-29.md",
+    "2024/02/_sync.json",
+    "settings.json",
+  ]);
+  const body = JSON.parse(remote.get("2024/02/_sync.json")!.text);
+  expect(body.format).toBe("lifelog-markdown-1");
   expect(body.days[0].day).toBe("2024-02-29");
-  expect(body.days[0].entries[0].text).toBe("同步原文");
+  expect(remote.get("2024/02/2024-02-29.md")?.text).toBe("同步原文");
 });
 
 test("offers a choice when the cloud copy of a day differs", async ({
@@ -143,8 +160,7 @@ test("offers a choice when the cloud copy of a day differs", async ({
   await expect(page.getByLabel("日记原文")).toHaveValue(/本机原文/);
   await expect(page.getByLabel("日记原文")).toHaveValue(/云端原文/);
 
-  const body = JSON.parse(remote.get("2024-02.json")!.text);
-  expect(body.days[0].entries[0].text).toContain("云端原文");
+  expect(remote.get("2024/02/2024-02-29.md")?.text).toContain("云端原文");
 });
 
 test("fits a narrow screen without horizontal scrolling", async ({ page }) => {

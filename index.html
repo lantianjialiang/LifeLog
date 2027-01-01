@@ -43,13 +43,6 @@
         var timer = setTimeout(function () {
           if (!alive()) fail();
         }, 20000);
-        function button(text) {
-          var b = document.createElement("button");
-          b.textContent = text;
-          b.style.cssText =
-            "appearance:none;border:1px solid #8290ab;border-radius:10px;background:#fff;color:#1b2a47;font:inherit;padding:.55rem .95rem;cursor:pointer";
-          return b;
-        }
         function reset() {
           Promise.resolve()
             .then(function () {
@@ -150,7 +143,7 @@
               : "不支持",
           );
           var databases = safe(
-            indexedDB.databases
+            typeof indexedDB !== "undefined" && indexedDB.databases
               ? indexedDB.databases().then(function (list) {
                   return list.length
                     ? list
@@ -185,33 +178,17 @@
         }
         // 页面一加载就开始收集，用户点按钮时文本已经备好，
         // 剪贴板需要的用户手势不会因为等待而过期。
-        collect();
+        collect().catch(function () {});
         function show(root) {
-          root.textContent = "";
-          var box = document.createElement("div");
-          box.setAttribute("role", "alert");
-          box.style.cssText =
-            "max-width:30rem;margin:12vh auto;padding:0 1.5rem;text-align:left;font:16px/1.7 system-ui,-apple-system,sans-serif;color:#1b2a47";
-          var head = document.createElement("h2");
-          head.textContent = "应用加载失败";
-          head.style.cssText = "font-size:1.2rem;margin:0 0 .6rem";
-          var text = document.createElement("p");
-          text.textContent =
-            "页面没有加载成功。请确认手机能打开 GitHub Pages，再点下面的按钮重试。";
-          text.style.cssText = "margin:0 0 1.1rem;color:#55607a";
-          var note = document.createElement("p");
-          note.style.cssText = "margin:0 0 1.1rem;color:#55607a";
-          var row = document.createElement("div");
-          row.style.cssText = "display:flex;flex-wrap:wrap;gap:.6rem";
-          var again = button("重新加载");
-          var clear = button("清除缓存并重载");
-          var test = button("测试网络连接");
-          var report = button("复制诊断信息");
-          var area = document.createElement("textarea");
-          area.setAttribute("readonly", "");
-          area.hidden = true;
-          area.style.cssText =
-            "width:100%;min-height:7rem;margin:.8rem 0 0;padding:.6rem;border:1px solid #c3cbdd;border-radius:10px;background:#fff;color:#1b2a47;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical";
+          var box = document
+            .getElementById("load-recovery")
+            .content.cloneNode(true);
+          var note = box.querySelector("[role='status']");
+          var again = box.querySelector("[data-reload]");
+          var clear = box.querySelector("[data-clear]");
+          var test = box.querySelector("[data-test]");
+          var report = box.querySelector("[data-report]");
+          var area = box.querySelector("textarea");
           again.onclick = function () {
             location.reload();
           };
@@ -232,28 +209,14 @@
             if (reportText) reveal(reportText);
             else collect().then(reveal);
           };
-          row.appendChild(again);
-          row.appendChild(clear);
-          row.appendChild(test);
-          row.appendChild(report);
-          box.appendChild(head);
-          box.appendChild(text);
-          box.appendChild(row);
-          box.appendChild(note);
-          box.appendChild(area);
-          var hint = document.createElement("p");
-          hint.textContent =
-            "日记保存在本机浏览器里，清除缓存不会删除日记内容。";
-          hint.style.cssText =
-            "margin:1.1rem 0 0;font-size:.85rem;color:#818ba1";
-          box.appendChild(hint);
-          root.appendChild(box);
+          root.replaceChildren(box);
         }
         // 应用真的渲染出来了才算活着。React 挂上却什么都没画出来，同样算坏了。
         function alive() {
           var root = document.getElementById("root");
           if (!root) return false;
-          return !!root.querySelector("main");
+          var main = root.querySelector("main");
+          return !!main && main.getBoundingClientRect().height > 0;
         }
         function fail() {
           var root = document.getElementById("root");
@@ -284,7 +247,38 @@
     </script>
   </head>
   <body>
-    <div id="root">应用加载中，请稍候。若加载失败，请刷新页面。</div>
+    <template id="load-recovery">
+      <div class="recover" role="alert">
+        <h2>应用加载失败</h2>
+        <p class="recoverDetail">
+          可以先备份这台设备上的日记和照片，再尝试恢复应用。
+        </p>
+        <div class="recoverActions">
+          <a class="recoverPrimary" href="./recovery.html">紧急导出日记</a>
+          <button type="button" data-reload>重新加载</button>
+        </div>
+        <p class="recoverHint">
+          请保留主屏幕图标和网站数据，直到确认备份已经保存。
+        </p>
+        <div class="recoverTools">
+          <button type="button" data-clear>清除缓存并重载</button>
+          <button type="button" data-test>测试网络连接</button>
+          <button type="button" data-report>复制诊断信息</button>
+        </div>
+        <p class="recoverDetail recoverNote" role="status"></p>
+        <textarea
+          class="recoverReport"
+          aria-label="诊断信息"
+          readonly
+          hidden
+        ></textarea>
+      </div>
+    </template>
+    <div id="root">
+      应用加载中，请稍候。若一直打不开，可以<a href="./recovery.html"
+        >紧急导出日记</a
+      >。
+    </div>
     <script
       type="module"
       src="/src/app/main.tsx"

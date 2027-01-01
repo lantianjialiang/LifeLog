@@ -212,6 +212,11 @@ function App() {
     settings: "Me",
   };
   const reviewForm = id === "review" && new URLSearchParams(search).has("mode");
+  const homePage =
+    (id === "today" && !new URLSearchParams(search).has("summary")) ||
+    id === "calendar" ||
+    (id === "review" && !reviewForm) ||
+    (id === "settings" && !panel);
   const heading = (
     <h1
       className={
@@ -295,7 +300,7 @@ function App() {
         className={
           standalone
             ? "settings standaloneMain" + (medalHall ? " medalMain" : "")
-            : id
+            : id + (homePage ? " homePage" : "")
         }
       >
         <Status updates={updates}>
@@ -309,15 +314,20 @@ function App() {
           ) : (
             heading
           ))}
-        {data === undefined ? (
-          <p>{t(" 正在打开本地日记… ", " Opening your diary… ")}</p>
-        ) : !data ? (
-          <p role="alert">
-            {t(
-              " 无法打开浏览器存储，请检查可用空间和站点权限。 ",
-              " Cannot open browser storage. Check disk space and site permissions. ",
-            )}
-          </p>
+        {!data ? (
+          <div role={data === null ? "alert" : "status"}>
+            <p>
+              {data === undefined
+                ? t(" 正在打开本地日记… ", " Opening your diary… ")
+                : t(
+                    " 无法打开浏览器存储，请检查可用空间和站点权限。 ",
+                    " Cannot open browser storage. Check disk space and site permissions. ",
+                  )}
+            </p>
+            <a href="./recovery.html">
+              {t("紧急导出日记", "Emergency diary export")}
+            </a>
+          </div>
         ) : id === "today" ? (
           <Editor
             key={search}

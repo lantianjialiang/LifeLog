@@ -179,9 +179,18 @@
   padding-top: 6px;
 }
 
-.modelPrivacy h4 {
+.model .modelPrivacy summary {
+  justify-content: flex-start;
+  padding-inline: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
   font-size: 13px;
   font-weight: 650;
+}
+
+.modelPrivacy details p + p {
+  margin-block-start: 6px;
 }
 
 .model .modelPrompts summary {

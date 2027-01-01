@@ -13,7 +13,22 @@ import { bodyOf, monthPages, type Page } from "../infra/db/local";
 import { photoCounts } from "../infra/db/photos";
 import { dateName, weekday } from "./DayHeader";
 import { AICard } from "./Summary";
+import { linesOf, sections } from "./Reading";
 import { z } from "zod";
+
+function summaryPreview(text: string) {
+  return sections(text)
+    .filter(({ title }) => !title.startsWith("标签"))
+    .flatMap(({ title, body }, index) => [
+      index === 0 && /^(?:\d{8}|\d{4}[-/.]|\d{1,2}月|日期)/.test(title)
+        ? ""
+        : title,
+      ...linesOf(body),
+    ])
+    .filter(Boolean)
+    .join(" ");
+}
+
 function MonthPicker({
   month,
   set,
@@ -180,7 +195,9 @@ export function Calendar({ today }: { today: string }) {
               <div className="desktop">
                 <AICard
                   to={link + "&summary=1"}
-                  description={selected?.summary}
+                  description={
+                    selected?.summary && summaryPreview(selected.summary)
+                  }
                   disabled={!raw}
                 />
               </div>

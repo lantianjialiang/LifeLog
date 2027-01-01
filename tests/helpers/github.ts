@@ -4,8 +4,10 @@ import { decodeBase64, encodeBase64 } from "./base64";
 
 export type Remote = {
   files: Map<string, { text: string; sha: string }>;
+  blobs?: Map<string, string>;
   photos?: Map<string, { bytes: Buffer; sha: string }>;
   failPhotoIndex?: boolean;
+  failMonthIndex?: boolean;
 };
 
 let counter = 0;
@@ -28,6 +30,15 @@ export function installGitHub(remote: Remote, isPrivate = true) {
         });
       if (url.startsWith("https://api.github.com/repos/owner/repo/branches"))
         return Response.json([{ name: "main" }]);
+      if (url.includes("/git/trees/"))
+        return Response.json({
+          truncated: false,
+          tree: [...remote.files].map(([name, file]) => ({
+            path: "lifelog/" + name,
+            type: "blob",
+            sha: file.sha,
+          })),
+        });
       const blob = /\/git\/blobs\/([^?]+)$/.exec(url);
       if (blob) {
         const sha = decodeURIComponent(blob[1]!);
@@ -43,12 +54,13 @@ export function installGitHub(remote: Remote, isPrivate = true) {
         const file = [...remote.files.values()].find(
           (item) => item.sha === sha,
         );
-        if (!file) return new Response("missing", { status: 404 });
+        const text = remote.blobs?.get(sha) ?? file?.text;
+        if (text === undefined) return new Response("missing", { status: 404 });
         return Response.json({
-          content: encodeBase64(file.text),
+          content: encodeBase64(text),
           encoding: "base64",
           sha,
-          size: file.text.length,
+          size: text.length,
         });
       }
       const match = /\/contents\/lifelog(?:\/([^?]+))?(?:\?.*)?$/.exec(url);
@@ -85,13 +97,21 @@ export function installGitHub(remote: Remote, isPrivate = true) {
         };
         if (name === "photos.json" && remote.failPhotoIndex)
           return new Response("retry", { status: 503 });
+        if (name?.endsWith("/_sync.json") && remote.failMonthIndex)
+          return new Response("retry", { status: 503 });
         const current = name ? remote.files.get(name) : undefined;
         if (body.sha && current && current.sha !== body.sha)
           return new Response("conflict", { status: 409 });
         if (!body.sha && current)
           return new Response("exists", { status: 422 });
-        const sha = "sha-" + ++counter;
-        remote.files.set(name!, { text: decodeBase64(body.content), sha });
+        const text = decodeBase64(body.content);
+        const sha = name?.endsWith(".md")
+          ? createHash("sha1")
+              .update(`blob ${Buffer.byteLength(text)}\0${text}`)
+              .digest("hex")
+          : "sha-" + ++counter;
+        (remote.blobs ??= new Map()).set(sha, text);
+        remote.files.set(name!, { text, sha });
         return Response.json({ content: { sha }, commit: { sha } });
       }
       if (!name) {
@@ -106,6 +126,7 @@ export function installGitHub(remote: Remote, isPrivate = true) {
       const file = remote.files.get(name);
       if (!file) return new Response("missing", { status: 404 });
       return Response.json({
+        name: name.slice(name.lastIndexOf("/") + 1),
         type: "file",
         encoding: "base64",
         content: encodeBase64(file.text),

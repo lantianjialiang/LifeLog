@@ -3,7 +3,13 @@ import { Photos } from "./Photos";
 import { registerEditor } from "./backupFlush";
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
-import { useSearchParams, Link } from "react-router-dom";
+import {
+  useSearchParams,
+  useLocation,
+  useNavigate,
+  Link,
+  Navigate,
+} from "react-router-dom";
 import {
   MobileEditor,
   draftSaved,
@@ -14,7 +20,7 @@ import {
 } from "./MobileEditor";
 import { discard } from "../infra/db/local";
 import { useGrowingTextarea } from "./useGrowingTextarea";
-import { DayHeader } from "./DayHeader";
+import { DayHeader, DesktopWeek } from "./DayHeader";
 import { Summary } from "./Summary";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -31,6 +37,10 @@ import {
   type Draft,
 } from "../infra/db/local";
 
+// A diary draft survives in-app history traversal, but opens as the original
+// entry when it is the page the browser loaded.
+const loadedLocationKey = window.history.state?.key;
+
 export function Editor({
   initial,
   today,
@@ -40,7 +50,7 @@ export function Editor({
   today: string;
   focus?: boolean;
 }) {
-  const [day, set] = useState(z.iso.date().safeParse(initial).data ?? today);
+  const day = z.iso.date().safeParse(initial).data ?? today;
   const [mobile, resize] = useState(
     () => matchMedia("(max-width:880px)").matches,
   );
@@ -78,12 +88,21 @@ export function Editor({
     [day],
   );
   const [params] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const summary = params.has("summary");
+  const fromCalendar = summary && params.get("summary") !== "diary";
   const editorData = handoff?.day === day ? handoff : data;
   function select(next: string) {
-    if (next !== day) setHandoff(undefined);
-    set(next);
+    if (next !== day) void navigate("/today?day=" + next, { replace: true });
   }
+  if (
+    summary &&
+    !fromCalendar &&
+    location.state?.fromWriting === true &&
+    location.key === loadedLocationKey
+  )
+    return <Navigate to={"/today?day=" + day} replace />;
   if (day > today)
     return (
       <section className="journal sheet">
@@ -96,7 +115,7 @@ export function Editor({
             {data.page?.summary}
           </div>
         )}
-        <Link className="btn soft" to="/today" onClick={() => set(today)}>
+        <Link className="btn soft" to="/today">
           {t("回到今天", "Back to today")}
         </Link>
       </section>
@@ -104,8 +123,13 @@ export function Editor({
   if (summary && data?.day === day && !data.page)
     return (
       <div className="journal sheet">
-        <Link className="plain" to={"/calendar?day=" + day}>
-          {t(" ‹ 返回日历 ", " ‹ Calendar ")}
+        <Link
+          className="plain"
+          to={(fromCalendar ? "/calendar" : "/today") + "?day=" + day}
+        >
+          {fromCalendar
+            ? t(" ‹ 返回日历 ", " ‹ Calendar ")
+            : t("返回日记", "Back to diary")}
         </Link>
         <h2>
           {day} · {t("AI 总结", "AI summary")}
@@ -129,7 +153,8 @@ export function Editor({
         {...editorData}
         today={today}
         select={select}
-        fromCalendar={summary}
+        summary={summary}
+        fromCalendar={fromCalendar}
         focus={focus && !summary}
         prepareResize={prepareResize}
       />
@@ -141,6 +166,8 @@ export function Editor({
         <Form
           key={day}
           {...editorData}
+          today={today}
+          select={select}
           focus={focus}
           prepareResize={prepareResize}
         />
@@ -152,6 +179,8 @@ export function Editor({
 }
 function Form({
   day,
+  today,
+  select,
   page,
   saved,
   unsaved,
@@ -159,6 +188,8 @@ function Form({
   prepareResize,
 }: {
   day: string;
+  today: string;
+  select: (day: string) => void;
   page?: Page;
   saved?: Draft;
   unsaved?: string;
@@ -332,7 +363,7 @@ function Form({
   }
   const inactive = busy || resizing || dirty;
   return (
-    <>
+    <div className="todayWorkspace">
       <section className="composer">
         <div className="checkIn">
           {base && (
@@ -435,12 +466,15 @@ function Form({
         </div>
         <Photos day={day} />
       </section>
-      <Summary
-        key={bodyRevision}
-        data={data}
-        disabled={inactive}
-        commit={(next) => commit(next, true)}
-      />
-    </>
+      <div className="todayTools">
+        <DesktopWeek day={day} today={today} set={select} />
+        <Summary
+          key={bodyRevision}
+          data={data}
+          disabled={inactive}
+          commit={(next) => commit(next, true)}
+        />
+      </div>
+    </div>
   );
 }

@@ -61,7 +61,14 @@ export function SearchResults({ query }: { query: string }) {
               <Link
                 key={hit.day + "-" + hit.source + "-" + i}
                 className="row"
-                to={"/today?day=" + hit.day}
+                to={
+                  "/today?day=" +
+                  hit.day +
+                  (hit.source === "AI 总结" ? "&summary=1" : "")
+                }
+                state={
+                  hit.source === "AI 总结" ? { fromSearch: true } : undefined
+                }
               >
                 <b>{highlight(hit.day)}</b>
                 <small>

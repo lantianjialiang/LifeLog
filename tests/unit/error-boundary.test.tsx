@@ -22,6 +22,7 @@ describe("Recover", () => {
     expect(html).toContain("测试网络连接");
     expect(html).toContain("复制诊断信息");
     expect(html).toContain("清除缓存不会删除日记内容");
+    expect(html).toContain('href="./recovery.html">紧急导出日记</a>');
   });
 });
 

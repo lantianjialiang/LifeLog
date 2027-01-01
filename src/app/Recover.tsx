@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { t } from "./language";
 import { version } from "../../package.json";
-import "./recover.css";
 
 /**
  * 清掉 Service Worker 与缓存，让下一次加载重新从网络取回应用外壳。
@@ -159,9 +158,20 @@ export function Recover({
       <h2>{title}</h2>
       {detail && <p className="recoverDetail">{detail}</p>}
       <div className="recoverActions">
-        <button className="primary" onClick={() => location.reload()}>
+        <a className="recoverPrimary" href="./recovery.html">
+          {t("紧急导出日记", "Emergency diary export")}
+        </a>
+        <button onClick={() => location.reload()}>
           {t("重新加载", "Reload")}
         </button>
+      </div>
+      <p className="recoverHint">
+        {t(
+          "请先紧急导出。清除缓存不会删除日记内容。删除主屏幕图标或清除网站数据可能导致日记丢失。",
+          "Export first. Clearing the app cache keeps your diary. Removing the Home Screen app or clearing website data can erase it.",
+        )}
+      </p>
+      <div className="recoverTools">
         <button onClick={() => void resetAppShell()}>
           {t("清除缓存并重载", "Clear cache and reload")}
         </button>
@@ -176,7 +186,11 @@ export function Recover({
           {t("复制诊断信息", "Copy diagnostics")}
         </button>
       </div>
-      {note && <p className="recoverDetail">{note}</p>}
+      {note && (
+        <p className="recoverDetail recoverNote" role="status">
+          {note}
+        </p>
+      )}
       {report && (
         <textarea
           className="recoverReport"
@@ -185,12 +199,6 @@ export function Recover({
           aria-label={t("诊断信息", "Diagnostics")}
         />
       )}
-      <p className="recoverHint">
-        {t(
-          "日记保存在本机浏览器里，清除缓存不会删除日记内容。",
-          "Your diary lives in this browser. Clearing the cache keeps it.",
-        )}
-      </p>
     </div>
   );
 }

@@ -527,25 +527,27 @@ export function Model() {
             </datalist>
           </div>
           <div className="modelPrivacy">
-            <h4>{t("数据与密钥", "Data and credentials")}</h4>
             <p>
               {t(
-                "生成总结时，日记会发送给所选服务。请使用可信的 HTTPS 地址和受限密钥。",
-                "AI features send the selected diary material to your provider. Use a trusted HTTPS endpoint and a restricted key.",
+                "生成总结时，所选日记内容会发送给模型服务。",
+                "Generating a summary sends the selected diary material to your model provider.",
               )}
             </p>
-            <p>
-              {t(
-                "默认模型生成失败时，可以确认用另一模型重试。确认仅适用于本次生成。",
-                "If the default model fails, you can confirm a retry with the other model. Confirmation applies only to the current generation.",
-              )}
-            </p>
-            <p>
-              {t(
-                "测试只发「请只回复 OK」，可能产生少量费用。密钥在此浏览器加密保存，请仅在私人设备使用。清空密钥并保存可移除。",
-                "The connection test sends a short message and may incur a small charge. The encrypted key is stored in this browser. Use a private device. Clear the field and save to remove it.",
-              )}
-            </p>
+            <details>
+              <summary>{t("数据与密钥", "Data and credentials")}</summary>
+              <p>
+                {t(
+                  "请使用可信的 HTTPS 地址和受限密钥。测试只发「请只回复 OK」，可能产生少量费用。密钥在此浏览器加密保存，请仅在私人设备使用。清空密钥并保存可移除。",
+                  "Use a trusted HTTPS endpoint and restricted key. The connection test sends a short message and may incur a small charge. This browser stores the encrypted key. Use a private device. Clear the field and save to remove it.",
+                )}
+              </p>
+              <p>
+                {t(
+                  "默认模型生成失败时，可以确认用另一模型重试。确认仅适用于本次生成。",
+                  "If the default model fails, you can confirm a retry with the other model. Confirmation applies only to the current generation.",
+                )}
+              </p>
+            </details>
           </div>
         </div>
         <details className="modelPrompts">

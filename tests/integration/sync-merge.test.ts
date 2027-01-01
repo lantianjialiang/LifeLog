@@ -100,13 +100,13 @@ it("propagates a deletion made on another device", async () => {
     },
     0,
   );
-  await engine.push();
+  await engine.sync();
 
   // 另一台设备删掉了这一天并上传。
-  remote.files.set("2026-12.json", {
+  remote.files.set("2026/12/_sync.json", {
     text: JSON.stringify({
-      format: "lifelog-sync-1",
-      updated: new Date().toISOString(),
+      format: "lifelog-markdown-1",
+      shard: { format: "lifelog-sync-1", updated: new Date().toISOString() },
       days: [],
     }),
     sha: "sha-after-delete",
@@ -132,11 +132,11 @@ it("keeps the local day when a remote deletion is not accepted", async () => {
     },
     0,
   );
-  await engine.push();
-  remote.files.set("2026-12.json", {
+  await engine.sync();
+  remote.files.set("2026/12/_sync.json", {
     text: JSON.stringify({
-      format: "lifelog-sync-1",
-      updated: new Date().toISOString(),
+      format: "lifelog-markdown-1",
+      shard: { format: "lifelog-sync-1", updated: new Date().toISOString() },
       days: [],
     }),
     sha: "sha-after-delete",

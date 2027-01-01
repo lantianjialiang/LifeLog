@@ -92,9 +92,29 @@ main.settings:has(.settingsDetail) > h1 {
   background: var(--surface);
 }
 
+.settingsDetail .backupHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.settingsDetail .backupHeading a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .settingsDetail .backupFields .backupActions {
   padding-block: 0;
   border-block: 0;
+}
+
+@media (max-width: 480px) {
+  .settingsDetail .backupActions > button:first-child {
+    flex-basis: 100%;
+  }
 }
 
 .settingsDetail .backupStatus {

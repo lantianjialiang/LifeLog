@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 test.use({ serviceWorkers: "block" });
 
@@ -65,7 +66,9 @@ test("a failed cursor leaves saved diaries, review and calendar accessible", asy
 test("a failed bundle shows recovery actions instead of a blank page", async ({
   page,
 }) => {
-  await page.route("**/assets/index-*.js", (route) => route.abort());
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => localStorage.setItem("lifelog-theme", "dark"));
+  await page.route("**/assets/*", (route) => route.abort());
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "应用加载失败" }),
@@ -77,6 +80,91 @@ test("a failed bundle shows recovery actions instead of a blank page", async ({
   await expect(
     page.getByRole("button", { name: "测试网络连接" }),
   ).toBeVisible();
+  const exportAction = page.getByRole("link", { name: "紧急导出日记" });
+  await expect(exportAction).toBeInViewport();
+  await expect(page.locator(".recover")).toHaveCSS(
+    "background-color",
+    "rgb(27, 32, 42)",
+  );
+  const exportBox = (await exportAction.boundingBox())!;
+  const reload = (await page
+    .getByRole("button", { name: "重新加载" })
+    .boundingBox())!;
+  expect(exportBox.height).toBeGreaterThanOrEqual(48);
+  expect(exportBox.width).toBe(reload.width);
+  expect(exportBox.y).toBeLessThan(reload.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});
+
+test("emergency export restores a diary and its photo when the whole app bundle fails", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const day = "2024-02-29";
+  const diaryUrl = "/#/today?day=" + day + "&memory=1";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(diaryUrl);
+  await page.getByLabel("日记原文").fill("这篇日记和照片需要从白屏中找回。");
+  await expect(page.getByText("日记已保存", { exact: true })).toBeVisible();
+  await page
+    .locator(".dayPhotos input[type=file]")
+    .setInputFiles("public/icon-192.png");
+  await page.getByRole("button", { name: "icon-192" }).click();
+  await page.getByLabel("照片标题").fill("白屏前的照片");
+  await page.getByLabel("照片说明").fill("与这一天绑定的说明");
+  await page.getByRole("button", { name: "保存照片信息" }).click();
+  await expect(
+    page.getByRole("button", { name: /白屏前的照片/ }),
+  ).toHaveAttribute("aria-expanded", "false");
+
+  await page.route("**/assets/*", (route) => route.abort());
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "应用加载失败" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "紧急导出日记" }).click();
+  await expect(page).toHaveURL(/\/recovery\.html$/);
+  await page.getByLabel(/导出月份/).fill("2024-02");
+  await page.getByRole("button", { name: "准备紧急备份" }).click();
+  const downloaded = page.waitForEvent("download");
+  await page
+    .getByRole("link", { name: /下载 LifeLog-recovery-2024-02\.zip/ })
+    .click();
+  const saved = await downloaded;
+  const buffer = await readFile(await saved.path());
+
+  const restored = await browser.newPage({ baseURL });
+  try {
+    await restored.goto("/#/settings?panel=backup");
+    await restored.getByLabel("选择 ZIP").setInputFiles({
+      name: saved.suggestedFilename(),
+      mimeType: "application/zip",
+      buffer,
+    });
+    await restored.getByRole("button", { name: "确认导入" }).click();
+    await expect(
+      restored.getByRole("status").filter({ hasText: "已导入" }),
+    ).toContainText("1 张照片");
+    await restored.goto(diaryUrl);
+    await expect(restored.getByLabel("日记原文")).toHaveValue(
+      "这篇日记和照片需要从白屏中找回。",
+    );
+    const photo = restored.getByRole("button", { name: /白屏前的照片/ });
+    await expect(photo).toContainText("与这一天绑定的说明");
+    await photo.click();
+    await expect
+      .poll(() =>
+        restored
+          .getByRole("img", { name: "白屏前的照片" })
+          .evaluate((image: HTMLImageElement) => image.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+  } finally {
+    await restored.close();
+  }
 });
 
 test("the recovery page can copy diagnostics for the user", async ({

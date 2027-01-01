@@ -3,7 +3,7 @@ import { flushEditors } from "./backupFlush";
 import { buildBackup, collectBackup } from "../infra/export/snapshot";
 import { saveSnapshot } from "../infra/export/snapshots";
 import { hasToken } from "../infra/sync/config";
-import { push } from "../infra/sync/engine";
+import { sync } from "../infra/sync/engine";
 import { interfaceStyle, theme } from "./theme";
 import { language } from "./language";
 import { readProfile } from "./Profile";
@@ -14,6 +14,8 @@ export type AutoBackupResult = {
   days: number;
   local: boolean;
   remote: boolean;
+  remotePending?: boolean;
+  remoteError?: string;
   skippedPhotos?: number;
   error?: string;
 };
@@ -72,25 +74,34 @@ export async function autoBackup(
       },
     });
     result.skippedPhotos = skippedPhotos;
-    // 先上传远端再存本机：本机空间不够时，至少还有一份在别处。
-    if (options.remote && hasToken()) {
-      try {
-        await push({
-          language: language(),
-          theme: theme(),
-          style: interfaceStyle(),
-          profile: readProfile(),
-        });
-        result.remote = true;
-      } catch {
-        // 远端没传上去不算失败，本机备份还在。
-      }
-    }
-    await saveSnapshot(blob, result.days);
+    await saveSnapshot(blob, result.days, skippedPhotos);
     result.local = true;
     if (options.download) downloadBlob(blob);
   } catch (error) {
     result.error = error instanceof Error ? error.message : String(error);
+  }
+  if (options.remote && hasToken()) {
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const remote = await Promise.race([
+        sync({
+          language: language(),
+          theme: theme(),
+          style: interfaceStyle(),
+          profile: readProfile(),
+        }),
+        new Promise<undefined>((resolve) => {
+          deadline = setTimeout(() => resolve(undefined), 4000);
+        }),
+      ]);
+      result.remote = remote?.pending === 0;
+      result.remotePending = !result.remote;
+    } catch (error) {
+      result.remoteError =
+        error instanceof Error ? error.message : String(error);
+    } finally {
+      if (deadline) clearTimeout(deadline);
+    }
   }
   publish(result);
   return result;
@@ -114,43 +125,52 @@ const gap = 10 * 60 * 1000;
 const delay = 8000;
 /** 一直写个不停时，最多等这么久就必须打一份。 */
 const maxWait = 60000;
-let last = 0;
-let timer: ReturnType<typeof setTimeout> | undefined;
-
 /** 数据有变化就延迟打一份本机备份，升级或崩溃前总有一份是近的。 */
 export function startAutoBackup() {
   const changed = (keys: Record<string, unknown>) =>
     Object.keys(keys).some((key) => key.startsWith("idb://LifeLogLocal/"));
+  let last = 0;
   let pending = 0;
-  const schedule = () => {
+  let running = false;
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const arm = () => {
+    if (!pending || running || stopped) return;
     const now = Date.now();
-    if (!pending) pending = now;
     if (timer) clearTimeout(timer);
-    // 一直写个不停时定时器会被永远推迟，所以留一个最长的等待。
-    const waited = now - pending;
+    const due = Math.max(last + gap, Math.min(now + delay, pending + maxWait));
     timer = setTimeout(
       () => {
         timer = undefined;
         pending = 0;
-        if (Date.now() - last < gap) return;
+        running = true;
         void autoBackup().then((result) => {
-          // 只有真的备份成功才占用这十分钟。
+          running = false;
           if (result.local) last = Date.now();
+          arm();
         });
       },
-      waited >= maxWait ? 0 : delay,
+      Math.max(0, due - now),
     );
+  };
+  const schedule = () => {
+    if (!pending) pending = Date.now();
+    arm();
   };
   const onChange = (keys: Record<string, unknown>) => {
     if (changed(keys)) schedule();
   };
+  const visible = () => {
+    if (!document.hidden) schedule();
+  };
   Dexie.on("storagemutated").subscribe(onChange);
   window.addEventListener("online", schedule);
-  document.addEventListener("visibilitychange", schedule);
+  document.addEventListener("visibilitychange", visible);
   return () => {
+    stopped = true;
     if (timer) clearTimeout(timer);
     Dexie.on("storagemutated").unsubscribe(onChange);
     window.removeEventListener("online", schedule);
-    document.removeEventListener("visibilitychange", schedule);
+    document.removeEventListener("visibilitychange", visible);
   };
 }

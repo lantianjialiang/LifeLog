@@ -23,8 +23,14 @@ test("offline reboot and static cache only", async ({ page, context }) => {
     return paths;
   });
   expect(urls).toContain("/index.html");
+  expect(urls).toContain("/recovery.html");
+  expect(urls).toContain("/recovery.js");
   for (const url of urls)
     expect(url).toMatch(
-      /^\/(index\.html|(?:apple-touch-icon|icon-(?:192|512|maskable-512))\.png|assets\/[\w.-]+\.(css|js)|manifest\.webmanifest)$/,
+      /^\/(index\.html|recovery\.(?:html|js)|(?:apple-touch-icon|icon-(?:192|512|maskable-512))\.png|assets\/[\w.-]+\.(css|js)|manifest\.webmanifest)$/,
     );
+  await page.goto("/recovery.html");
+  await expect(
+    page.getByRole("button", { name: "准备紧急备份" }),
+  ).toBeEnabled();
 });

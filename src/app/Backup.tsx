@@ -3,7 +3,7 @@ import { ActionIcon } from "./ActionIcon";
 import { t, language, locale } from "./language";
 import { useEffect, useState } from "react";
 import { type backupDates, type Content } from "../infra/db/local";
-import { buildBackup, collectBackup } from "../infra/export/snapshot";
+import { collectBackup } from "../infra/export/snapshot";
 import { latestSnapshot } from "../infra/export/snapshots";
 import {
   autoBackupState,
@@ -20,9 +20,17 @@ import { stamp } from "../domain/dates";
 import { useConfig, restoreCloud } from "./Model";
 import { readProfile } from "./Profile";
 import { theme, interfaceStyle } from "./theme";
-import type { CloudSettings } from "../infra/export/archive";
+import type { BackupVolume, CloudSettings } from "../infra/export/archive";
 import type { BackupSettings } from "../infra/export/schema";
 const DAY = 86400000;
+type ExportBatch = {
+  volumes: BackupVolume[];
+  base: string;
+  password: string;
+  exported: number;
+  month: string;
+  next: number;
+};
 export function useBackup(
   dates: Awaited<ReturnType<typeof backupDates>> | null | undefined,
   restoreSettings: (value: BackupSettings) => void,
@@ -48,6 +56,8 @@ export function useBackup(
     [message, msg] = useState(""),
     [pending, ask] = useState(0);
   const [password, setPassword] = useState("");
+  const [month, setMonth] = useState("");
+  const [batch, setBatch] = useState<ExportBatch>();
   const oldest = dates?.first ?? 0;
   const last = Number(localStorage.getItem("backup-confirmed"));
   const first = Number(localStorage.getItem("backup-first"));
@@ -73,119 +83,170 @@ export function useBackup(
   }, [oldest, first]);
   const age = Math.floor((now - (last || first || now)) / DAY);
   const due = age >= 7 && (dates?.last ?? 0) > last;
-  async function download() {
+  const validMonth = !month || /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month);
+  async function downloadVolume(current: ExportBatch) {
+    const file = await current.volumes[current.next]!.pack(current.password);
+    const number = current.next + 1;
+    const count = current.volumes.length;
+    const suffix = count === 1 ? "" : "-" + number + "-of-" + count;
+    downloadBlob(file, current.base + suffix + ".zip");
+    if (number < count) {
+      setBatch({ ...current, next: number });
+      return;
+    }
+    setBatch(undefined);
+    if (!current.month) ask(current.exported);
+    else
+      msg(
+        t(
+          "请检查下载目录，确认已保存所选月份的全部 ZIP。",
+          "Check your downloads and verify all ZIPs for the selected month were saved.",
+        ),
+      );
+  }
+  async function download(selectedMonth = "") {
     lock(true);
     msg("");
+    ask(0);
     try {
       await flushEditors();
       const exported = Date.now();
-      const payload = await collectBackup();
-      const days = payload.records;
-      const { weeks, reviews } = payload.extras;
-      const photos = payload.extras.photos ?? [];
-      const drafts = payload.extras.drafts ?? [];
-      const trash = payload.extras.trash ?? [];
+      const payload = await collectBackup(selectedMonth || undefined);
+      const { weeks, reviews, photos, drafts, trash } = payload.extras;
+      const { planBackupVolumes } = await import("../infra/export/archive");
+      const volumes = planBackupVolumes(
+        selectedMonth
+          ? payload
+          : {
+              ...payload,
+              cloud: config.model ? config : undefined,
+              extras: {
+                ...payload.extras,
+                settings: {
+                  language: language(),
+                  theme: theme(),
+                  style: interfaceStyle(),
+                  profile: readProfile(),
+                },
+              },
+            },
+      );
+      if (!volumes.length) {
+        msg(
+          t(
+            "所选月份没有可导出的内容。",
+            "The selected month has no content to export.",
+          ),
+        );
+        return;
+      }
+      const scope = selectedMonth || t("全部时间", "All dates");
+      const count = volumes.length;
       const encryption = password
         ? t(
-            "将用压缩密码加密，请记牢密码，忘记后无法恢复。",
-            " The archive is encrypted with your password. It cannot be recovered if you forget it.",
+            "每个 ZIP 都使用同一密码。请记牢密码，忘记后无法恢复。",
+            "Every ZIP uses the same password. Keep it safe so you can restore the backup.",
           )
-        : "";
+        : t("请妥善保管明文 ZIP。", "Keep the unencrypted ZIPs safe.");
       if (
         !confirm(
           t(
-            "导出 " +
-              days.length +
-              " 天的明文日记、" +
-              weeks.length +
-              " 篇周记和 " +
-              reviews.length +
-              " 份回顾总结、" +
-              drafts.length +
-              " 份草稿、" +
-              trash.length +
-              " 条最近删除、" +
-              photos.length +
-              " 张照片，以及头像、昵称和界面设置。不含未保存的预览。" +
-              (config.model
-                ? "包含云端模型名称、接口地址和提示词，不含 API Key。"
-                : "") +
-              (days.some((p) => p.stale) ? "部分总结对应旧原文。" : "") +
+            `${scope}将导出为 ${count} 个 ZIP，包含 ${payload.records.length} 天的日记、${weeks.length} 篇周记、${reviews.length} 份回顾总结、${drafts?.length ?? 0} 份草稿、${trash?.length ?? 0} 条最近删除和 ${photos?.length ?? 0} 张照片。` +
+              (selectedMonth
+                ? ""
+                : "也包含个人资料和界面设置。" +
+                  (config.model
+                    ? "包含已保存的模型配置，不含 API Key。"
+                    : "")) +
               encryption +
-              "请妥善保管，继续吗？",
-            "Export " +
-              days.length +
-              " days of plain-text diary entries, " +
-              weeks.length +
-              " weekly journals and " +
-              reviews.length +
-              " reviews, " +
-              drafts.length +
-              " drafts, " +
-              trash.length +
-              " recently deleted entries, " +
-              photos.length +
-              " photos, profile and interface settings. Unsaved previews are excluded." +
-              (config.model
-                ? " Model name, endpoint and prompts are included; API keys are not."
-                : "") +
-              (days.some((p) => p.stale)
-                ? " Some summaries match an older version of the entry."
-                : "") +
+              "继续吗？",
+            `${scope} · ${count} ZIP(s) with ${payload.records.length} diary days, ${weeks.length} weekly journals, ${reviews.length} reviews, ${drafts?.length ?? 0} drafts, ${trash?.length ?? 0} recently deleted entries and ${photos?.length ?? 0} photos. ` +
+              (selectedMonth
+                ? ""
+                : "Profile and preferences are included. " +
+                  (config.model
+                    ? "Saved model settings are included. API keys are excluded. "
+                    : "")) +
               encryption +
-              " Keep the file safe. Continue?",
+              " Continue?",
           ),
         )
       )
         return;
-      const { blob: file, skippedPhotos } = await buildBackup(
-        {
-          records: days,
-          cloud: config.model ? config : undefined,
-          extras: {
-            ...payload.extras,
-            settings: {
-              language: language(),
-              theme: theme(),
-              style: interfaceStyle(),
-              profile: readProfile(),
-            },
-          },
-        },
+      const current = {
+        volumes,
+        base: "LifeLog-" + (selectedMonth || stamp(new Date(exported)).day),
         password,
-      );
-      if (skippedPhotos)
-        msg(
-          t(
-            skippedPhotos + " 张照片损坏或超出体积上限，没有写进归档。",
-            skippedPhotos +
-              " photos were invalid or too large and are not in the archive.",
-          ),
-        );
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(file);
-      link.download = "LifeLog-" + stamp(new Date()).day + ".zip";
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-      ask(exported);
-    } catch {
-      msg(
-        t(
-          "导出失败，请检查存储空间。归档和解压内容各限 64 MiB。",
-          "Export failed. Check storage space. Archive and unpacked content are each limited to 64 MiB.",
-        ),
-      );
+        exported,
+        month: selectedMonth,
+        next: 0,
+      };
+      setBatch(current);
+      await downloadVolume(current);
+    } catch (error) {
+      reportExportError(error);
     } finally {
       lock(false);
     }
   }
-  const button = (
-    <button disabled={busy} onClick={() => void download()}>
+  function reportExportError(error: unknown) {
+    const detail = error instanceof Error ? error.message : "";
+    msg(
+      t(
+        `导出失败。${detail ? " " + detail : ""}`,
+        `Export failed.${detail ? " " + detail : ""}`,
+      ),
+    );
+  }
+  async function nextVolume(current: ExportBatch) {
+    lock(true);
+    msg("");
+    try {
+      await downloadVolume(current);
+    } catch (error) {
+      reportExportError(error);
+    } finally {
+      lock(false);
+    }
+  }
+  const button = (selectedMonth = "") => (
+    <button
+      disabled={busy || !!batch || (!!selectedMonth && !validMonth)}
+      onClick={() => void download(selectedMonth)}
+    >
       <ActionIcon kind="download" />
       {busy ? t("正在导出…", "Exporting…") : t("导出备份", "Export backup")}
     </button>
+  );
+  const scopeField = (
+    <div className="backupPassword">
+      <label htmlFor="backup-month">{t("导出月份", "Export month")}</label>
+      <input
+        id="backup-month"
+        type="month"
+        pattern="[0-9]{4}-(0[1-9]|1[0-2])"
+        placeholder="YYYY-MM"
+        aria-describedby="backup-month-help"
+        value={month}
+        disabled={busy || !!batch}
+        onChange={(event) => setMonth(event.target.value)}
+      />
+      {month && (
+        <button
+          type="button"
+          disabled={busy || !!batch}
+          onClick={() => setMonth("")}
+        >
+          {t("改为导出全部", "Switch to all dates")}
+        </button>
+      )}
+      <small id="backup-month-help">
+        {t(
+          "留空导出全部。周记按周一所属月份导出。",
+          "Leave blank to export all dates. Weekly journals use the month of their Monday.",
+        )}
+      </small>
+    </div>
   );
   const passwordField = (
     <label className="backupPassword">
@@ -195,19 +256,46 @@ export function useBackup(
         autoComplete="new-password"
         value={password}
         aria-label={t("压缩密码", "Archive password")}
-        placeholder={t(
-          "留空则不加密，导入时优先尝试这个密码",
-          "Leave empty for no password. Imports try this password first.",
-        )}
+        aria-describedby="backup-password-help"
         onChange={(event) => setPassword(event.target.value)}
       />
+      <small id="backup-password-help">
+        {t(
+          "留空则不加密。导入时会先尝试此密码。",
+          "Leave blank for an unencrypted ZIP. Import tries this password first.",
+        )}
+      </small>
     </label>
   );
-  const notice = pending ? (
+  const notice = batch ? (
+    <div className="notice" role="status">
+      {message ||
+        t(
+          `请依次下载 ${batch.volumes.length} 个 ZIP。每个 ZIP 均可单独导入。`,
+          `Download all ${batch.volumes.length} ZIPs in order. Each imports on its own.`,
+        )}
+      <button disabled={busy} onClick={() => void nextVolume(batch)}>
+        <ActionIcon kind="download" />
+        {t(
+          `下载第 ${batch.next + 1} / ${batch.volumes.length} 卷`,
+          `Download volume ${batch.next + 1} of ${batch.volumes.length}`,
+        )}
+      </button>
+      <button
+        disabled={busy}
+        onClick={() => {
+          setBatch(undefined);
+          msg("");
+        }}
+      >
+        {t("取消导出", "Cancel export")}
+      </button>
+    </div>
+  ) : pending ? (
     <div className="notice">
       {t(
-        " 请检查下载目录，确认 ZIP 已保存。 ",
-        " Check your downloads and confirm the ZIP was saved. ",
+        " 请检查下载目录，确认全部 ZIP 已保存。 ",
+        " Check your downloads and confirm all ZIPs were saved. ",
       )}
       <button
         onClick={() => {
@@ -241,7 +329,7 @@ export function useBackup(
             (age === 1 ? " day" : " days") +
             " since your last confirmed backup.",
         )}
-        {button}
+        {button()}
         <button
           onClick={() => {
             localStorage.setItem("backup-later", String(Date.now() + DAY));
@@ -253,7 +341,8 @@ export function useBackup(
       </div>
     ) : null;
   return {
-    button,
+    button: button(month),
+    scopeField,
     password,
     passwordField,
     restoreSettings,
@@ -292,12 +381,24 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
     [choices, choose] = useState<Record<string, Choice>>({});
   const [info, msg] = useState(""),
     [busy, lock] = useState(false);
-  const [auto, setAuto] = useState<{ at: number; days: number }>();
+  const [auto, setAuto] = useState<{
+    at: number;
+    days: number;
+    skippedPhotos?: number;
+  }>();
   const [autoError, setAutoError] = useState("");
   useEffect(() => {
     const refresh = () =>
       void latestSnapshot().then((item) =>
-        setAuto(item ? { at: item.at, days: item.days } : undefined),
+        setAuto(
+          item
+            ? {
+                at: item.at,
+                days: item.days,
+                skippedPhotos: item.skippedPhotos,
+              }
+            : undefined,
+        ),
       );
     refresh();
     // 自动备份失败要看得见，不能只悄悄失败。
@@ -394,6 +495,12 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
           ` Imported ${p.extras.photos.length} photos and skipped ${p.skippedPhotos ?? 0}.`,
         );
       }
+      if (p.extras?.deletedPhotos?.length) {
+        result += t(
+          ` 已导入 ${p.extras.deletedPhotos.length} 条照片删除记录。`,
+          ` Imported ${p.extras.deletedPhotos.length} photo deletion records.`,
+        );
+      }
       msg(
         t(
           "已导入 " +
@@ -432,11 +539,16 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
   }
   return (
     <section className="backups">
-      <h2>{t("本地备份", "Local backups")}</h2>
+      <div className="backupHeading">
+        <h2>{t("本地备份", "Local backups")}</h2>
+        <a className="plain" href="./recovery.html">
+          {t("紧急导出", "Emergency export")}
+        </a>
+      </div>
       <p>
         {t(
-          " 日记保存在此浏览器，清除浏览数据会丢失。 ",
-          " Your diary is stored in this browser. Back it up before clearing browser data. ",
+          "将日记和照片导出为 ZIP，存到「文件」或电脑。",
+          "Export your diary and photos as a ZIP and save it to Files or a computer.",
         )}
       </p>
       <p role="status">
@@ -474,7 +586,13 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
           ? new Date(auto.at).toLocaleString(locale()) +
             " · " +
             auto.days +
-            t(" 天", " days")
+            t(" 天", " days") +
+            (auto.skippedPhotos
+              ? t(
+                  ` · 部分备份，缺少 ${auto.skippedPhotos} 张照片`,
+                  ` · Partial backup, ${auto.skippedPhotos} photos missing`,
+                )
+              : "")
           : t("还没有", "not yet")}
       </p>
       {autoError && (
@@ -505,6 +623,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
             )}
           </button>
         )}
+        {backup.scopeField}
         {backup.passwordField}
         <div className="backupActions">
           {backup.button}
@@ -588,6 +707,14 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
               {t(
                 `可新增 ${plan.extras.photos.length} 张照片，跳过已有或已删除的 ${plan.skippedPhotos ?? 0} 张。`,
                 `Can add ${plan.extras.photos.length} photos. ${plan.skippedPhotos ?? 0} existing or deleted photos will be skipped.`,
+              )}
+            </p>
+          )}
+          {!!plan.extras?.deletedPhotos?.length && (
+            <p>
+              {t(
+                `包含 ${plan.extras.deletedPhotos.length} 条照片删除记录，可防止从旧备份中恢复这些照片。`,
+                `Includes ${plan.extras.deletedPhotos.length} photo deletion records, which prevent those photos from being restored from older backups.`,
               )}
             </p>
           )}
@@ -720,6 +847,7 @@ export function Backup({ backup }: { backup: ReturnType<typeof useBackup> }) {
                 busy ||
                 plan.conflicts.some((c) => !choices[c.local.day]) ||
                 (!plan.fresh.length &&
+                  !plan.extras?.deletedPhotos?.length &&
                   !plan.conflicts.length &&
                   !plan.extras?.weeks.length &&
                   !plan.extras?.reviews.length &&

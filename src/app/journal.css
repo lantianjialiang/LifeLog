@@ -222,7 +222,7 @@
 .recap {
   background: var(--surface);
   padding: 24px;
-  max-width: 760px;
+  max-width: var(--desktop-home-width);
   border-radius: 20px;
   position: relative;
 }

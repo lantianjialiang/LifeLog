@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ProfileAvatar, readProfile } from "./Profile";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { version } from "../../package.json";
 import { MedalLink, type useWritingStats } from "./Medals";
 import { Backup, type useBackup } from "./Backup";
@@ -285,17 +285,27 @@ export function MePanel({
   panel: Exclude<Panel, "medals" | "profile">;
   backup: BackupState;
 }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const fromDiary = panel === "model" && location.state?.fromDiary === true;
   return (
     <div className="mePanel settingsDetail">
-      <Link
-        className="meBack"
-        to={panel === "sync" ? "/settings?panel=backup" : "/settings"}
-      >
-        <ActionIcon kind="back" />
-        {panel === "sync"
-          ? t("返回数据与备份", "Back to data and backups")
-          : t("返回我", "Back to Me")}
-      </Link>
+      {fromDiary ? (
+        <button className="plain meBack" onClick={() => void navigate(-1)}>
+          <ActionIcon kind="back" />
+          {t("返回日记", "Back to diary")}
+        </button>
+      ) : (
+        <Link
+          className="meBack"
+          to={panel === "sync" ? "/settings?panel=backup" : "/settings"}
+        >
+          <ActionIcon kind="back" />
+          {panel === "sync"
+            ? t("返回数据与备份", "Back to data and backups")
+            : t("返回我", "Back to Me")}
+        </Link>
+      )}
       {panel === "model" && <Model />}
       {panel === "backup" && (
         <>

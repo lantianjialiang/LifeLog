@@ -12,7 +12,9 @@ test("the backup panel puts local backups first and aligns both forms", async ({
     "GitHub 同步",
   ]);
   // 本地备份的输入框和按钮要和 GitHub 那边的输入框和按钮对齐。
-  const local = await page.locator(".backupPassword input").boundingBox();
+  const local = await page
+    .getByLabel("压缩密码", { exact: true })
+    .boundingBox();
   const remote = await page.locator(".syncFields input").first().boundingBox();
   const localButton = await page
     .locator(".backupActions button")

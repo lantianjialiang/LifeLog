@@ -3,7 +3,7 @@
   place-items: center;
   border-radius: 7px;
   color: var(--accent);
-  font-size: 11px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .rhythmWeek:hover {
@@ -21,6 +21,13 @@
     center/18px no-repeat
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E"),
     linear-gradient(135deg, #c5adff, #8164dd);
+}
+.calDetail .aiHead p {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 @media (max-width: 880px) {
   main:is(.calendar, .review):not(:has(.journalEditor)) {
@@ -40,7 +47,15 @@
     border: none;
     background: var(--surface);
     border-radius: 24px;
-    padding-inline: 16px;
+    padding-inline: 44px 16px;
+  }
+  .rhythmGrid .rhythmCell {
+    height: auto;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .rhythmGrid .rhythmHead {
+    font-size: 12px;
   }
   [data-style="colorful"] .calendar .dates button {
     min-width: 0;
@@ -70,6 +85,16 @@
 @media (min-width: 881px) {
   .recap :is(.rhythm, .periodList) {
     padding: 0;
+  }
+  .calendar .calendarGrid {
+    align-items: start;
+    min-height: 0;
+  }
+  .calendar .calendarPanel {
+    min-height: 0;
+  }
+  .calendar .dates {
+    grid-auto-rows: minmax(64px, auto);
   }
 }
 

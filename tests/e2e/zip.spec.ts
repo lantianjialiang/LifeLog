@@ -21,10 +21,15 @@ test("a photo-only ZIP restores the image and caption in a clean browser", async
     "false",
   );
   await page.goto("/#/settings?panel=backup");
+  await page.getByLabel("导出月份").fill("2024-02");
   page.once("dialog", (dialog) => dialog.accept());
   const downloaded = page.waitForEvent("download");
   await page.getByRole("button", { name: "导出备份" }).click();
-  const buffer = await readFile(await (await downloaded).path());
+  const download = await downloaded;
+  expect(download.suggestedFilename()).toBe("LifeLog-2024-02.zip");
+  const buffer = await readFile(await download.path());
+  await expect(page.getByText(/所选月份的全部 ZIP/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "已保存备份" })).toHaveCount(0);
   const other = await browser.newPage({ baseURL });
   try {
     await other.goto("/#/settings?panel=backup");
@@ -48,6 +53,60 @@ test("a photo-only ZIP restores the image and caption in a clean browser", async
   } finally {
     await other.close();
   }
+});
+
+test("a split backup waits for the final ZIP before asking for confirmation", async ({
+  page,
+}) => {
+  await page.goto("/#/settings?panel=backup");
+  const exportButton = page.getByRole("button", { name: "导出备份" });
+  await expect(exportButton).toBeVisible();
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("LifeLogLocal");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("photos", "readwrite");
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+        const photos = tx.objectStore("photos");
+        const image = new Uint8Array(7 * 1024 * 1024);
+        image.set([0xff, 0xd8]);
+        image.set([0xff, 0xd9], image.length - 2);
+        for (let i = 0; i < 5; i++) {
+          photos.put({
+            id: crypto.randomUUID(),
+            day: "2024-02-29",
+            added: i,
+            image: image.buffer,
+            title: "照片 " + i,
+            description: "",
+          });
+        }
+      });
+    } finally {
+      db.close();
+    }
+  });
+  page.once("dialog", (dialog) => dialog.accept());
+  const first = page.waitForEvent("download");
+  await exportButton.click();
+  expect((await first).suggestedFilename()).toMatch(/-1-of-2\.zip$/);
+  const saved = page.getByRole("button", { name: "已保存备份" });
+  await expect(saved).toHaveCount(0);
+  expect(
+    await page.evaluate(() => localStorage.getItem("backup-confirmed")),
+  ).toBeNull();
+  const second = page.waitForEvent("download");
+  await page.getByRole("button", { name: "下载第 2 / 2 卷" }).click();
+  expect((await second).suggestedFilename()).toMatch(/-2-of-2\.zip$/);
+  await saved.click();
+  expect(
+    await page.evaluate(() => localStorage.getItem("backup-confirmed")),
+  ).toMatch(/^\d+$/);
 });
 
 test("download offline, restore in clean browser and reject duplicate", async ({

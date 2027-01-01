@@ -164,7 +164,9 @@ function fromBase64(value: string) {
   const binary = atob(value.replace(/\s/g, ""));
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+    bytes,
+  );
 }
 
 /** 读取仓库信息，同时确认它是私有仓库。 */
@@ -201,21 +203,32 @@ export async function branches(repo: Repo, token: string): Promise<string[]> {
 }
 
 /** 列出一个目录下的文件；目录不存在时视为空目录。 */
-export async function listFiles(repo: Repo, token: string, path: string) {
-  const url = pathUrl(repo, path) + "?ref=" + segment(repo.branch);
+const treeSchema = z.object({
+  truncated: z.boolean(),
+  tree: z.array(
+    z.object({ path: z.string(), type: z.string(), sha: z.string() }),
+  ),
+});
+
+/** Read the whole backup layout from one tree, at a single branch revision. */
+export async function listFiles(repo: Repo, token: string) {
+  const url =
+    repoUrl(repo) + "/git/trees/" + segment(repo.branch) + "?recursive=1";
   const reply = await call(repo, token, url);
-  if (reply.status === 404) return [];
   if (!reply.ok) throw describe(reply);
-  const body: unknown = await reply.json().catch(() => null);
-  const files = Array.isArray(body)
-    ? z.array(fileSchema).safeParse(body)
-    : z.array(fileSchema).safeParse([]);
-  if (!files.success)
+  const files = treeSchema.safeParse(await reply.json().catch(() => null));
+  if (!files.success || files.data.truncated)
     throw new GitHubError(
       reply.status,
-      t("无法读取仓库目录。", "Could not read the repository folder."),
+      t(
+        "无法完整读取 GitHub 同步目录。",
+        "Could not read the complete GitHub sync folder.",
+      ),
     );
-  return files.data.filter((file) => file.name.endsWith(".json"));
+  const prefix = folder + "/";
+  return files.data.tree
+    .filter(({ type, path }) => type === "blob" && path.startsWith(prefix))
+    .map(({ path, sha }) => ({ name: path.slice(prefix.length), sha }));
 }
 
 /**

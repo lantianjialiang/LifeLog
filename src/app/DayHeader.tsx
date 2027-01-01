@@ -29,75 +29,76 @@ export function nextWeek(day: string, today: string) {
       ? today
       : shiftDay(day, 7);
 }
-export function DayHeader({
-  day,
-  set,
-  today,
-}: {
+type DayNavigation = {
   day: string;
   set: (day: string) => void;
   today: string;
-}) {
+};
+
+export function DayHeader({ day, set, today }: DayNavigation) {
   return (
-    <>
-      <div className="dateHeader">
-        <div>
-          <label className="picker">
-            <span className="dateYear">
-              {t(day.slice(0, 4) + "年", day.slice(0, 4))}
-            </span>
-            {dateName(day)} <span className="dateWeekday">{weekday(day)}</span>
-            {day === today && (
-              <span className="todayFlag">{t("今天", "Today")}</span>
-            )}
-            <input
-              aria-label={t("日记日期", "Diary date")}
-              type="date"
-              max={today}
-              value={day}
-              onChange={(e) => {
-                if (
-                  e.target.value <= today &&
-                  /^\d{4}-\d\d-\d\d$/.test(e.target.value)
-                )
-                  set(e.target.value);
-              }}
-            />
-          </label>
-        </div>
+    <div className="dateHeader">
+      <div>
+        <label className="picker">
+          <span className="dateYear">
+            {t(day.slice(0, 4) + "年", day.slice(0, 4))}
+          </span>
+          {dateName(day)} <span className="dateWeekday">{weekday(day)}</span>
+          {day === today && (
+            <span className="todayFlag">{t("今天", "Today")}</span>
+          )}
+          <input
+            aria-label={t("日记日期", "Diary date")}
+            type="date"
+            max={today}
+            value={day}
+            onChange={(e) => {
+              if (
+                e.target.value <= today &&
+                /^\d{4}-\d\d-\d\d$/.test(e.target.value)
+              )
+                set(e.target.value);
+            }}
+          />
+        </label>
+      </div>
+      <button
+        className={day === today ? "mobile" : ""}
+        onClick={() => set(today)}
+      >
+        {t(" 回到今天 ", " Back to today ")}
+      </button>
+    </div>
+  );
+}
+
+export function DesktopWeek({ day, set, today }: DayNavigation) {
+  return (
+    <section className="week">
+      <div className="weekTop">
+        <h3>
+          {range(day, "week").from === range(today, "week").from
+            ? t("本周", "This week")
+            : dateName(range(day, "week").from) +
+              " – " +
+              dateName(range(day, "week").to)}
+        </h3>
         <button
-          className={day === today ? "mobile" : ""}
-          onClick={() => set(today)}
+          aria-label={t("上一周", "Previous week")}
+          onClick={() => set(shiftDay(day, -7))}
         >
-          {t(" 回到今天 ", " Back to today ")}
+          ‹
+        </button>
+        <button
+          aria-label={t("下一周", "Next week")}
+          disabled={!nextWeek(day, today)}
+          onClick={() => set(nextWeek(day, today) ?? day)}
+        >
+          ›
         </button>
       </div>
-      <section className="week">
-        <div className="weekTop">
-          <h3>
-            {range(day, "week").from === range(today, "week").from
-              ? t("本周", "This week")
-              : dateName(range(day, "week").from) +
-                " – " +
-                dateName(range(day, "week").to)}
-          </h3>
-          <button
-            aria-label={t("上一周", "Previous week")}
-            onClick={() => set(shiftDay(day, -7))}
-          >
-            ‹
-          </button>
-          <button
-            aria-label={t("下一周", "Next week")}
-            disabled={!nextWeek(day, today)}
-            onClick={() => set(nextWeek(day, today) ?? day)}
-          >
-            ›
-          </button>
-        </div>
-        <WeekDates day={day} today={today} set={set} />
-      </section>
-    </>
+      <WeekDates day={day} today={today} set={set} />
+    </section>
   );
 }
 

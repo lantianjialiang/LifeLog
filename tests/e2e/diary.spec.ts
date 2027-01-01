@@ -131,6 +131,11 @@ withMockedSummary(
       "🌱A+B",
     ]);
     await expect(page.locator(".row").last()).toContainText("前面 🌱A+B 后面");
+    await page.locator(".row").first().click();
+    await expect(page.locator(".reading")).toContainText("总结里有");
+    await page.getByRole("button", { name: /返回/ }).click();
+    await expect(search).toHaveValue("🌱a+b");
+    await expect(page.locator(".row")).toHaveCount(2);
     await search.fill("2024-03");
     await expect(page.locator(".row mark")).toHaveText("2024-03");
     await expect(page.locator(".row small")).toHaveText("日期");

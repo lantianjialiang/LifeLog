@@ -13,6 +13,15 @@ import "./sync.css";
 
 type BackupState = ReturnType<typeof useBackup>;
 
+function syncSettings() {
+  return {
+    language: language(),
+    theme: theme(),
+    style: interfaceStyle(),
+    profile: readProfile(),
+  };
+}
+
 function useSyncStatus() {
   return useSyncExternalStore(engine.subscribeStatus, engine.getStatus);
 }
@@ -53,24 +62,20 @@ export function Sync({ backup }: { backup: BackupState }) {
   const [acceptUpdates, setAcceptUpdates] = useState(false);
   const status = useSyncStatus();
   const connected = !!saved.owner && !!saved.repo;
-  const [reported, setReported] = useState(false);
-
-  // 后台同步发现冲突时，直接把冲突列表取回来，用户不必再点一次同步。
   useEffect(() => {
-    if (status.phase !== "conflict") {
-      setReported(false);
+    const preview = status.preview;
+    if (
+      !preview ||
+      preview.repo.owner !== saved.owner ||
+      preview.repo.repo !== saved.repo ||
+      preview.repo.branch !== saved.branch
+    )
       return;
-    }
-    if (reported) return;
-    setReported(true);
-    void engine
-      .pull()
-      .then((result) => {
-        setPulled(result);
-        setChoices({});
-      })
-      .catch(() => undefined);
-  }, [status.phase, reported]);
+    setPulled(preview);
+    setChoices({});
+    setPrefs(false);
+    setAcceptUpdates(false);
+  }, [saved.owner, saved.repo, saved.branch, status.preview]);
 
   function currentRepo(): Repo {
     return { owner: owner.trim(), repo: repo.trim(), branch: branch.trim() };
@@ -91,8 +96,9 @@ export function Sync({ backup }: { backup: BackupState }) {
         );
       if (!token.trim())
         throw Error(t("请填写访问令牌。", "Enter the access token."));
-      await saveRepo(target, token.trim());
       const details = await engine.verify(target, token.trim());
+      await saveRepo(target, token.trim());
+      setPulled(undefined);
       setInfo(
         t(
           "已连接私有仓库 " +
@@ -137,56 +143,8 @@ export function Sync({ backup }: { backup: BackupState }) {
     setError("");
     setInfo("");
     try {
-      const result = await engine.pull();
-      setPulled(result);
-      setChoices({});
-      setAcceptUpdates(false);
-      const updates =
-        result.updates.weeks.length + result.updates.reviews.length;
-      if (result.plan.conflicts.length || updates || result.deleted.length) {
-        setInfo(
-          t(
-            "需要确认：" +
-              (result.plan.conflicts.length
-                ? result.plan.conflicts.length + " 天内容不同"
-                : "") +
-              (updates ? " " + updates + " 篇周记或总结有更新" : "") +
-              (result.deleted.length
-                ? " " + result.deleted.length + " 天在云端被删除"
-                : "") +
-              "，处理后才会写入本机。",
-            "Needs a decision: " +
-              (result.plan.conflicts.length
-                ? result.plan.conflicts.length + " days differ"
-                : "") +
-              (updates
-                ? " " + updates + " weekly journals or summaries updated"
-                : "") +
-              (result.deleted.length
-                ? " " + result.deleted.length + " days deleted in the cloud"
-                : "") +
-              ". Nothing is written until you decide.",
-          ),
-        );
-        return;
-      }
-      const applied = await engine.apply(result, {});
-      const pushed = await engine.push({
-        language: language(),
-        theme: theme(),
-        style: interfaceStyle(),
-        profile: readProfile(),
-      });
-      setInfo(
-        t(
-          "已同步 · 新增 " + applied + " 天，上传 " + pushed + " 个分片。",
-          "Synced · " +
-            applied +
-            " days added, " +
-            pushed +
-            " shards uploaded.",
-        ),
-      );
+      setPulled(undefined);
+      await engine.sync(syncSettings(), true);
     } catch (e) {
       setError(
         e instanceof Error ? e.message : t("同步失败。", "The sync failed."),
@@ -201,32 +159,15 @@ export function Sync({ backup }: { backup: BackupState }) {
     setBusy(true);
     setError("");
     try {
-      const applied = await engine.apply(
-        pulled,
-        choices,
-        (value) => backup.restoreSettings(value),
+      await engine.confirm(pulled, choices, {
+        settings: syncSettings,
+        restoreSettings: prefs ? backup.restoreSettings : undefined,
         acceptUpdates,
-      );
-      const pushed = await engine.push({
-        language: language(),
-        theme: theme(),
-        style: interfaceStyle(),
-        profile: readProfile(),
       });
       setPulled(undefined);
       setChoices({});
       setPrefs(false);
       setAcceptUpdates(false);
-      setInfo(
-        t(
-          "已同步 · 写入 " + applied + " 天，上传 " + pushed + " 个分片。",
-          "Synced · " +
-            applied +
-            " days written, " +
-            pushed +
-            " shards uploaded.",
-        ),
-      );
     } catch (e) {
       setError(
         e instanceof Error ? e.message : t("同步失败。", "The sync failed."),
@@ -242,6 +183,7 @@ export function Sync({ backup }: { backup: BackupState }) {
     ? pulled.updates.weeks.length + pulled.updates.reviews.length
     : 0;
   const pending =
+    !pulled?.plan.drafts.length &&
     conflicts.every((conflict) => !!choices[conflict.local.day]) &&
     deletions.every((item) => !!choices[item.day]);
 
@@ -373,8 +315,9 @@ export function Sync({ backup }: { backup: BackupState }) {
           {!!pulled.plan.drafts.length && (
             <p>
               {t(
-                "这些日期有草稿，暂时跳过：" + pulled.plan.drafts.join("、"),
-                "These days have drafts and are skipped: " +
+                "请先保存或放弃这些日期的草稿，再重新同步：" +
+                  pulled.plan.drafts.join("、"),
+                "Save or discard the drafts for these dates, then sync again: " +
                   pulled.plan.drafts.join(", "),
               )}
             </p>

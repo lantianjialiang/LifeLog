@@ -40,6 +40,62 @@ async function stored(page: Page) {
 
 test.use({ serviceWorkers: "block" });
 
+test("mobile diary returns to the same date after model setup and generating", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const content = "## 20241223\n\n去散步了。\n\n## 标签\n\n散步、日记";
+  const requests: { role: string; content: string }[][] = [];
+  await page.route("https://api.example.com/**", async (route) => {
+    requests.push(route.request().postDataJSON().messages);
+    await route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: { choices: [{ message: { content } }] },
+    });
+  });
+  await page.goto("/#/settings?panel=model");
+  await expect(page.getByRole("link", { name: "返回我" })).toBeVisible();
+  await page.getByRole("link", { name: "今日", exact: true }).click();
+  await page.getByLabel("日记日期").fill(day);
+  const entry = page.getByLabel("日记原文");
+  await entry.fill(original);
+  await expect(page.getByText("日记已保存")).toBeVisible();
+  const openSummary = page.getByRole("button", {
+    name: "AI 总结",
+    exact: true,
+  });
+  await openSummary.click();
+  const summaryUrl = page.url();
+  await page.getByRole("link", { name: "连接 AI 模型" }).click();
+  await page.getByLabel("模型名称").fill("synthetic");
+  await page.getByLabel("API Base URL").fill("https://api.example.com/v1");
+  await page.getByRole("button", { name: "保存配置", exact: true }).click();
+  await expect(page.locator(".connection")).toContainText("已保存");
+  await page.getByRole("button", { name: "返回日记" }).click();
+  await expect(page).toHaveURL(summaryUrl);
+  await generateDailySummary(page);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.[0]).toMatchObject({ role: "system" });
+  expect(requests[0]?.[0]?.content).toContain("## 20241223");
+  expect(requests[0]?.[0]?.content).toContain("最多 120 字");
+  expect(requests[0]?.[0]?.content).toContain("## 标签");
+  await expect(page.getByText("去散步了。", { exact: true })).toBeVisible();
+
+  const diaryUrl = /#\/today\?day=2024-12-23$/;
+  await page.getByRole("button", { name: /返回/ }).click();
+  await expect(page).toHaveURL(diaryUrl);
+  await expect(entry).toHaveValue(original);
+  await openSummary.click();
+  await expect(page.getByText("去散步了。", { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(diaryUrl);
+  await expect(entry).toHaveValue(original);
+  await openSummary.click();
+  await page.reload();
+  await expect(page).toHaveURL(diaryUrl);
+  await expect(entry).toHaveValue(original);
+});
+
 for (const style of ["plain", "colorful"] as const) {
   test(`${style} daily draft keeps its actions visible with long content`, async ({
     page,

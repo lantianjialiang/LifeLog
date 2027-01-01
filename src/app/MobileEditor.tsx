@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   blank,
   bodyOf,
@@ -47,6 +47,7 @@ export const unsavedEntry = () =>
     "当前原文尚未保存，请复制内容。",
     "This entry is still unsaved. Copy your text.",
   );
+const deletedEntry = () => t("已移至最近删除", "Moved to Recently Deleted");
 
 export function MobileEditor({
   day,
@@ -55,6 +56,7 @@ export function MobileEditor({
   saved,
   unsaved,
   select,
+  summary,
   fromCalendar,
   focus,
   prepareResize,
@@ -65,12 +67,15 @@ export function MobileEditor({
   saved?: Draft;
   unsaved?: string;
   select: (day: string) => void;
+  summary: boolean;
   fromCalendar: boolean;
   focus?: boolean;
   prepareResize: ResizePreparation;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const back = "/calendar?day=" + day;
+  const diary = "/today?day=" + day;
   const [base, setBase] = useState(page);
   const current = useRef(page);
   const currentDraft = useRef(saved);
@@ -84,11 +89,11 @@ export function MobileEditor({
         ? draftSaved()
         : page
           ? entrySaved()
-          : t("停笔后自动保存日记", "Diary entry saves automatically"),
+          : location.state?.entryDeleted === true
+            ? deletedEntry()
+            : t("停笔后自动保存日记", "Diary entry saves automatically"),
   );
-  const [mode, view] = useState<"write" | "summary">(
-    fromCalendar ? "summary" : "write",
-  );
+  const mode = summary ? "summary" : "write";
   const [draftStatus, setDraftStatus] = useState<DraftStatus>({
     info: "",
     chars: Array.from(base?.summary ?? "").length,
@@ -261,7 +266,7 @@ export function MobileEditor({
       return;
     }
     setText(bodyOf(current.current));
-    view("summary");
+    void navigate(diary + "&summary=diary", { state: { fromWriting: true } });
     showError("");
   }
   async function saveSummary(next: Content) {
@@ -274,7 +279,7 @@ export function MobileEditor({
     pending.current?.();
     select(value);
   }
-  const hasDraft = fromCalendar && !!saved;
+  const hasDraft = summary && !!saved;
   const plain = document.documentElement.dataset.style === "plain";
   const copySummary = useRef<(() => void) | null>(null);
   const setCopy = useCallback((fn: (() => void) | null) => {
@@ -341,10 +346,13 @@ export function MobileEditor({
       current.current = undefined;
       setBase(undefined);
       setText("");
-      view("write");
       persisted.current = "";
-      msg(t("已移至最近删除", "Moved to Recently Deleted"));
-      if (fromCalendar) void navigate(back, { replace: true });
+      msg(deletedEntry());
+      if (fromCalendar && location.state?.fromSearch === true)
+        void navigate(-1);
+      else if (fromCalendar) void navigate(back, { replace: true });
+      else if (summary)
+        void navigate(diary, { replace: true, state: { entryDeleted: true } });
     } catch {
       (mode === "write" ? msg : showError)(
         t("删除失败，请刷新重试。", "Delete failed. Refresh and try again."),
@@ -477,11 +485,16 @@ export function MobileEditor({
           className="plain"
           disabled={settling || busy}
           onClick={() => {
+            if (location.state?.fromSearch === true) {
+              void navigate(-1);
+              return;
+            }
             if (fromCalendar) {
               void navigate(back, { replace: true });
               return;
             }
-            view("write");
+            if (location.state?.fromWriting === true) void navigate(-1);
+            else void navigate(diary, { replace: true });
           }}
         >
           {plain && <ActionIcon kind="back" />}
@@ -505,7 +518,11 @@ export function MobileEditor({
                   : t("生成总结", "Generate summary")}
             </button>
           ) : (
-            <Link className="plain topAction" to="/settings?panel=model">
+            <Link
+              className="plain topAction"
+              to="/settings?panel=model"
+              state={{ fromDiary: true }}
+            >
               {t("连接 AI 模型", "Connect AI model")}
             </Link>
           )}

@@ -37,7 +37,11 @@ function RowArrow() {
 
 function ConnectModel({ plain = false }: { plain?: boolean }) {
   return (
-    <Link className="btn summaryOption" to="/settings?panel=model">
+    <Link
+      className="btn summaryOption"
+      to="/settings?panel=model"
+      state={{ fromDiary: true }}
+    >
       {!plain && <ActionIcon kind="connect" />}
       {t("连接 AI 模型", "Connect AI model")}
       {!plain && <RowArrow />}

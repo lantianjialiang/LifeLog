@@ -1,6 +1,7 @@
 @import "tailwindcss";
 :root {
   color-scheme: light;
+  --desktop-home-width: 760px;
   --bg: #f5f6fa;
   --surface: #ffffff;
   --surface-raised: #ffffff;
@@ -175,10 +176,6 @@ textarea {
   font-size: 13px;
   color: var(--text-2);
 }
-.backupPassword input {
-  height: 44px;
-  font-size: 15px;
-}
 ::placeholder {
   color: var(--text-2);
   opacity: 1;
@@ -322,25 +319,42 @@ section,
 }
 .today {
   padding: 32px;
-  display: grid;
-  grid-template-columns: minmax(0, 720px) 320px;
+  grid-template-columns: minmax(0, 1040px);
   justify-content: center;
-  gap: 0 24px;
-  align-content: start;
+  gap: 16px;
 }
-.today > .dateHeader,
-.today > .composer {
-  grid-column: 1;
+.todayWorkspace {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(235px, 1fr);
+  align-items: start;
+  gap: clamp(16px, 2vw, 24px);
 }
-.today > .week,
-.today > .summaryCard {
-  grid-column: 2;
+@media (min-width: 881px) {
+  main.homePage {
+    padding: 28px 32px;
+    grid-template-columns: minmax(0, var(--desktop-home-width));
+    justify-content: start;
+    gap: 20px;
+  }
+  main.homePage.settings > :is(.meHome, [role="status"]) {
+    width: 100%;
+    margin-inline: 0;
+  }
+}
+.todayTools {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+.todayTools > :is(.week, .summaryCard) {
+  margin: 0;
 }
 .dateHeader {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   align-items: center;
   justify-content: space-between;
-  grid-row: 1;
   min-height: 56px;
 }
 .picker,
@@ -364,32 +378,6 @@ section,
   width: 100%;
   height: 100%;
   cursor: pointer;
-}
-.today > .notice,
-.today > div[role="status"]:not(:empty) {
-  grid-column: 1/-1;
-  grid-row: 1;
-  margin-bottom: 12px;
-}
-.today > .week {
-  grid-row: 2;
-}
-.today > .composer {
-  grid-row: 2/4;
-}
-.today > .summaryCard {
-  grid-row: 3;
-}
-.today:has(> .notice, > div[role="status"]:not(:empty)) > .dateHeader {
-  grid-row: 2;
-}
-.today:has(> .notice, > div[role="status"]:not(:empty)) > .week {
-  grid-row: 3;
-}
-.today:has(> .notice, > div[role="status"]:not(:empty)) > .composer {
-}
-.today:has(> .notice, > div[role="status"]:not(:empty)) > .summaryCard {
-  grid-row: 4;
 }
 .week {
   padding: 16px;
@@ -481,8 +469,9 @@ section,
   padding: 2px;
 }
 
-.composer textarea:focus {
-  outline: none;
+.composer textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 .bar {
   flex-wrap: wrap;
@@ -497,12 +486,6 @@ section,
 }
 .summaryCard textarea {
   min-height: clamp(220px, 30svh, 320px);
-}
-.today {
-  grid-template-rows: max-content max-content minmax(0, 1fr);
-}
-.today:has(> .notice, > div[role="status"]:not(:empty)) {
-  grid-template-rows: auto max-content max-content 1fr;
 }
 [data-style="colorful"] main:is(.today, .calendar) .aiHead .actionIcon {
   background: transparent;
@@ -608,9 +591,6 @@ summary {
 @media (max-width: 1050px) {
   .layout {
     grid-template-columns: 180px minmax(0, 1fr);
-  }
-  .today {
-    grid-template-columns: minmax(0, 1fr) 270px;
   }
   .calendarGrid,
   .reviews {
@@ -857,10 +837,6 @@ summary {
   overflow-wrap: anywhere;
   text-align: center;
 }
-.today:has(> [role="status"] > :is(.updateNotice, .medalUnlockNotice))
-  > .composer {
-  grid-row: 3/5;
-}
 .restoreCloud {
   display: flex;
   gap: 8px;
@@ -906,7 +882,6 @@ summary {
   gap: 5px 12px;
   align-items: baseline;
   font-size: clamp(26px, 2.4vw, 34px);
-  letter-spacing: -0.01em;
 }
 .picker:focus-within {
   outline: 2px solid var(--accent);
@@ -940,11 +915,8 @@ summary {
   background: var(--dot);
   margin: 0 6px 2px 0;
 }
-.today > .composer,
-.today > .week {
-  margin-top: 20px;
-}
-.today > .composer {
+.todayWorkspace > .composer {
+  margin-top: 0;
   padding: 16px clamp(20px, 2.3vw, 36px) 20px;
   gap: 16px;
 }
@@ -953,6 +925,7 @@ summary {
   font-size: 1.25rem;
   line-height: 1.95;
   min-height: clamp(260px, 44svh, 540px);
+  max-height: max(260px, 58svh);
   caret-color: var(--accent);
 }
 .composer textarea::placeholder {

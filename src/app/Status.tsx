@@ -1,6 +1,7 @@
 import { ActionIcon } from "./ActionIcon";
 import { t } from "./language";
 import { autoBackup, type AutoBackupResult } from "./autoBackup";
+import { flushEditors } from "./backupFlush";
 import { useEffect, useRef, useState } from "react";
 
 const autoUpdateKey = "lifelog-auto-update";
@@ -49,6 +50,14 @@ function takeAutoBackup(): AutoBackupResult | undefined {
 }
 
 type ManualCheck = { worker?: ServiceWorker };
+
+async function reloadAfterEdits() {
+  try {
+    await flushEditors();
+  } finally {
+    location.reload();
+  }
+}
 
 export function useUpdates() {
   const [offline, setOffline] = useState(!navigator.onLine);
@@ -157,7 +166,9 @@ export function useUpdates() {
             /* 存储不可用时只是不显示提示 */
           }
           // 等升级前的备份做完再重载，不然这一趟备份会被打断。
-          void pendingBackup.current.finally(() => location.reload());
+          void pendingBackup.current
+            .finally(reloadAfterEdits)
+            .catch(() => undefined);
         },
         { signal },
       );
@@ -221,14 +232,15 @@ export function useUpdates() {
     manualCheck.current = undefined;
     if (waiting.state === "activated" || waiting.state === "redundant") {
       await pendingBackup.current;
-      window.location.reload();
+      await reloadAfterEdits().catch(() => undefined);
       return;
     }
     setApplying(true);
     // 备份完成再让新版本接管。
     await pendingBackup.current;
     waiting.addEventListener("statechange", () => {
-      if (waiting.state === "activated") window.location.reload();
+      if (waiting.state === "activated")
+        void reloadAfterEdits().catch(() => undefined);
       if (waiting.state === "redundant") {
         setApplying(false);
         setWaiting(undefined);
@@ -313,18 +325,35 @@ export function Status({
         <p>{t(" 已更新到最新版本。 ", " Updated to the latest version. ")}</p>
       )}
       {updates.backup && (
-        <p>
-          {updates.backup.error
-            ? t(
-                " 升级前的自动备份没有完成：" + updates.backup.error,
-                " The automatic backup before the update did not finish: " +
-                  updates.backup.error,
-              )
-            : t(" 升级前已自动备份：", " Backed up before the update: ") +
-              (updates.backup.local ? t("本机", "this device") : "") +
-              (updates.backup.remote ? t("、GitHub", ", GitHub") : "") +
-              t("。", ".")}
-        </p>
+        <>
+          <p>
+            {updates.backup.error
+              ? t(
+                  " 升级前的本机自动备份没有完成：" + updates.backup.error,
+                  " The automatic backup on this device did not finish: " +
+                    updates.backup.error,
+                )
+              : t(
+                  " 升级前已自动备份到本机。",
+                  " Saved a snapshot before updating. ",
+                )}
+            {!!updates.backup.skippedPhotos &&
+              t(
+                ` 本机快照缺少 ${updates.backup.skippedPhotos} 张照片。`,
+                ` ${updates.backup.skippedPhotos} photos are missing from this snapshot.`,
+              )}
+            {updates.backup.remote &&
+              t(" GitHub 已同步。", " Synced to GitHub. ")}
+            {updates.backup.remotePending &&
+              t(
+                " GitHub 尚未确认完成，可到「GitHub 同步」查看。",
+                " GitHub backup is unconfirmed. Check GitHub Sync for details.",
+              )}
+            {updates.backup.remoteError &&
+              t(" GitHub 未同步：", " GitHub sync failed: ") +
+                updates.backup.remoteError}
+          </p>
+        </>
       )}
       {updates.waiting && (
         <div className="updateNotice">

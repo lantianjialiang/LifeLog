@@ -4,6 +4,7 @@ test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
 test("mobile review hierarchy, persistence, trash and stale sources", async ({
   page,
 }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 28, 12));
   const calls: string[] = [];
   await page.route("https://api.example.com/**", async (route) => {
     calls.push(route.request().postDataJSON().messages[1].content);

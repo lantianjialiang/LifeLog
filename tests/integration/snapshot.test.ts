@@ -21,6 +21,33 @@ beforeEach(async () => {
   await clearSnapshots();
 });
 
+it("collects only the requested month's photos, days, drafts and reviews", async () => {
+  await seed();
+  await db.photos.put({
+    id: "22222222-2222-4222-8222-222222222222",
+    day: "2024-03-01",
+    added: 1000,
+    image: jpeg,
+    title: "下个月",
+    description: "",
+  });
+  await db.reviews.put({
+    id: "2024-02",
+    text: "二月",
+    source: "",
+    revision: "test",
+  });
+  const february = await collectBackup("2024-02");
+  expect(february.records.map(({ day }) => day)).toEqual(["2024-02-29"]);
+  expect(february.extras.photos?.map(({ id }) => id)).toEqual([photoId]);
+  expect(february.extras.weeks.map(({ start }) => start)).toEqual([
+    "2024-02-26",
+  ]);
+  expect(february.extras.reviews.map(({ id }) => id)).toEqual(["2024-02"]);
+  expect(february.extras.drafts).toEqual([]);
+  expect(february.extras.deletedPhotos).toBeUndefined();
+});
+
 async function seed() {
   await save(
     {

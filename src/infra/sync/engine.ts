@@ -29,6 +29,7 @@ import {
   serialize,
   type Shard,
 } from "./shards";
+import { monthIndex, monthOf, publishMonth, readMonth } from "./markdown";
 
 type Phase = "idle" | "busy" | "conflict" | "error";
 
@@ -37,6 +38,7 @@ export type Status = {
   message: string;
   lastSyncAt?: number;
   pending?: number;
+  preview?: Pull;
 };
 
 let status: Status = { phase: "idle", message: "" };
@@ -58,7 +60,7 @@ function setStatus(next: Partial<Status>) {
   listeners.forEach((fn) => fn());
 }
 
-const cacheKey = "lifelog-github-cache";
+const cacheKey = "lifelog-github-cache-markdown";
 
 type Cache = {
   repo: string;
@@ -68,7 +70,7 @@ type Cache = {
 };
 
 function readCache(repo: Repo): Cache {
-  const id = repo.owner + "/" + repo.repo;
+  const id = repo.owner + "/" + repo.repo + "/" + repo.branch;
   try {
     const value = JSON.parse(localStorage.getItem(cacheKey) ?? "{}");
     if (value && value.repo === id)
@@ -154,6 +156,7 @@ export async function verify(repo: Repo, token: string) {
 }
 
 export type Pull = {
+  repo: Repo;
   plan: Preview;
   remote: Record<string, string>;
   days: Record<string, string[]>;
@@ -164,7 +167,6 @@ export type Pull = {
   /** 不是 LifeLog 分片的文件，已跳过。 */
   skipped: string[];
   photoBackup?: {
-    repo: Repo;
     index: Awaited<ReturnType<typeof readPhotoIndex>>;
   };
 };
@@ -172,10 +174,14 @@ export type Pull = {
 /** 拉取远端分片并生成导入预览；本地不会因为拉取而改变。 */
 export async function pull(): Promise<Pull> {
   const { repo, token } = await credentials();
-  await verify(repo, token);
-  const files = await gh.listFiles(repo, token, gh.folder);
+  return compare(repo, token);
+}
+
+async function compare(repo: Repo, token: string): Promise<Pull> {
+  const { empty } = await verify(repo, token);
+  const files = empty ? [] : await gh.listFiles(repo, token);
   const cache = readCache(repo);
-  const remote: Record<string, string> = {};
+  const remote = Object.fromEntries(files.map(({ name, sha }) => [name, sha]));
   const days: Record<string, string[]> = {};
   const shards: Shard[] = [];
   const skipped: string[] = [];
@@ -183,25 +189,30 @@ export async function pull(): Promise<Pull> {
   for (const file of files) {
     if (file.name === photoIndexName) {
       photoBackup = {
-        repo,
         index: await readPhotoIndex(repo, token, file.sha),
       };
       continue;
     }
-    remote[file.name] = file.sha;
-    const known = cache.days[file.name];
+    if (!file.name.endsWith(".json")) continue;
+    const month = monthOf(file.name);
+    const key = month ?? keyOf(file.name);
+    const target = monthIndex(key) ?? file.name;
+    if (file.name !== target && Object.hasOwn(remote, target)) continue;
+    const known = cache.days[target];
     if (known && cache.remote[file.name] === file.sha) {
-      days[file.name] = known;
+      days[target] = known;
       continue;
     }
     const text = await gh.readBlob(repo, token, file.sha);
     try {
-      const shard = parse(keyOf(file.name), text);
+      const shard = month
+        ? await readMonth(month, text, repo, token)
+        : parse(key, text);
       shards.push(shard);
-      days[file.name] = shard.days.map((day) => day.day);
+      days[target] = shard.days.map((day) => day.day);
     } catch {
       // 不是 LifeLog 的分片就跳过，不让一个多余的文件卡住整个同步。
-      skipped.push(file.name);
+      skipped.push(target);
     }
   }
 
@@ -234,11 +245,9 @@ export async function pull(): Promise<Pull> {
 
   // 云端删掉的日子要能传回本机，否则删除不会同步到另一台设备。
   const deleted: RemoteDeletion[] = [];
-  for (const file of files) {
-    if (file.name === photoIndexName) continue;
-    const previous = cache.days[file.name];
-    if (!previous) continue;
-    const current = new Set(days[file.name] ?? []);
+  for (const [name, previous] of Object.entries(cache.days)) {
+    if (skipped.includes(name)) continue;
+    const current = new Set(days[name] ?? []);
     for (const day of previous) {
       if (current.has(day)) continue;
       const page = await db.pages.get(day);
@@ -252,7 +261,7 @@ export async function pull(): Promise<Pull> {
   }
   plan.deleted = deleted;
 
-  return { plan, remote, days, updates, deleted, skipped, photoBackup };
+  return { repo, plan, remote, days, updates, deleted, skipped, photoBackup };
 }
 
 /** 解析周记来源里的日期列表，用来判断远端周记是否还对应当前原文。 */
@@ -311,30 +320,33 @@ async function refreshSources(plan: Preview) {
   });
 }
 
+function ensureRepo(expected: Repo) {
+  const current = readRepo();
+  if (
+    current.owner !== expected.owner ||
+    current.repo !== expected.repo ||
+    current.branch !== expected.branch
+  )
+    throw Error(
+      t(
+        "GitHub 仓库设置已改变，请重新同步。",
+        "The GitHub repository changed. Sync again.",
+      ),
+    );
+}
+
+let restoring = false;
+
 /** 应用拉取结果；确认之后才会写入本地并记下远端版本。 */
-export async function apply(
+async function applyCompared(
   pulled: Pull,
+  token: string,
   choices: Record<string, Choice>,
   restoreSettings?: (value: BackupSettings) => void,
   acceptUpdates = false,
 ) {
-  const photoTarget = pulled.photoBackup && (await credentials());
-  if (photoTarget && pulled.photoBackup) {
-    const { repo } = photoTarget;
-    const source = pulled.photoBackup.repo;
-    if (
-      repo.owner !== source.owner ||
-      repo.repo !== source.repo ||
-      repo.branch !== source.branch
-    )
-      throw Error(
-        t(
-          "GitHub 仓库设置已改变，请重新同步。",
-          "The GitHub repository changed. Sync again.",
-        ),
-      );
-  }
-  const plan = pulled.plan;
+  ensureRepo(pulled.repo);
+  const plan = { ...pulled.plan };
   if (acceptUpdates) {
     plan.extras = {
       ...plan.extras,
@@ -347,49 +359,119 @@ export async function apply(
       reviews: pulled.updates.reviews.map((review) => review.id),
     };
   }
-  const count = await restore(plan, choices);
-  if (photoTarget && pulled.photoBackup)
-    await restorePhotos(
-      photoTarget.repo,
-      photoTarget.token,
-      pulled.photoBackup.index,
-    );
-  if (plan.extras?.settings && restoreSettings)
-    restoreSettings(plan.extras.settings);
-  await refreshSources(plan);
-  const cache = readCache(readRepo());
-  cache.remote = { ...cache.remote, ...pulled.remote };
-  cache.days = pulled.days;
-  writeCache(cache);
-  return count;
+  restoring = true;
+  try {
+    const count = await restore(plan, choices);
+    if (pulled.photoBackup)
+      await restorePhotos(pulled.repo, token, pulled.photoBackup.index);
+    if (plan.extras?.settings && restoreSettings)
+      restoreSettings(plan.extras.settings);
+    await refreshSources(plan);
+    const cache = readCache(pulled.repo);
+    const previousDays = cache.days;
+    for (const name of Object.keys(cache.pushed)) {
+      if (cache.remote[name] !== pulled.remote[name]) delete cache.pushed[name];
+    }
+    for (const name of new Set([
+      ...Object.keys(cache.remote),
+      ...Object.keys(pulled.remote),
+    ])) {
+      const month = monthOf(name);
+      const index = month && monthIndex(month);
+      if (index && cache.remote[name] !== pulled.remote[name])
+        delete cache.pushed[index];
+    }
+    cache.remote = { ...pulled.remote };
+    cache.days = { ...pulled.days };
+    for (const name of pulled.skipped) {
+      const known = previousDays[name];
+      if (known) cache.days[name] = known;
+      delete cache.remote[name];
+    }
+    writeCache(cache);
+    return count;
+  } finally {
+    restoring = false;
+  }
 }
 
 /** 上传本地分片；内容没有变化的分片不会重复上传。 */
-export async function push(settings?: BackupSettings): Promise<number> {
-  const { repo, token } = await credentials();
-  const files = await gh.listFiles(repo, token, gh.folder);
-  const shas = new Map(files.map((file) => [file.name, file.sha]));
+async function pushCompared(
+  pulled: Pull,
+  token: string,
+  settings?: BackupSettings,
+): Promise<number> {
+  const { repo } = pulled;
+  ensureRepo(repo);
+  await verify(repo, token);
   const cache = readCache(repo);
+  const shards = await localShards(settings);
+  const skipped = new Set(pulled.skipped);
+  const path = (key: string) => monthIndex(key) ?? fileOf(key);
+  const collision = shards.find((shard) => skipped.has(path(shard.key)));
+  if (collision) {
+    const name = path(collision.key);
+    throw Error(
+      t(
+        "GitHub 中的 " + name + " 不是有效的 LifeLog 分片，请检查仓库。",
+        name + " on GitHub is not a valid LifeLog shard. Check the repository.",
+      ),
+    );
+  }
   let count = 0;
-  for (const shard of await localShards(settings)) {
-    const name = fileOf(shard.key);
+  for (const shard of shards) {
+    const name = path(shard.key);
     const mark = await digest(shard);
-    if (cache.pushed[name] === mark) continue;
+    const sha = Object.hasOwn(pulled.remote, name)
+      ? pulled.remote[name]
+      : undefined;
+    if (sha && cache.remote[name] === sha && cache.pushed[name] === mark)
+      continue;
+    const text = monthIndex(shard.key)
+      ? await publishMonth(
+          shard,
+          pulled.remote,
+          async (document, text, sha) => {
+            ensureRepo(repo);
+            const written = await gh.writeFile(
+              repo,
+              token,
+              gh.folder + "/" + document,
+              text,
+              sha,
+            );
+            cache.remote[document] = written.sha;
+            return written.sha;
+          },
+        )
+      : serialize(shard);
+    if (!sha && monthIndex(shard.key)) {
+      const legacy = fileOf(shard.key);
+      const current = await gh.fileInfo(repo, token, gh.folder + "/" + legacy);
+      if (current?.sha !== pulled.remote[legacy])
+        throw Error(
+          t(
+            "旧版云端分片已被修改，请重新同步。",
+            "The legacy remote shard changed. Sync again.",
+          ),
+        );
+    }
+    ensureRepo(repo);
     const written = await gh.writeFile(
       repo,
       token,
       gh.folder + "/" + name,
-      serialize(shard),
-      shas.get(name),
+      text,
+      sha,
     );
-    shas.set(name, written.sha);
     cache.pushed[name] = mark;
     cache.remote[name] = written.sha;
     cache.days[name] = shard.days.map((day) => day.day);
+    writeCache(cache);
     count++;
   }
-  writeCache(cache);
-  return count + (await pushPhotos(repo, token, shas.get(photoIndexName)));
+  ensureRepo(repo);
+  return count + (await pushPhotos(repo, token, pulled.remote[photoIndexName]));
 }
 
 type SyncResult = {
@@ -401,45 +483,177 @@ type SyncResult = {
   updates: number;
   deleted: number;
   skipped: string[];
+  pending: number;
 };
 
-/** 一次完整同步：先拉取，有需要确认的内容就停下来，否则写入并上传。 */
-export async function sync(settings?: BackupSettings): Promise<SyncResult> {
-  const pulled = await pull();
+function previewResult(pulled: Pull, reviewSettings = false): SyncResult {
   const conflicts = pulled.plan.conflicts.length;
   const updates = pulled.updates.weeks.length + pulled.updates.reviews.length;
   const deleted = pulled.deleted.length;
-  if (conflicts || updates || deleted)
-    return {
-      plan: pulled.plan,
-      pulled,
-      applied: 0,
-      pushed: 0,
-      conflicts,
-      updates,
-      deleted,
-      skipped: pulled.skipped,
-    };
-  const applied = await apply(pulled, {});
-  const pushed = await push(settings);
   return {
     plan: pulled.plan,
     pulled,
-    applied,
-    pushed,
-    conflicts: 0,
-    updates: 0,
-    deleted: 0,
+    applied: 0,
+    pushed: 0,
+    conflicts,
+    updates,
+    deleted,
     skipped: pulled.skipped,
+    pending:
+      conflicts +
+      updates +
+      deleted +
+      pulled.plan.drafts.length +
+      Number(reviewSettings && !!pulled.plan.extras?.settings),
   };
 }
 
-function describeError(error: unknown) {
-  if (error instanceof Error) return error.message;
-  return t("同步失败。", "The sync failed.");
+let currentRun = Promise.resolve();
+
+function serializeRun<T>(task: () => Promise<T>): Promise<T> {
+  const result = currentRun.then(task);
+  currentRun = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
+async function report(task: () => Promise<SyncResult>) {
+  setStatus({ phase: "busy", message: t("正在同步…", "Syncing…") });
+  try {
+    const result = await task();
+    if (result.pending) {
+      setStatus({
+        phase: "conflict",
+        message: t(
+          "同步需要确认。请在「GitHub 同步」查看预览。",
+          "Sync needs confirmation. Review the preview in GitHub sync.",
+        ),
+        pending: result.pending,
+        preview: result.pulled,
+      });
+    } else {
+      setStatus({
+        phase: "idle",
+        message: t(
+          "已同步 · 写入 " +
+            result.applied +
+            " 天，上传 " +
+            result.pushed +
+            " 个分片。",
+          "Synced · " +
+            result.applied +
+            " days written, " +
+            result.pushed +
+            " shards uploaded.",
+        ),
+        lastSyncAt: Date.now(),
+        pending: 0,
+        preview: undefined,
+      });
+    }
+    return result;
+  } catch (error) {
+    setStatus({
+      phase: "error",
+      message:
+        error instanceof Error
+          ? error.message
+          : t("同步失败。", "The sync failed."),
+    });
+    throw error;
+  }
+}
+
+/** 一次完整同步：先拉取，有需要确认的内容就停下来，否则写入并上传。 */
+export function sync(settings?: BackupSettings, reviewSettings = false) {
+  return serializeRun(() =>
+    report(async () => {
+      const { repo, token } = await credentials();
+      const result = previewResult(await compare(repo, token), reviewSettings);
+      if (result.pending) return result;
+      result.applied = await applyCompared(result.pulled, token, {});
+      result.pushed = await pushCompared(result.pulled, token, settings);
+      return result;
+    }),
+  );
+}
+
+async function checkPreview(pulled: Pull, choices: Record<string, Choice>) {
+  ensureRepo(pulled.repo);
+  const { repo, token } = await credentials();
+  const { empty } = await verify(repo, token);
+  const files = empty ? [] : await gh.listFiles(repo, token);
+  if (
+    files.length !== Object.keys(pulled.remote).length ||
+    files.some(({ name, sha }) => pulled.remote[name] !== sha)
+  )
+    throw Error(
+      t(
+        "远端文件已被修改，请重新同步。",
+        "The remote files changed. Sync again.",
+      ),
+    );
+  if (
+    pulled.plan.drafts.length ||
+    pulled.plan.conflicts.some(({ local }) => !choices[local.day]) ||
+    pulled.deleted.some(({ day }) => !choices[day])
+  )
+    throw Error(
+      t(
+        "请先处理草稿或选择冲突处理方式。",
+        "Resolve the drafts or choose how to handle the conflicts first.",
+      ),
+    );
+  return token;
+}
+
+export function apply(
+  pulled: Pull,
+  choices: Record<string, Choice>,
+  restoreSettings?: (value: BackupSettings) => void,
+  acceptUpdates = false,
+) {
+  return serializeRun(async () => {
+    const token = await checkPreview(pulled, choices);
+    return applyCompared(
+      pulled,
+      token,
+      choices,
+      restoreSettings,
+      acceptUpdates,
+    );
+  });
+}
+
+export function confirm(
+  pulled: Pull,
+  choices: Record<string, Choice>,
+  options: {
+    settings?: () => BackupSettings;
+    restoreSettings?: (value: BackupSettings) => void;
+    acceptUpdates?: boolean;
+  } = {},
+) {
+  return serializeRun(() =>
+    report(async () => {
+      const token = await checkPreview(pulled, choices);
+      const applied = await applyCompared(
+        pulled,
+        token,
+        choices,
+        options.restoreSettings,
+        options.acceptUpdates,
+      );
+      const pushed = await pushCompared(pulled, token, options.settings?.());
+      return { ...previewResult(pulled), applied, pushed, pending: 0 };
+    }),
+  );
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+let scheduledAt: number;
 let running = false;
 let queued = false;
 
@@ -449,58 +663,15 @@ async function run() {
     return;
   }
   running = true;
-  setStatus({ phase: "busy", message: t("正在同步…", "Syncing…") });
   try {
-    const result = await sync();
-    const pending = result.conflicts + result.updates + result.deleted;
-    if (pending)
-      setStatus({
-        phase: "conflict",
-        message: t(
-          "需要确认：" +
-            (result.conflicts ? result.conflicts + " 天内容不同" : "") +
-            (result.updates
-              ? " " + result.updates + " 篇周记或总结有更新"
-              : "") +
-            (result.deleted ? " " + result.deleted + " 天在云端被删除" : "") +
-            "。请在「GitHub 同步」里处理。",
-          "Needs a decision: " +
-            (result.conflicts ? result.conflicts + " days differ" : "") +
-            (result.updates
-              ? " " + result.updates + " weekly journals or summaries updated"
-              : "") +
-            (result.deleted
-              ? " " + result.deleted + " days deleted in the cloud"
-              : "") +
-            ". Handle it in GitHub sync.",
-        ),
-        pending,
-      });
-    else
-      setStatus({
-        phase: "idle",
-        message: t(
-          "已同步 · 新增 " +
-            result.applied +
-            " 天，上传 " +
-            result.pushed +
-            " 个分片。",
-          "Synced · " +
-            result.applied +
-            " days added, " +
-            result.pushed +
-            " shards uploaded.",
-        ),
-        lastSyncAt: Date.now(),
-        pending: 0,
-      });
-  } catch (error) {
-    setStatus({ phase: "error", message: describeError(error) });
+    await sync();
+  } catch {
+    // 同步失败已由状态订阅者接收。
   } finally {
     running = false;
     if (queued) {
       queued = false;
-      schedule(2000);
+      if (!timer) schedule(2000);
     }
   }
 }
@@ -508,16 +679,29 @@ async function run() {
 /** 数据变化后延迟同步，避免每敲一个字就请求一次。 */
 export function schedule(delay = 8000) {
   if (!hasToken()) return;
+  const now = Date.now();
   if (timer) clearTimeout(timer);
-  timer = setTimeout(() => {
-    timer = undefined;
-    void run();
-  }, delay);
+  else scheduledAt = now;
+  timer = setTimeout(
+    () => {
+      timer = undefined;
+      void run();
+    },
+    Math.max(0, Math.min(delay, scheduledAt + 60000 - now)),
+  );
 }
 
 function observe() {
-  const parts = (changed: Record<string, unknown>) =>
-    Object.keys(changed).some((key) => key.startsWith("idb://LifeLogLocal/"));
+  const parts = (changed: Record<string, unknown>) => {
+    // 导入期间的写入由本次随后读取的本机快照包含。
+    if (
+      !restoring &&
+      Object.keys(changed).some((key) =>
+        key.startsWith("idb://" + db.name + "/"),
+      )
+    )
+      schedule();
+  };
   Dexie.on("storagemutated").subscribe(parts);
   const wake = () => schedule(1500);
   const visible = () => {
@@ -528,6 +712,9 @@ function observe() {
   document.addEventListener("visibilitychange", visible);
   schedule(5000);
   return () => {
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    queued = false;
     Dexie.on("storagemutated").unsubscribe(parts);
     window.removeEventListener("online", wake);
     window.removeEventListener("focus", wake);

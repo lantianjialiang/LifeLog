@@ -1,7 +1,19 @@
 import { it, expect, vi, afterEach } from "vitest";
-import { request, endpoint } from "../../src/infra/ai/local";
+import {
+  request,
+  endpoint,
+  dailyPrompt,
+  defaultPrompt,
+  previousBlogPrompt,
+} from "../../src/infra/ai/local";
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+it("updates the saved stock daily prompt and keeps edited prompts", () => {
+  expect(dailyPrompt()).toBe(defaultPrompt);
+  expect(dailyPrompt(previousBlogPrompt)).toBe(defaultPrompt);
+  const custom = previousBlogPrompt + "\n记录当天读的书。";
+  expect(dailyPrompt(custom)).toBe(custom);
 });
 it("blocks local servers, credentials and queries", () => {
   for (const url of [
